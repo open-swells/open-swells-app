@@ -1,0 +1,154 @@
+import { API_URL } from './config';
+import { viewerTimeZone } from './format';
+
+// Shapes of the Go server's JSON (app/server/mobile_api.go and the
+// existing /api routes). Heights in feet, speeds in mph, degrees true.
+
+export type SpotListItem = { id: string; name: string; region?: string; lat: number; lon: number };
+export type BuoyListItem = { stationId: string; name: string; latitude: number; longitude: number };
+export type BeachListItem = {
+  zoneId: string;
+  zoneName: string;
+  office: string;
+  lat: number;
+  lon: number;
+  headlines?: string[];
+  ripRisk?: string;
+  surfHeight?: string;
+  periodName?: string;
+};
+
+export type BeachPeriod = {
+  name: string;
+  ripRisk?: string;
+  surfHeight?: string;
+  waterTemp?: string;
+  winds?: string;
+  remarks?: string;
+  tides?: string[];
+};
+export type BeachDetail = {
+  zoneId: string;
+  zoneName: string;
+  office: string;
+  headlines?: string[];
+  periods: BeachPeriod[];
+  geometry?: GeoJSON.Geometry;
+};
+
+export type Train = { heightFt: number; periodS?: number; degrees?: number };
+export type Wind = { speedMph: number; gustMph?: number; degrees?: number };
+
+export type Day = {
+  date: string;
+  label: string;
+  surf: string;
+  heightFt: number;
+  condition?: string;
+  score: number;
+};
+
+export type OutlookHour = { t: number; ft: number; surf: string; score: number; rating: string; light: boolean };
+
+export type SpotSummary = {
+  kind: 'spot';
+  id: string;
+  name: string;
+  region?: string;
+  lat: number;
+  lon: number;
+  now?: {
+    validMs?: number;
+    surf?: string;
+    condition?: string;
+    primary?: Train;
+    primaryIsWindSea?: boolean;
+    swellFt?: number;
+    secondary?: Train;
+    windSea?: Train;
+    wind?: Wind;
+  };
+  days: Day[];
+  today: { t: number; score: number; condition: string }[];
+  outlook: OutlookHour[];
+  error?: string;
+};
+
+export type BuoySummary = {
+  kind: 'buoy';
+  id: string;
+  name: string;
+  lat: number;
+  lon: number;
+  offline?: boolean;
+  offlineSince?: string;
+  now?: {
+    observedMs?: number;
+    seasFt?: number;
+    swell?: Train;
+    windSea?: Train;
+    steepness?: string;
+    wind?: Wind;
+    airTempC?: number;
+    waterTempC?: number;
+  };
+  days: Day[];
+  error?: string;
+};
+
+export type ForecastMetadata = {
+  timestamp: string;
+  forecast_start: string; // "20261124_18Z"
+  hours: number[];
+  heatmap_bounds?: { west: number; east: number; north: number; south: number };
+  nwps_layers?: {
+    grid: string;
+    bounds: { west: number; east: number; north: number; south: number };
+    hours: number[];
+  }[];
+};
+
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+export async function getJSON<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(`${API_URL}${path}`, init);
+  if (!response.ok) {
+    let message = `${response.status} ${response.statusText}`;
+    try {
+      const body = await response.json();
+      if (body?.error) message = body.error;
+    } catch {}
+    throw new ApiError(response.status, message);
+  }
+  return response.json() as Promise<T>;
+}
+
+export const api = {
+  spots: () => getJSON<SpotListItem[]>('/api/spots'),
+  buoys: () => getJSON<BuoyListItem[]>('/api/buoys'),
+  beaches: () => getJSON<BeachListItem[]>('/api/beaches'),
+  beach: (zoneId: string) => getJSON<BeachDetail>(`/api/beach/${encodeURIComponent(zoneId)}`),
+  spotReport: (id: string) =>
+    getJSON<SpotSummary>(`/api/spot-report/${encodeURIComponent(id)}?tz=${encodeURIComponent(viewerTimeZone())}`),
+  buoyReport: (id: string) => getJSON<BuoySummary>(`/api/buoy-report/${encodeURIComponent(id)}`),
+  metadata: () => getJSON<ForecastMetadata>('/static/metadata.json', { cache: 'no-store' } as RequestInit),
+};
+
+/** Page URLs the forecast WebView opens: the same pages the web map embeds. */
+export function forecastPageURL(kind: 'spot' | 'buoy' | 'beach', id: string): string {
+  switch (kind) {
+    case 'spot':
+      return `${API_URL}/surf-spots/${encodeURIComponent(id)}`;
+    case 'buoy':
+      return `${API_URL}/forecast/${encodeURIComponent(id)}`;
+    case 'beach':
+      return `${API_URL}/beach/${encodeURIComponent(id)}`;
+  }
+}

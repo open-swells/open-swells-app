@@ -533,17 +533,34 @@ func viewerLocation(name string) *time.Location {
 }
 
 func renderForecastSummary(w http.ResponseWriter, tmpl *template.Template, cache *Cache, uid string, db *sql.DB, staticDir string, detailed bool, loc *time.Location) {
+	buoys, spots, err := loadFavoriteSummaries(cache, uid, db, staticDir, loc)
+	if err != nil {
+		http.Error(w, "failed to load favorites", http.StatusInternalServerError)
+		return
+	}
+	err = tmpl.ExecuteTemplate(w, "forecastsummary", struct {
+		Buoys    []BuoyWithSummary
+		Spots    []SpotFavorite
+		Detailed bool
+	}{Buoys: buoys, Spots: spots, Detailed: detailed})
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+	}
+}
+
+// loadFavoriteSummaries builds a user's favorites with their current
+// reports and outlooks, for the favorites page (HTML) and the mobile app
+// (JSON). Buoys are fetched in parallel since each hits NDBC.
+func loadFavoriteSummaries(cache *Cache, uid string, db *sql.DB, staticDir string, loc *time.Location) ([]BuoyWithSummary, []SpotFavorite, error) {
 	buoyIDs, err := getBuoysForUser(db, uid)
 	if err != nil {
 		log.Printf("Failed to get buoys for user: %v", err)
-		http.Error(w, "failed to load favorites", http.StatusInternalServerError)
-		return
+		return nil, nil, err
 	}
 	spotIDs, err := getSpotsForUser(db, uid)
 	if err != nil {
 		log.Printf("Failed to get spots for user: %v", err)
-		http.Error(w, "failed to load favorites", http.StatusInternalServerError)
-		return
+		return nil, nil, err
 	}
 	// Bound the work even if an older database predates the write-time cap.
 	if len(buoyIDs) > maxFavoritesPerUser {
@@ -602,15 +619,7 @@ func renderForecastSummary(w http.ResponseWriter, tmpl *template.Template, cache
 		}(i, buoyID)
 	}
 	wg.Wait()
-
-	err = tmpl.ExecuteTemplate(w, "forecastsummary", struct {
-		Buoys    []BuoyWithSummary
-		Spots    []SpotFavorite
-		Detailed bool
-	}{Buoys: buoys, Spots: spots, Detailed: detailed})
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-	}
+	return buoys, spots, nil
 }
 
 func openDatabase(path string) *sql.DB {
@@ -1293,6 +1302,9 @@ func run() {
 	router.GET("/api/beaches", surfZoneStore.handleList)
 	router.GET("/api/beach/:zoneId", surfZoneStore.handleZone)
 	router.GET("/api/spots", spotStore.handleList)
+	// JSON for the mobile app's map cards (see mobile_api.go).
+	router.GET("/api/spot-report/:spotID", expensiveConcurrency, spotSummaryHandler(forecastDir))
+	router.GET("/api/buoy-report/:stationId", expensiveLimiter.middleware(clientIPKey), expensiveConcurrency, buoySummaryHandler())
 	router.GET("/surf-spots/:slug", expensiveConcurrency, spotPageHandler(tmpl, forecastDir, surfZoneStore, siteURL))
 	router.GET("/surf-spots/:slug/card.jpg", expensiveConcurrency, spotCardHandler(forecastDir))
 	router.GET("/surf-spots/:slug/heatmap.png", expensiveConcurrency, spotHeatmapHandler(forecastDir))
@@ -1517,6 +1529,9 @@ func run() {
 		}
 		c.JSON(http.StatusOK, gin.H{"buoys": buoys, "spots": spots})
 	})
+	// The favorites page's data as JSON, for the mobile app. Same cost and
+	// limits as /forecast-summary.
+	favorites.GET("/summary", summaryIPLimiter.middleware(clientIPKey), summaryConcurrency, favoritesSummaryHandler(cache, db, forecastDir))
 	favorites.POST("/:buoyID", func(c *gin.Context) {
 		buoyID := c.Param("buoyID")
 		if !validBuoyID(buoyID) {
