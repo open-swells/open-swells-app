@@ -2,7 +2,10 @@
 <script>
     document.addEventListener('DOMContentLoaded', () => {
         const button = document.querySelector('[data-forecast-favorite]');
-        if (!button || window.self !== window.top) return;
+        // Embedded pages leave the button to their host: the map's iframe
+        // modal, or the mobile app's WebView (which sets window.OpenSwellsApp
+        // before the page loads and drives the button natively).
+        if (!button || window.self !== window.top || window.OpenSwellsApp) return;
 
         // Signed out, favorites are kept on this device under the same key
         // and shape as the app (frontend/src/lib/guestFavorites.ts), and

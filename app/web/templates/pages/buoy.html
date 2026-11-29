@@ -2,7 +2,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <html class="dark">
     <head>
-        <script>if (window.self !== window.top) document.documentElement.classList.add('embedded');</script>
+        <script>if (window.self !== window.top || window.OpenSwellsApp) document.documentElement.classList.add('embedded');</script>
         {{template "analytics"}}
         <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
         <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
@@ -25,7 +25,7 @@
             }
         </style>
         <script>
-            if (window.self !== window.top) document.addEventListener('DOMContentLoaded', () => document.body.classList.add('embedded'));
+            if (window.self !== window.top || window.OpenSwellsApp) document.addEventListener('DOMContentLoaded', () => document.body.classList.add('embedded'));
             document.addEventListener('DOMContentLoaded', () => {
                 const formatter = new Intl.DateTimeFormat(undefined, {
                     month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short'

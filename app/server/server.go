@@ -659,6 +659,18 @@ func renderForecastSummary(w http.ResponseWriter, tmpl *template.Template, cache
 	renderFavoritesSummaryOrdered(w, tmpl, cache, buoyIDs, spotIDs, orderKeys, forecastDir, modelID, detailed, loc)
 }
 
+// loadFavoriteSummaries builds a user's favorites with their current reports
+// and outlooks, for the favorites page (HTML) and the mobile app (JSON).
+func loadFavoriteSummaries(cache *Cache, uid string, db *sql.DB, forecastDir string, modelID string, loc *time.Location) ([]BuoyWithSummary, []SpotFavorite, []favoriteKey, error) {
+	buoyIDs, spotIDs, orderKeys, err := getFavoriteKeysForUser(db, uid)
+	if err != nil {
+		log.Printf("Failed to get favorites for user: %v", err)
+		return nil, nil, nil, err
+	}
+	buoys, spots, _ := loadFavoritesSummaryOrdered(cache, buoyIDs, spotIDs, orderKeys, forecastDir, modelID, loc)
+	return buoys, spots, orderKeys, nil
+}
+
 // renderFavoritesSummary renders the outlook for a list of buoy and spot
 // IDs, from an account (renderForecastSummary) or a signed-out visitor's
 // browser (guestSummaryHandler).
@@ -667,6 +679,14 @@ func renderFavoritesSummary(w http.ResponseWriter, tmpl *template.Template, cach
 }
 
 func renderFavoritesSummaryOrdered(w http.ResponseWriter, tmpl *template.Template, cache *Cache, buoyIDs, spotIDs []string, order []favoriteKey, forecastDir string, modelID string, detailed bool, loc *time.Location) {
+	buoys, spots, model := loadFavoritesSummaryOrdered(cache, buoyIDs, spotIDs, order, forecastDir, modelID, loc)
+	err := tmpl.ExecuteTemplate(w, "forecastsummary", newOrderedForecastSummaryPage(buoys, spots, order, detailed, model.ID))
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+	}
+}
+
+func loadFavoritesSummaryOrdered(cache *Cache, buoyIDs, spotIDs []string, order []favoriteKey, forecastDir string, modelID string, loc *time.Location) ([]BuoyWithSummary, []SpotFavorite, ForecastModel) {
 	model := resolveModel(modelID)
 	staticDir := modelForecastDir(forecastDir, model.ID)
 	// Bound the work even if an older database predates the write-time cap.
@@ -743,11 +763,7 @@ func renderFavoritesSummaryOrdered(w http.ResponseWriter, tmpl *template.Templat
 		}(i, buoyID)
 	}
 	wg.Wait()
-
-	err := tmpl.ExecuteTemplate(w, "forecastsummary", newOrderedForecastSummaryPage(buoys, spots, order, detailed, model.ID))
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-	}
+	return buoys, spots, model
 }
 
 // buoyForecastForModel returns a buoy's forecast from the selected model.
@@ -1609,6 +1625,9 @@ func run() {
 	router.GET("/api/detail/spot/:slug", expensiveConcurrency, spotDetailHandler(forecastDir, surfZoneStore, siteURL))
 	router.GET("/api/spots/:slug/cams", spotCamsHandler())
 	router.GET("/api/detail/buoy/:stationId", expensiveLimiter.middleware(clientIPKey), expensiveConcurrency, buoyDetailHandler(cache, siteURL))
+	// JSON for the mobile app's map cards (see mobile_api.go).
+	router.GET("/api/spot-report/:spotID", expensiveConcurrency, spotSummaryHandler(forecastDir))
+	router.GET("/api/buoy-report/:stationId", expensiveLimiter.middleware(clientIPKey), expensiveConcurrency, buoySummaryHandler())
 	router.GET("/embed/spot/:slug", expensiveConcurrency, embedSpotHandler(tmpl, forecastDir, siteURL))
 	router.GET(developersPagePath, developersPageHandler(tmpl, siteURL))
 	router.GET("/surf-spots/:slug", expensiveConcurrency, spotPageHandler(tmpl, forecastDir, surfZoneStore, siteURL))
@@ -1861,6 +1880,9 @@ func run() {
 	})
 	favorites.POST("", mergeFavoritesHandler(db))
 	favorites.PUT("/order", reorderFavoritesHandler(db))
+	// The favorites page's data as JSON, for the mobile app. Same cost and
+	// limits as /forecast-summary.
+	favorites.GET("/summary", summaryIPLimiter.middleware(clientIPKey), summaryConcurrency, favoritesSummaryHandler(cache, db, forecastDir))
 	favorites.POST("/:buoyID", func(c *gin.Context) {
 		buoyID := c.Param("buoyID")
 		if !validBuoyID(buoyID) {

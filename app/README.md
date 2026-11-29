@@ -197,6 +197,17 @@ hostname:
    for the web client's Google OAuth credentials.
 3. Route `/__/auth/` to this app in the reverse proxy, without rewriting it.
 
+### Mobile app API
+
+The mobile app ([`../mobile`](../mobile/README.md)) uses the map's own
+routes plus JSON versions of what the pages render
+(`server/mobile_api.go`): `/api/spot-report/<spot>` and
+`/api/buoy-report/<station>` (a place's current report, for the map
+cards) and `/api/favorites/summary?tz=<zone>` (the favorites page's data;
+same auth and rate limits as `/forecast-summary`). It shows the spot,
+buoy and beach pages in a WebView in their embedded mode by setting
+`window.OpenSwellsApp` before the page loads.
+
 ### Server setup
 
 Routine deploys are covered in [DEPLOYING.md](../DEPLOYING.md).
