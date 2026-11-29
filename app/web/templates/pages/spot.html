@@ -5,7 +5,7 @@
         {{template "forecastclock" .TimeZone}}
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
 {{template "seometa" .SEO}}
-        <script>if (window.self !== window.top) document.documentElement.classList.add('embedded');</script>
+        <script>if (window.self !== window.top || window.OpenSwellsApp) document.documentElement.classList.add('embedded');</script>
         {{template "analytics"}}
         <script src="https://cdn.tailwindcss.com"></script>
         <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
@@ -49,7 +49,7 @@
             @media (max-width: 560px) { .nearby-spots ul { grid-template-columns: 1fr; } }
         </style>
         <script>
-            if (window.self !== window.top) document.addEventListener('DOMContentLoaded', () => document.body.classList.add('embedded'));
+            if (window.self !== window.top || window.OpenSwellsApp) document.addEventListener('DOMContentLoaded', () => document.body.classList.add('embedded'));
             document.addEventListener('DOMContentLoaded', () => {
                 const infoButton = document.querySelector('.spot-info-button');
                 const header = document.querySelector('.spot-header');

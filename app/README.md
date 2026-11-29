@@ -98,9 +98,20 @@ run's start, and fills in today's hours before the current run began. The
 app's user needs write access there; deleting it is safe (day views are
 then partial until the next run or two arrive).
 
-Per-user endpoints (`/api/favorites`, `/forecast-summary`) require a
-Firebase ID token in the `Authorization: Bearer` header; the uid is always
-derived from the verified token.
+Per-user endpoints (`/api/favorites`, `/api/favorites/summary`,
+`/forecast-summary`) require a Firebase ID token in the
+`Authorization: Bearer` header; the uid is always derived from the verified
+token.
+
+The mobile app ([`../mobile`](../mobile/README.md)) uses the map's own
+routes plus JSON versions of what the pages render
+(`server/mobile_api.go`): `/api/spot-report/<spot>` and
+`/api/buoy-report/<station>` (a place's current report, for the map
+cards) and `/api/favorites/summary?tz=<zone>` (the favorites page's data;
+same limits as `/forecast-summary`). It shows the spot, buoy and beach
+pages in a WebView in their embedded mode: it sets `window.OpenSwellsApp`
+before the page loads, as the map's iframe is detected by
+`window.self !== window.top`.
 
 Google sign-in uses the current site origin as Firebase's `authDomain`. The
 app transparently proxies `/__/auth/` to the project's Firebase Hosting auth
