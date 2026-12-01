@@ -85,6 +85,8 @@ type LandingPageData struct {
 	SpotCount int
 	BuoyCount int
 	Live      LandingReport
+	// ENSO is the El Niño popup; nil when ENSO is neutral or not loaded.
+	ENSO *ensoTeaser
 }
 
 type BuoyPageData struct {
@@ -842,7 +844,9 @@ func loadTemplates(templateDir string) *template.Template {
 		"ripcolor":    ripRiskColor,
 		"formatcount": formatCount,
 		"bearing":     bearingLabel,
-		"buoyreport":  buoyReport,
+		// inc is i+1, for 1-based names such as CSS series slots
+		"inc":        func(i int) int { return i + 1 },
+		"buoyreport": buoyReport,
 		// lastcrumb is a breadcrumb trail's last link (the spot's region)
 		"lastcrumb": func(crumbs []Crumb) *Crumb {
 			if len(crumbs) == 0 {
@@ -901,6 +905,12 @@ func jsonForTemplate(v interface{}) (template.JS, error) {
 }
 
 func renderTemplate(c *gin.Context, tmpl *template.Template, name string, data interface{}) {
+	renderTemplateStatus(c, tmpl, name, data, http.StatusOK)
+}
+
+// renderTemplateStatus renders a page with a status other than 200, such
+// as a 503 while its data loads.
+func renderTemplateStatus(c *gin.Context, tmpl *template.Template, name string, data interface{}, status int) {
 	htmlBuffer := new(bytes.Buffer)
 	if err := tmpl.ExecuteTemplate(htmlBuffer, name, data); err != nil {
 		log.Println(err)
@@ -909,7 +919,7 @@ func renderTemplate(c *gin.Context, tmpl *template.Template, name string, data i
 	}
 
 	c.Header("Content-Type", "text/html; charset=utf-8")
-	c.String(http.StatusOK, htmlBuffer.String())
+	c.String(status, htmlBuffer.String())
 }
 
 var gzipGroup singleflight.Group
@@ -1204,6 +1214,7 @@ func run() {
 		log.Printf("warning: %v", err)
 	}
 	go runSpotSnapshotWarmer(context.Background(), forecastDir, spotStore.All())
+	go ensoTracker.run(context.Background(), filepath.Join(dataDir(), "enso"))
 	landPath := getenvDefault("LAND_PATH", "./data/land_10m.bin.gz")
 	if landStore, err = LoadLandStore(landPath); err != nil {
 		log.Printf("warning: share cards will have no land: %v", err)
@@ -1299,6 +1310,10 @@ func run() {
 	regionPages := regionHandler(tmpl, forecastDir, siteURL, regionTree)
 	router.GET(regionIndexPath, expensiveConcurrency, regionPages)
 	router.GET(regionIndexPath+"/*path", expensiveConcurrency, regionPages)
+	router.GET(ensoPagePath, ensoPageHandler(tmpl, siteURL, forecastDir))
+	router.GET(ensoPagePath+"/sst-anomaly.jpg", staticLimiter.middleware(clientIPKey), ensoSSTMapHandler)
+	router.GET(ensoPagePath+"/card.jpg", staticLimiter.middleware(clientIPKey), ensoCardHandler)
+	router.GET(ensoPagePath+"/swell-map.jpg", expensiveConcurrency, pacificSwellMapHandler(forecastDir))
 
 	router.GET("/", func(c *gin.Context) {
 		renderTemplate(c, tmpl, "landing.html", LandingPageData{
@@ -1310,6 +1325,7 @@ func run() {
 			SpotCount: spotStore.Count(),
 			BuoyCount: stationStore.ActiveCount(),
 			Live:      landing.report(forecastDir, spotStore, surfZoneStore, siteURL, c.Query("spot")),
+			ENSO:      newENSOTeaser(ensoTracker.Current()),
 		})
 	})
 

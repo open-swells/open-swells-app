@@ -38,6 +38,50 @@
         }
         .feature-card h2 { margin: 3px 0 2px; font-size: 13px; font-weight: 600; color: #fff; }
         .feature-card p { margin: 0; font-size: 11px; line-height: 1.45; color: var(--text-2); }
+        /* El Niño popup: top right of the hero on wide screens, floating
+           bottom right otherwise. */
+        .enso-pop {
+            position: fixed; z-index: 40; right: 20px; bottom: 20px; width: 272px;
+            background: color-mix(in srgb, var(--panel) 92%, transparent);
+            -webkit-backdrop-filter: blur(10px);
+            backdrop-filter: blur(10px);
+            border: 1px solid var(--line-strong);
+            border-radius: var(--radius);
+            box-shadow: 0 12px 32px rgba(0, 0, 0, .45);
+            opacity: 0; transform: translateX(16px);
+            transition: opacity .25s ease, transform .25s ease;
+        }
+        .enso-pop.is-open { opacity: 1; transform: none; }
+        .enso-pop-link { display: flex; flex-direction: column; gap: 3px; padding: 12px 36px 12px 14px; text-decoration: none; color: inherit; }
+        .enso-pop:hover { border-color: var(--text-3); }
+        .enso-pop-label { font-family: var(--font-mono); font-size: 10px; letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); }
+        .enso-pop-phase { display: flex; align-items: center; gap: 7px; font-size: 15px; font-weight: 600; color: #fff; }
+        .enso-pop-phase::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: #4b4e56; }
+        .enso-pop-phase.warm::before { background: #eb6263; }
+        .enso-pop-phase.cool::before { background: #338ced; }
+        .enso-pop-reading { font-size: 12px; line-height: 1.5; color: var(--text-2); }
+        .enso-pop-reading b { font-weight: 600; color: var(--text); }
+        .enso-pop-cta { margin-top: 5px; font-size: 12px; font-weight: 500; color: var(--accent-soft); }
+        .enso-pop-link:hover .enso-pop-cta { text-decoration: underline; text-underline-offset: 2px; }
+        .enso-pop-close {
+            position: absolute; top: 8px; right: 8px; width: 24px; height: 24px;
+            display: grid; place-items: center; border: 0; border-radius: 4px;
+            background: transparent; color: var(--text-3); cursor: pointer;
+        }
+        .enso-pop-close:hover { background: var(--hover); color: var(--text); }
+        @media (max-width: 480px) {
+            .enso-pop { left: 12px; right: 12px; bottom: 12px; width: auto; }
+        }
+        /* Wide screens: in the open space right of the title, aligned to
+           the content's right edge, scrolling away with the hero. The
+           header is 56px tall; the max-w-6xl container is 1152px with 24px
+           padding. Narrower, the centered title would run into it. */
+        @media (min-width: 1240px) {
+            .enso-pop { position: absolute; top: 84px; bottom: auto; right: calc((100% - 1152px) / 2 + 24px); }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .enso-pop { transition: none; transform: none; }
+        }
         /* Hero buttons are a size up from the app-wide 32px control height. */
         .cta-button, .ghost-button { height: 36px; padding: 0 16px; font-size: 13px; }
 
@@ -240,12 +284,49 @@
         </div>
     </section>
 
+    {{with .ENSO}}
+    <!-- El Niño popup: the live ENSO reading, linking to the tracker.
+         Hidden until shown by script, and stays closed for the week once
+         dismissed. -->
+    <aside class="enso-pop" id="ensoPop" data-key="{{.Key}}" aria-label="El Niño update" hidden>
+        <a class="enso-pop-link" href="/el-nino">
+            <span class="enso-pop-label">El Niño watch</span>
+            <span class="enso-pop-phase {{.Tone}}">{{.Phase}}</span>
+            <span class="enso-pop-reading">Niño 3.4 <b>{{.Nino34}}°C</b> from average<br>Week of {{.Week}}</span>
+            <span class="enso-pop-cta">Open the El Niño tracker <span aria-hidden="true">&rarr;</span></span>
+        </a>
+        <button type="button" class="enso-pop-close" aria-label="Dismiss El Niño update">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+    </aside>
+    <script>
+    (function () {
+        const pop = document.getElementById('ensoPop');
+        const KEY = 'openswells.ensoPopDismissed';
+        let dismissed = null;
+        try { dismissed = localStorage.getItem(KEY); } catch (_) { /* storage blocked */ }
+        if (dismissed === pop.dataset.key) return;
+        // Let the hero settle before sliding in.
+        setTimeout(() => {
+            pop.hidden = false;
+            requestAnimationFrame(() => pop.classList.add('is-open'));
+        }, 1200);
+        pop.querySelector('.enso-pop-close').addEventListener('click', () => {
+            pop.classList.remove('is-open');
+            setTimeout(() => { pop.hidden = true; }, 250);
+            try { localStorage.setItem(KEY, pop.dataset.key); } catch (_) { /* storage blocked */ }
+        });
+    })();
+    </script>
+    {{end}}
+
     <!-- Footer -->
     <footer class="site-footer w-full border-t border-[#2f3137]/60 relative z-20 bg-[#0e0f12]">
         <div class="max-w-6xl mx-auto px-6 py-6 flex flex-col sm:flex-row gap-3 sm:items-center justify-between text-[12px] text-[#8b9099]">
             <div class="flex items-center gap-4">
                 <span class="flex items-center gap-1.5 text-[#d5d7dc] font-medium"><svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 20c4 0 4-4 8-4s4 4 8 4 4-4 8-4" fill="none" stroke="#3b82f6" stroke-width="3.5" stroke-linecap="round"/></svg> OpenSwells</span>
                 <a href="/surf-forecasts">Surf forecasts by country</a>
+                <a href="/el-nino">El Niño tracker</a>
                 <a href="/about">About</a>
                 <a href="https://github.com/open-swells/open-swells-app">Source on GitHub</a>
             </div>

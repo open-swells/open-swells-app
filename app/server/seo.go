@@ -156,7 +156,7 @@ func NewSEOIndex(siteURL string, store *SpotStore, regions *RegionTree, staticDi
 		index.names = append(index.names, name)
 		index.locs[name] = locs
 	}
-	add("pages.xml", []string{siteURL + "/", siteURL + "/map", siteURL + regionIndexPath})
+	add("pages.xml", []string{siteURL + "/", siteURL + "/map", siteURL + regionIndexPath, siteURL + ensoPagePath})
 	var regionLocs []string
 	for _, n := range regions.All() {
 		if n.SpotCount >= regionIndexMin {
