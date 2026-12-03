@@ -74,10 +74,7 @@ type ReportData struct {
 }
 
 type MapPageData struct {
-	SEO          SEOPage
-	ForecastData ForecastData
-	WindReport   WindReport
-	SwellReport  SwellReport
+	SEO SEOPage
 }
 
 type LandingPageData struct {
@@ -1000,28 +997,9 @@ func staticCacheControl(path, requestedRun, currentRun string) string {
 	}
 }
 
-var (
-	runIDMu      sync.Mutex
-	runIDPath    string
-	runIDModTime int64
-	runIDValue   string
-)
-
-// currentRunID is metadata.json's forecast_start, re-read only when the
-// file changes: it is consulted on every static request.
+// currentRunID is metadata.json's forecast_start, cached via currentRunBundles.
 func currentRunID(staticDir string) string {
-	path := filepath.Join(staticDir, "metadata.json")
-	info, err := os.Stat(path)
-	if err != nil {
-		return ""
-	}
-	runIDMu.Lock()
-	defer runIDMu.Unlock()
-	if mod := info.ModTime().UnixNano(); path != runIDPath || mod != runIDModTime {
-		runIDValue = windForecastStart(staticDir)
-		runIDPath, runIDModTime = path, mod
-	}
-	return runIDValue
+	return windForecastStart(staticDir)
 }
 
 // staticHandler serves the static dir with cache headers. tides.json (~100KB
@@ -1334,19 +1312,13 @@ func run() {
 	})
 
 	router.GET("/map", func(c *gin.Context) {
-		// A NOMADS outage should degrade the map page, not 500 it.
-		forecastdata, err := getForecast(cache, "46221")
-		if err != nil {
-			log.Printf("Warning: failed to get default forecast for map: %v", err)
-			forecastdata = ForecastData{}
-		}
 		renderTemplate(c, tmpl, "map.html", MapPageData{
 			SEO: SEOPage{
-				Title:       "Interactive Surf Forecast Map | OpenSwells",
-				Description: "Explore swell, wind, tide, buoy, and surf-spot forecasts on the OpenSwells interactive map.",
-				Canonical:   siteURL + "/map", OpenGraphTitle: "OpenSwells Interactive Surf Forecast Map",
+				Title:          "Interactive Surf Forecast Map | OpenSwells",
+				Description:    "Explore swell, wind, tide, buoy, and surf-spot forecasts on the OpenSwells interactive map.",
+				Canonical:      siteURL + "/map",
+				OpenGraphTitle: "OpenSwells Interactive Surf Forecast Map",
 			},
-			ForecastData: forecastdata,
 		})
 	})
 

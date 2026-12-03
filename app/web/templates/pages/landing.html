@@ -477,11 +477,30 @@
 
         if (!reduceMotion) {
             // The field drifts slowly; each tick a few random cells catch up to it.
-            setInterval(() => {
-                if (document.hidden) return;
-                tick++;
-                draw(tick);
-            }, TICK_MS);
+            let inView = true;
+            let timer = 0;
+            const start = () => {
+                if (timer || document.hidden || !inView) return;
+                timer = setInterval(() => {
+                    if (document.hidden || !inView) return;
+                    tick++;
+                    draw(tick);
+                }, TICK_MS);
+            };
+            const stop = () => {
+                if (!timer) return;
+                clearInterval(timer);
+                timer = 0;
+            };
+            document.addEventListener('visibilitychange', () => (document.hidden ? stop() : start()));
+            if (typeof IntersectionObserver !== 'undefined') {
+                new IntersectionObserver((entries) => {
+                    inView = entries[0]?.isIntersecting ?? true;
+                    if (inView) start();
+                    else stop();
+                }).observe(canvas);
+            }
+            start();
         }
     })();
     </script>

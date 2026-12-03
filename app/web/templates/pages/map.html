@@ -554,6 +554,7 @@
                     frame.src = url;
                     modal.classList.add('is-open');
                     activeForecastFavorite = favorite;
+                    if (typeof swellFlow !== 'undefined') swellFlow.setPaused(true);
                 }
 
                 function openForecast(stationId, stationName = '') {
@@ -579,6 +580,7 @@
                 function closeForecast() {
                     const modal = document.getElementById('forecastModal');
                     modal.classList.remove('is-open');
+                    if (typeof swellFlow !== 'undefined') swellFlow.setPaused(false);
                     // hand focus back to the map so its shortcuts work again
                     const frame = document.getElementById('forecastFrame');
                     if (document.activeElement === frame) frame.blur();
@@ -792,9 +794,9 @@
             // Initialize MapLibre map
             const map = new maplibregl.Map({
                 container: 'map',
-                center: [-121.157227, 33.800832], // Note: MapLibre uses [lng, lat] order
+                center: [-119.069824, 33.101608], // Note: MapLibre uses [lng, lat] order
                 style: 'https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json',
-                zoom: 5
+                zoom: 3
             });
 
             const playButton = document.getElementById('playButton');
@@ -973,6 +975,8 @@
                 let prevField = null;
                 let blendStart = 0;
                 let enabled = true;
+                let paused = false;
+                const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
                 let particles = [];
                 let gl = null, program = null, buffer = null, locs = null;
                 let vertexData = new Float32Array(0);
@@ -1018,18 +1022,17 @@
                     const i1 = Math.min(i0 + 1, f.nlat - 1);
                     const j1 = f.global ? (j0 + 1) % f.nlon : Math.min(j0 + 1, f.nlon - 1);
                     const ti = fi - i0, tj = fj - j0;
+                    const j0m = j0 % f.nlon;
+                    const row0 = i0 * f.nlon, row1 = i1 * f.nlon;
+                    const c00 = row0 + j0m, w00 = (1 - ti) * (1 - tj);
+                    const c01 = row0 + j1, w01 = (1 - ti) * tj;
+                    const c10 = row1 + j0m, w10 = ti * (1 - tj);
+                    const c11 = row1 + j1, w11 = ti * tj;
                     let wsum = 0, u = 0, v = 0, p = 0, h = 0;
-                    const corners = [
-                        [i0 * f.nlon + (j0 % f.nlon), (1 - ti) * (1 - tj)],
-                        [i0 * f.nlon + j1, (1 - ti) * tj],
-                        [i1 * f.nlon + (j0 % f.nlon), ti * (1 - tj)],
-                        [i1 * f.nlon + j1, ti * tj],
-                    ];
-                    for (const [c, w] of corners) {
-                        if (!f.ok[c] || w <= 0) continue;
-                        wsum += w;
-                        u += f.u[c] * w; v += f.v[c] * w; p += f.p[c] * w; h += f.h[c] * w;
-                    }
+                    if (f.ok[c00] && w00 > 0) { wsum += w00; u += f.u[c00] * w00; v += f.v[c00] * w00; p += f.p[c00] * w00; h += f.h[c00] * w00; }
+                    if (f.ok[c01] && w01 > 0) { wsum += w01; u += f.u[c01] * w01; v += f.v[c01] * w01; p += f.p[c01] * w01; h += f.h[c01] * w01; }
+                    if (f.ok[c10] && w10 > 0) { wsum += w10; u += f.u[c10] * w10; v += f.v[c10] * w10; p += f.p[c10] * w10; h += f.h[c10] * w10; }
+                    if (f.ok[c11] && w11 > 0) { wsum += w11; u += f.u[c11] * w11; v += f.v[c11] * w11; p += f.p[c11] * w11; h += f.h[c11] * w11; }
                     // Mostly-land neighbourhood: let the particle die.
                     if (wsum < 0.25) return false;
                     res.u = u / wsum; res.v = v / wsum; res.p = p / wsum; res.h = h / wsum;
@@ -1173,12 +1176,14 @@
 
                 // One triangle strip for everything; consecutive particles
                 // are joined by degenerate triangles.
+                const trailPx = new Float64Array(TRAIL + 1);
+                const trailPy = new Float64Array(TRAIL + 1);
                 function buildVertices() {
                     const need = particles.length * VERTS * FLOATS;
                     if (vertexData.length < need) vertexData = new Float32Array(need);
                     const worldSize = 512 * Math.pow(2, map.getZoom());
                     const halfW = TRAIL_WIDTH_PX / worldSize / 2;
-                    const px = new Float64Array(TRAIL + 1), py = new Float64Array(TRAIL + 1);
+                    const px = trailPx, py = trailPy;
                     let o = 0;
                     for (const pt of particles) {
                         // points ordered head (live position) -> tail
@@ -1256,7 +1261,7 @@
                         gl = null;
                     },
                     render(context, matrix) {
-                        if (!enabled || !field || !program) return;
+                        if (!enabled || paused || reduceMotion || !field || !program) return;
                         const now = performance.now();
                         // Clamp dt: a backgrounded tab shouldn't teleport particles.
                         const dt = lastFrame ? Math.min(now - lastFrame, 50) : 16;
@@ -1316,7 +1321,7 @@
                         prevField = field;
                         blendStart = performance.now();
                         field = next;
-                        map.triggerRepaint();
+                        if (!paused && !reduceMotion) map.triggerRepaint();
                     },
                     setEnabled(on) {
                         enabled = on;
@@ -1324,7 +1329,13 @@
                         if (map.getLayer(layer.id)) {
                             map.setLayoutProperty(layer.id, 'visibility', on ? 'visible' : 'none');
                         }
-                        if (on) map.triggerRepaint();
+                        if (on && !paused && !reduceMotion) map.triggerRepaint();
+                    },
+                    setPaused(p) {
+                        if (paused === p) return;
+                        paused = p;
+                        lastFrame = 0;
+                        if (!paused && enabled && !reduceMotion && field) map.triggerRepaint();
                     },
                     get enabled() { return enabled; },
                 };
@@ -2450,10 +2461,6 @@
                 map.once('load', initializeSwellMap);
             }
 
-            //center the map
-            map.setCenter([-119.069824, 33.101608]);
-            map.setZoom(3);
-
             // Function to update favorite button appearance (buoy popups
             // carry data-station-id, spot popups data-spot-id)
             function updateFavoriteButton(button) {
@@ -2825,10 +2832,6 @@
                     document.getElementById('searchResults').innerHTML = '';
                 }
             });
-
-            //center the map
-            map.setCenter([-119.069824, 33.101608]);
-            map.setZoom(3);
 
             // --- Tide stations (NOAA CO-OPS, from tides.json) ------------
             // tides.json: { stations: [{ id, name, lat, lon, predictions:
