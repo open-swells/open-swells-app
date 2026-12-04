@@ -83,26 +83,14 @@ def pack_era5_split(
     np.save(out_dir / "lon.npy", lon)
 
     month_paths = list_monthly_zarrs(era5_dir, start, end)
-    wave_chunks: list[np.ndarray] = []
-    forcing_chunks: list[np.ndarray] = []
-    time_chunks: list[np.ndarray] = []
-
-    np_dtype = np.float16 if dtype == "float16" else np.float32
-    for path in month_paths:
-        ds = xr.open_zarr(path)
-        w = encode_wave_state(ds, ocean_mask, land_fill_iters=land_fill_iters)
-        f = encode_forcing(ds)
-        t = ds["time"].values.astype("datetime64[ns]")
-        wave_chunks.append(w.astype(np_dtype))
-        forcing_chunks.append(f.astype(np_dtype))
-        time_chunks.append(t)
-
-    wave = np.concatenate(wave_chunks, axis=0)
-    forcing = np.concatenate(forcing_chunks, axis=0)
+    time_chunks = [
+        xr.open_zarr(p)["time"].values.astype("datetime64[ns]") for p in month_paths
+    ]
     times = np.concatenate(time_chunks, axis=0)
+    total_steps = len(times)
 
     # Verify strictly increasing, regular 6h spacing (warn/raise if gaps exist).
-    if len(times) >= 2:
+    if total_steps >= 2:
         diffs = np.diff(times)
         step_ns = int(diffs[0])
         if not np.all(diffs == diffs[0]):
@@ -113,16 +101,103 @@ def pack_era5_split(
     else:
         step_ns = 6 * 3600 * 10**9
 
-    np.save(out_dir / f"{split_name}_wave.npy", wave)
-    np.save(out_dir / f"{split_name}_forcing.npy", forcing)
     np.save(out_dir / f"{split_name}_times.npy", times)
 
+    # Stream month-by-month into pre-allocated .npy memmaps so peak RAM stays
+    # under ~300 MB even for multi-decade splits on 12 GB Colab VMs.
+    np_dtype = np.float16 if dtype == "float16" else np.float32
+    h, w_dim = ocean_mask.shape
+    wave_mm = np.lib.format.open_memmap(
+        out_dir / f"{split_name}_wave.npy",
+        mode="w+",
+        dtype=np_dtype,
+        shape=(total_steps, 8, h, w_dim),
+    )
+    forcing_mm = np.lib.format.open_memmap(
+        out_dir / f"{split_name}_forcing.npy",
+        mode="w+",
+        dtype=np_dtype,
+        shape=(total_steps, 3, h, w_dim),
+    )
+
+    n_ocean = int(ocean_mask.sum())
+    n_grid = h * w_dim
+    w_sum = np.zeros(8, dtype=np.float64)
+    w_sq = np.zeros(8, dtype=np.float64)
+    w_count = 0
+    d_sum = np.zeros(8, dtype=np.float64)
+    d_sq = np.zeros(8, dtype=np.float64)
+    d_count = 0
+    f_sum = np.zeros(3, dtype=np.float64)
+    f_sq = np.zeros(3, dtype=np.float64)
+    f_count = 0
+    prev_last_ocean: np.ndarray | None = None
+
+    offset = 0
+    for path in month_paths:
+        ds = xr.open_zarr(path)
+        w_arr = encode_wave_state(ds, ocean_mask, land_fill_iters=land_fill_iters)
+        f_arr = encode_forcing(ds)
+        t_m = w_arr.shape[0]
+
+        w_cast = w_arr.astype(np_dtype)
+        f_cast = f_arr.astype(np_dtype)
+        wave_mm[offset : offset + t_m] = w_cast
+        forcing_mm[offset : offset + t_m] = f_cast
+        offset += t_m
+
+        if fit_stats:
+            w_f32 = w_cast.astype(np.float32)
+            f_f32 = f_cast.astype(np.float32)
+            w_oc = w_f32[:, :, ocean_mask]  # (t_m, 8, n_ocean)
+            w_sum += w_oc.sum(axis=(0, 2), dtype=np.float64)
+            w_sq += np.square(w_oc, dtype=np.float64).sum(axis=(0, 2))
+            w_count += t_m * n_ocean
+
+            if prev_last_ocean is not None:
+                boundary_d = w_oc[0] - prev_last_ocean
+                d_sum += boundary_d.sum(axis=1, dtype=np.float64)
+                d_sq += np.square(boundary_d, dtype=np.float64).sum(axis=1)
+                d_count += n_ocean
+            if t_m > 1:
+                deltas = w_oc[1:] - w_oc[:-1]
+                d_sum += deltas.sum(axis=(0, 2), dtype=np.float64)
+                d_sq += np.square(deltas, dtype=np.float64).sum(axis=(0, 2))
+                d_count += (t_m - 1) * n_ocean
+            prev_last_ocean = w_oc[-1].copy()
+
+            f_sum += f_f32.sum(axis=(0, 2, 3), dtype=np.float64)
+            f_sq += np.square(f_f32, dtype=np.float64).sum(axis=(0, 2, 3))
+            f_count += t_m * n_grid
+
+    wave_mm.flush()
+    forcing_mm.flush()
+    del wave_mm, forcing_mm
+
     if fit_stats:
-        stats = NormStats.fit(
-            wave.astype(np.float32),
-            forcing.astype(np.float32),
-            static_arr,
-            ocean_mask,
+        wave_mean = (w_sum / max(1, w_count)).astype(np.float32)
+        wave_var = np.maximum(w_sq / max(1, w_count) - np.square(wave_mean, dtype=np.float64), 0.0)
+        wave_std = np.sqrt(wave_var).astype(np.float32).clip(min=1e-4)
+
+        d_mean = d_sum / max(1, d_count)
+        d_var = np.maximum(d_sq / max(1, d_count) - np.square(d_mean), 0.0)
+        delta_std = np.sqrt(d_var).astype(np.float32).clip(min=1e-4)
+
+        forcing_mean = (f_sum / max(1, f_count)).astype(np.float32)
+        f_var = np.maximum(f_sq / max(1, f_count) - np.square(forcing_mean, dtype=np.float64), 0.0)
+        forcing_std = np.sqrt(f_var).astype(np.float32).clip(min=1e-4)
+
+        static_mean = static_arr.mean(axis=(1, 2), dtype=np.float64).astype(np.float32)
+        static_std = static_arr.std(axis=(1, 2), dtype=np.float64).astype(np.float32).clip(min=1e-4)
+
+        stats = NormStats(
+            wave_mean=wave_mean,
+            wave_std=wave_std,
+            delta_std=delta_std,
+            forcing_mean=forcing_mean,
+            forcing_std=forcing_std,
+            static_mean=static_mean,
+            static_std=static_std,
         )
         stats.save(out_dir / "norm_stats.json")
 

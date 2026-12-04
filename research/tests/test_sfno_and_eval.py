@@ -136,6 +136,26 @@ def test_wave_state_encode_decode_round_trip(tmp_path):
     np.testing.assert_allclose(loaded.delta_std, stats.delta_std)
 
 
+def test_streaming_pack_stats_match_in_memory_fit(tmp_path):
+    era5_dir = _synthetic_era5(tmp_path)
+    packed_dir = tmp_path / "packed"
+    pack_era5_split(
+        era5_dir, packed_dir, "2024-01", "2024-02", "train", fit_stats=True, dtype="float32"
+    )
+    streamed = NormStats.load(packed_dir / "norm_stats.json")
+    wave = np.load(packed_dir / "train_wave.npy")
+    forcing = np.load(packed_dir / "train_forcing.npy")
+    static = np.load(packed_dir / "static.npy")
+    ocean_mask = np.load(packed_dir / "ocean_mask.npy")
+    expected = NormStats.fit(wave, forcing, static, ocean_mask)
+
+    np.testing.assert_allclose(streamed.wave_mean, expected.wave_mean, rtol=1e-5, atol=1e-5)
+    np.testing.assert_allclose(streamed.wave_std, expected.wave_std, rtol=1e-5, atol=1e-5)
+    np.testing.assert_allclose(streamed.delta_std, expected.delta_std, rtol=1e-5, atol=1e-5)
+    np.testing.assert_allclose(streamed.forcing_mean, expected.forcing_mean, rtol=1e-5, atol=1e-5)
+    np.testing.assert_allclose(streamed.forcing_std, expected.forcing_std, rtol=1e-5, atol=1e-5)
+
+
 def test_eval_metrics_and_buoy_table():
     diff = eval_mod.circular_diff_deg(np.array([5.0, 355.0]), np.array([355.0, 5.0]))
     np.testing.assert_allclose(diff, [10.0, -10.0])

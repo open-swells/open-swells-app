@@ -157,7 +157,9 @@ def main(argv: list[str] | None = None) -> int:
         if not args.all_vars:
             fetch_cmd += ["--vars", "hs,tp,dp,hw,pw,dw,u10,v10,siconc"]
         run(fetch_cmd, env=env)
-        # Pack into fast memmap .npy files + fit train normalization stats.
+        # Pack into fast memmap .npy files on local /content/ SSD first (avoiding
+        # mmap writes over Drive FUSE), then copy finished files to Drive.
+        local_packed = Path(DEFAULT_LOCAL_PACKED)
         for split, (s, e), fit in (
             ("train", (train_s, train_e), True),
             ("val", (val_s, val_e), False),
@@ -166,11 +168,16 @@ def main(argv: list[str] | None = None) -> int:
             cmd = [
                 "openswells-research", "pack-era5",
                 "--start", s, "--end", e, "--split", split,
-                "--era5-dir", str(era5_dir), "--out-dir", str(drive_packed),
+                "--era5-dir", str(era5_dir), "--out-dir", str(local_packed),
             ]
             if fit:
                 cmd.append("--fit-stats")
             run(cmd, env=env)
+        drive_packed.mkdir(parents=True, exist_ok=True)
+        for src in sorted(local_packed.iterdir()):
+            dst = drive_packed / src.name
+            print(f"[save] {src.name} ({src.stat().st_size / 1e6:.1f} MB) -> {dst}", flush=True)
+            shutil.copy2(src, dst)
 
         if args.ndbc_years:
             run(["openswells-research", "fetch-ndbc", "--years", args.ndbc_years], env=env)
