@@ -1,0 +1,217 @@
+#!/usr/bin/env python3
+"""Turnkey Google Colab runner for fetching ERA5, packing tensors, and training SFNO.
+
+Designed to be driven via `google-colab-cli` (`colab run` or `colab exec`):
+
+1. Data prep on a cheap CPU runtime (saves to Drive):
+     colab new -s prep
+     colab drivemount -s prep
+     colab exec -s prep -f research/colab/train_sfno.py -- --mode prep \\
+       --repo-url https://github.com/<you>/open-swells-app.git \\
+       --train-range 2022-01:2023-12 --val-range 2024-01:2024-06 --test-range 2024-07:2024-12
+     colab stop -s prep
+
+2. Smoke test or full training on L4 / A100 GPU (stages packed .npy to /content/ SSD,
+   checkpoints back to Drive after every epoch):
+     colab new -s sfno --gpu L4
+     colab drivemount -s sfno
+     colab exec -s sfno -f research/colab/train_sfno.py -- --mode train \\
+       --run-name sfno_1deg_v1 --epochs 20 --batch-size 8 --rollout-steps 1
+     colab stop -s sfno
+
+3. Rollout fine-tuning (4 steps = 24h) resuming from best 1-step checkpoint:
+     colab exec -s sfno -f research/colab/train_sfno.py -- --mode train \\
+       --run-name sfno_1deg_v1_r4 --rollout-steps 4 --batch-size 4 --lr 1e-4 \\
+       --epochs 10 --init-from /content/drive/MyDrive/openswells/runs/sfno_1deg_v1/best.pt
+
+4. Evaluate 7-day rollouts on test split:
+     colab exec -s sfno -f research/colab/train_sfno.py -- --mode eval \\
+       --run-name sfno_1deg_v1_r4
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+DEFAULT_DRIVE_ROOT = "/content/drive/MyDrive/openswells"
+DEFAULT_REPO_DIR = "/content/open-swells-app"
+DEFAULT_LOCAL_PACKED = "/content/packed_era5"
+
+
+def run(cmd: list[str], cwd: str | None = None, env: dict[str, str] | None = None) -> None:
+    print("+", " ".join(cmd), flush=True)
+    subprocess.run(cmd, cwd=cwd, env=env, check=True)
+
+
+def ensure_repo_and_deps(repo_dir: Path, repo_url: str | None, branch: str | None) -> None:
+    if not repo_dir.exists():
+        if not repo_url:
+            raise SystemExit(
+                f"{repo_dir} does not exist. Pass --repo-url https://github.com/... "
+                "or clone the repo into /content/open-swells-app first."
+            )
+        cmd = ["git", "clone", "--depth", "1"]
+        if branch:
+            cmd += ["--branch", branch]
+        cmd += [repo_url, str(repo_dir)]
+        run(cmd)
+    else:
+        print(f"[repo] using existing {repo_dir}", flush=True)
+
+    # Colab already ships CUDA PyTorch; install pure-PyTorch torch-harmonics 0.7.x
+    # (<0.8 avoids precompiled C++ ABI mismatches with Colab's PyTorch version).
+    pip = [sys.executable, "-m", "pip", "install", "-q"]
+    run([*pip, "torch-harmonics>=0.7,<0.8", "zarr", "gcsfs", "xarray", "dask", "pyarrow", "requests"])
+    run([*pip, "--no-deps", "-e", str(repo_dir / "research")])
+
+
+def stage_packed_to_local(drive_packed: Path, local_packed: Path) -> Path:
+    """Copy packed .npy files from Drive FUSE to /content/ NVMe for fast GPU I/O."""
+    if not drive_packed.exists():
+        raise SystemExit(f"Packed dataset not found at {drive_packed}. Run --mode prep first.")
+    local_packed.mkdir(parents=True, exist_ok=True)
+    for src in sorted(drive_packed.iterdir()):
+        dst = local_packed / src.name
+        if dst.exists() and dst.stat().st_size == src.stat().st_size:
+            continue
+        print(f"[stage] {src.name} ({src.stat().st_size / 1e6:.1f} MB) -> {dst}", flush=True)
+        shutil.copy2(src, dst)
+    return local_packed
+
+
+def split_range(spec: str) -> tuple[str, str]:
+    a, sep, b = spec.partition(":")
+    if not sep:
+        raise ValueError(f"Expected START:END month range (e.g. 2022-01:2023-12), got {spec!r}")
+    return a, b
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(description="OpenSwells SFNO Google Colab runner")
+    p.add_argument("--mode", required=True, choices=["prep", "train", "eval"])
+    p.add_argument("--drive-root", default=DEFAULT_DRIVE_ROOT)
+    p.add_argument("--repo-dir", default=DEFAULT_REPO_DIR)
+    p.add_argument("--repo-url", default=None)
+    p.add_argument("--branch", default=None)
+    p.add_argument("--skip-install", action="store_true")
+
+    # Prep options
+    p.add_argument("--resolution", type=float, default=1.0)
+    p.add_argument("--step", type=int, default=6)
+    p.add_argument("--train-range", default="2022-01:2023-12")
+    p.add_argument("--val-range", default="2024-01:2024-06")
+    p.add_argument("--test-range", default="2024-07:2024-12")
+    p.add_argument("--ndbc-years", default="2024")
+
+    # Train / Eval options
+    p.add_argument("--run-name", default="sfno_1deg_v1")
+    p.add_argument("--embed-dim", type=int, default=128)
+    p.add_argument("--num-layers", type=int, default=6)
+    p.add_argument("--rollout-steps", type=int, default=1)
+    p.add_argument("--val-rollout-steps", type=int, default=4)
+    p.add_argument("--epochs", type=int, default=20)
+    p.add_argument("--batch-size", type=int, default=8)
+    p.add_argument("--lr", type=float, default=5e-4)
+    p.add_argument("--coastal-weight", type=float, default=2.5)
+    p.add_argument("--init-from", default=None)
+    p.add_argument("--max-minutes", type=float, default=None)
+    p.add_argument("--max-lead-hours", type=int, default=168)
+    args = p.parse_args(argv)
+
+    drive_root = Path(args.drive_root)
+    repo_dir = Path(args.repo_dir)
+    if not args.skip_install:
+        ensure_repo_and_deps(repo_dir, args.repo_url, args.branch)
+
+    data_root = drive_root / "data"
+    tag = f"{args.resolution:g}deg_{args.step}h"
+    era5_dir = data_root / "era5" / tag
+    drive_packed = data_root / "packed" / tag
+    run_dir = drive_root / "runs" / args.run_name
+
+    env = {**os.environ, "OPENSWELLS_DATA": str(data_root)}
+
+    if args.mode == "prep":
+        train_s, train_e = split_range(args.train_range)
+        val_s, val_e = split_range(args.val_range)
+        test_s, test_e = split_range(args.test_range)
+
+        # Fetch all needed ERA5 months directly from GCS (resumable).
+        all_start = min(train_s, val_s, test_s)
+        all_end = max(train_e, val_e, test_e)
+        run(
+            [
+                "openswells-research", "fetch-era5",
+                "--start", all_start, "--end", all_end,
+                "--resolution", str(args.resolution), "--step", str(args.step),
+            ],
+            env=env,
+        )
+        # Pack into fast memmap .npy files + fit train normalization stats.
+        for split, (s, e), fit in (
+            ("train", (train_s, train_e), True),
+            ("val", (val_s, val_e), False),
+            ("test", (test_s, test_e), False),
+        ):
+            cmd = [
+                "openswells-research", "pack-era5",
+                "--start", s, "--end", e, "--split", split,
+                "--era5-dir", str(era5_dir), "--out-dir", str(drive_packed),
+            ]
+            if fit:
+                cmd.append("--fit-stats")
+            run(cmd, env=env)
+
+        if args.ndbc_years:
+            run(["openswells-research", "fetch-ndbc", "--years", args.ndbc_years], env=env)
+
+    elif args.mode == "train":
+        local_packed = stage_packed_to_local(drive_packed, Path(DEFAULT_LOCAL_PACKED))
+        cmd = [
+            "openswells-research", "train-sfno",
+            "--packed-dir", str(local_packed),
+            "--checkpoint-dir", str(run_dir),
+            "--embed-dim", str(args.embed_dim),
+            "--num-layers", str(args.num_layers),
+            "--rollout-steps", str(args.rollout_steps),
+            "--val-rollout-steps", str(args.val_rollout_steps),
+            "--epochs", str(args.epochs),
+            "--batch-size", str(args.batch_size),
+            "--lr", str(args.lr),
+            "--coastal-weight", str(args.coastal_weight),
+        ]
+        if args.init_from:
+            cmd += ["--init-from", args.init_from]
+        if args.max_minutes is not None:
+            cmd += ["--max-minutes", str(args.max_minutes)]
+        run(cmd, env=env)
+
+    elif args.mode == "eval":
+        local_packed = stage_packed_to_local(drive_packed, Path(DEFAULT_LOCAL_PACKED))
+        ckpt = run_dir / "best.pt"
+        if not ckpt.exists():
+            ckpt = run_dir / "latest.pt"
+        report_path = run_dir / "eval_test.json"
+        run(
+            [
+                "openswells-research", "eval-sfno",
+                "--checkpoint", str(ckpt),
+                "--packed-dir", str(local_packed),
+                "--split", "test",
+                "--max-lead-hours", str(args.max_lead_hours),
+                "--out", str(report_path),
+            ],
+            env=env,
+        )
+        print(report_path.read_text(), flush=True)
+
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

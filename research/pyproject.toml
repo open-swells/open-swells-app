@@ -25,6 +25,12 @@ dependencies = [
     "zarr>=3.4.2",
 ]
 
+[project.optional-dependencies]
+sfno = [
+    "torch>=2.4",
+    "torch-harmonics>=0.7,<0.8",
+]
+
 [project.scripts]
 openswells-research = "openswells_research:main"
 
