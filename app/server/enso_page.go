@@ -262,9 +262,6 @@ func ensoPageData(siteURL, staticDir string, d *ensoData) ENSOPageData {
 	data.Next = d.Discussion.Next
 	data.Synopsis = d.Discussion.Synopsis
 	data.Summary = d.Discussion.Summary
-	if data.Synopsis != "" {
-		data.SEO.OGDescription = data.Synopsis
-	}
 
 	weekNote := "Week of " + last.Date.Format("Jan 2")
 	if len(d.Weeks) > 1 {

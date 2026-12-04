@@ -273,8 +273,23 @@
                 if (!buoyResponse.ok || !spotResponse.ok) throw new Error('Directory request failed');
                 const [buoys, spots] = await Promise.all([buoyResponse.json(), spotResponse.json()]);
                 directory = [
-                    ...buoys.map(item => ({ type: 'buoy', id: item.stationId, name: item.name, meta: item.stationId })),
-                    ...spots.map(item => ({ type: 'spot', id: item.id, name: item.name, meta: item.region || 'SURF SPOT' }))
+                    ...buoys.map(item => ({
+                        type: 'buoy',
+                        id: item.stationId,
+                        name: item.name,
+                        meta: item.stationId,
+                        key: `${item.name} ${item.stationId}`.toLowerCase(),
+                    })),
+                    ...spots.map(item => {
+                        const meta = item.region || 'SURF SPOT';
+                        return {
+                            type: 'spot',
+                            id: item.id,
+                            name: item.name,
+                            meta,
+                            key: `${item.name} ${meta} ${item.id}`.toLowerCase(),
+                        };
+                    })
                 ];
                 directoryLoaded = true;
                 renderSearchResults();
@@ -288,7 +303,7 @@
             if (!directoryLoaded) return;
             const query = document.getElementById('locationSearch').value.trim().toLowerCase();
             const terms = query.split(/\s+/).filter(Boolean);
-            const matches = directory.filter(item => terms.every(term => `${item.name} ${item.meta} ${item.id}`.toLowerCase().includes(term))).slice(0, 40);
+            const matches = directory.filter(item => terms.every(term => item.key.includes(term))).slice(0, 40);
             document.getElementById('resultCount').textContent = query ? `${matches.length}${matches.length === 40 ? '+' : ''} matches` : `${directory.length} locations`;
             if (!matches.length) {
                 document.getElementById('searchResults').innerHTML = '<div class="py-10 text-center text-xs text-[#a6aab2]">No matching locations.</div>';

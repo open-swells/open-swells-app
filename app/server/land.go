@@ -47,6 +47,7 @@ func LoadLandStore(path string) (*LandStore, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
+	defer zr.Close()
 	raw, err := io.ReadAll(zr)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
