@@ -93,7 +93,9 @@ def cmd_fetch_era5(args) -> int:
     names = args.vars.split(",") if args.vars else [*WAVE_STATE, *WIND_FORCING, "siconc"]
     out_dir = DATA_DIR / "era5" / f"{args.resolution:g}deg_{args.step}h"
     out_dir.mkdir(parents=True, exist_ok=True)
-    ds = era5.open_arco(chunks={})
+    # Open lazily without dask chunk graphs (chunks={} allocates graphs for all
+    # 273 vars x 1.3M hourly steps and OOMs on 12 GB Colab VMs).
+    ds = era5.open_arco(chunks=None)
 
     static_path = out_dir / "static.zarr"
     if not static_path.exists():
