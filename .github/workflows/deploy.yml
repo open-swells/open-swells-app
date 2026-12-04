@@ -4,10 +4,11 @@
 # Prereleases and drafts do not deploy. Credentials live only in the `production`
 # environment's secrets:
 #
-#   SSH_KNOWN_HOSTS    host keys for both servers (ssh-keyscan output)
+#   SSH_KNOWN_HOSTS    host keys for both servers (ssh-keyscan output; use -p 2222 for pipeline)
 #   APP_HOST           app server address (deploys as root, like app/ops/deploy.sh)
 #   APP_SSH_KEY        private key authorized for root on the app server
-#   PIPELINE_HOST      pipeline server address (deploys as evan)
+#   PIPELINE_HOST      pipeline server address (deploys as evan on port 2222)
+#   PIPELINE_PORT      optional: overrides the default pipeline SSH port (2222)
 #   PIPELINE_SSH_KEY   private key authorized for evan on the pipeline server
 name: Deploy
 
@@ -103,6 +104,7 @@ jobs:
           SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
           HOST_ALIAS: pipeline-host
           HOST_NAME: ${{ secrets.PIPELINE_HOST }}
+          HOST_PORT: ${{ secrets.PIPELINE_PORT || '2222' }}
           HOST_USER: evan
         run: .github/scripts/setup-ssh.sh
       - name: Deploy pipeline
