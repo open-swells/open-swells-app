@@ -107,6 +107,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--val-range", default="2024-01:2024-06")
     p.add_argument("--test-range", default="2024-07:2024-12")
     p.add_argument("--ndbc-years", default="2024")
+    p.add_argument("--all-vars", action="store_true",
+                   help="fetch all 18 ERA5 vars including swell partitions (default: 9 SFNO vars)")
+    p.add_argument("--batch-steps", type=int, default=8,
+                   help="time steps per memory batch during fetch-era5 (default: 8)")
 
     # Train / Eval options
     p.add_argument("--run-name", default="sfno_1deg_v1")
@@ -141,17 +145,18 @@ def main(argv: list[str] | None = None) -> int:
         val_s, val_e = split_range(args.val_range)
         test_s, test_e = split_range(args.test_range)
 
-        # Fetch all needed ERA5 months directly from GCS (resumable).
+        # Fetch all needed ERA5 months directly from GCS (resumable, low-RAM batched).
         all_start = min(train_s, val_s, test_s)
         all_end = max(train_e, val_e, test_e)
-        run(
-            [
-                "openswells-research", "fetch-era5",
-                "--start", all_start, "--end", all_end,
-                "--resolution", str(args.resolution), "--step", str(args.step),
-            ],
-            env=env,
-        )
+        fetch_cmd = [
+            "openswells-research", "fetch-era5",
+            "--start", all_start, "--end", all_end,
+            "--resolution", str(args.resolution), "--step", str(args.step),
+            "--batch-steps", str(args.batch_steps),
+        ]
+        if not args.all_vars:
+            fetch_cmd += ["--vars", "hs,tp,dp,hw,pw,dw,u10,v10,siconc"]
+        run(fetch_cmd, env=env)
         # Pack into fast memmap .npy files + fit train normalization stats.
         for split, (s, e), fit in (
             ("train", (train_s, train_e), True),

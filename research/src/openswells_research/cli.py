@@ -77,8 +77,15 @@ def cmd_inventory(args) -> int:
 
 
 def cmd_fetch_era5(args) -> int:
-    """Write one zarr per month so a long pull can be resumed and parallelized."""
+    """Write one zarr per month so a long pull can be resumed and parallelized.
+
+    Coarsens each month in small time batches so raw 0.25 deg chunks are freed
+    immediately after coarsening, keeping peak RAM under ~1 GB on 12 GB Colab VMs.
+    """
+    import shutil
+
     import pandas as pd
+    import xarray as xr
 
     from .sources import era5
     from .variables import STATIC, WAVE_STATE, WIND_FORCING
@@ -91,9 +98,10 @@ def cmd_fetch_era5(args) -> int:
     static_path = out_dir / "static.zarr"
     if not static_path.exists():
         static = era5.select(ds, STATIC, "2020-01-01T00", "2020-01-01T00", 1, args.resolution)
-        static.isel(time=0, drop=True).to_zarr(static_path, mode="w")
-        print(f"wrote {static_path}")
+        static.isel(time=0, drop=True).compute().to_zarr(static_path, mode="w")
+        print(f"wrote {static_path}", flush=True)
 
+    batch_steps = max(1, args.batch_steps)
     for month in pd.period_range(args.start, args.end, freq="M"):
         path = out_dir / f"{month}.zarr"
         if path.exists():
@@ -101,11 +109,22 @@ def cmd_fetch_era5(args) -> int:
         start, end = month.start_time, month.end_time
         sub = era5.select(ds, names, f"{start:%Y-%m-%dT%H}", f"{end:%Y-%m-%dT%H}",
                           args.step, args.resolution)
-        sub = sub.chunk({"time": 1, "latitude": -1, "longitude": -1})
+        n_steps = sub.sizes["time"]
+        batches = [
+            sub.isel(time=slice(i, i + batch_steps)).compute()
+            for i in range(0, n_steps, batch_steps)
+        ]
+        month_ds = xr.concat(batches, dim="time").chunk(
+            {"time": 1, "latitude": -1, "longitude": -1}
+        )
+        for da in month_ds.variables.values():
+            da.encoding = {}
         tmp = path.with_suffix(".partial")
-        sub.to_zarr(tmp, mode="w")
+        if tmp.exists():
+            shutil.rmtree(tmp)
+        month_ds.to_zarr(tmp, mode="w")
         tmp.rename(path)
-        print(f"wrote {path} ({sub.sizes['time']} steps, {len(names)} vars)")
+        print(f"wrote {path} ({n_steps} steps, {len(names)} vars)", flush=True)
     return 0
 
 
@@ -248,6 +267,8 @@ def main(argv=None) -> int:
     s.add_argument("--resolution", type=float, default=1.0, help="degrees (multiple of 0.25)")
     s.add_argument("--step", type=int, default=6, help="hours between steps")
     s.add_argument("--vars", help="comma-separated canonical names (default: wave state, wind, ice)")
+    s.add_argument("--batch-steps", type=int, default=8,
+                   help="time steps to coarsen per memory batch (default: 8)")
     s.set_defaults(func=cmd_fetch_era5)
 
     s = sub.add_parser("fetch-ndbc", help="NDBC stdmet for buoys near spots")
