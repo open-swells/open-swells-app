@@ -20,7 +20,7 @@ directory:
   (`/etc/open-swells/open-swells-pipeline.env`, a writable
   `/var/lib/open-swells/pipeline`) and stops, deploying nothing, if not.
   The host's config, data, `.venv` and cron entry are left untouched. Override the target with `PIPELINE_HOST`
-  (an SSH alias, default `rochester-remote-evan`) and `PIPELINE_DIR`.
+  (an SSH alias, default `rochester-remote-evan`), `PIPELINE_PORT` (optional, overrides `~/.ssh/config`), and `PIPELINE_DIR`.
 
 ### Automatic deploys
 
@@ -46,8 +46,10 @@ hand on an earlier tag.
 
 Credentials are stored only as secrets in the repository's `production`
 environment: `SSH_KNOWN_HOSTS`, `APP_HOST`, `APP_SSH_KEY`, `PIPELINE_HOST`
-and `PIPELINE_SSH_KEY`. Keys are loaded into an `ssh-agent`, not written to
-disk, and host keys are pinned.
+and `PIPELINE_SSH_KEY` (plus optional `PIPELINE_PORT`; the pipeline job
+defaults to port `2222`, so `SSH_KNOWN_HOSTS` must include the `[host]:2222`
+entries from `ssh-keyscan -p 2222`). Keys are loaded into an `ssh-agent`, not
+written to disk, and host keys are pinned.
 
 The `production` environment only accepts deploys from the `main` branch
 (manual runs) and from `v*` tags (release runs). A release whose tag doesn't
