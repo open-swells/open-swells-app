@@ -41,8 +41,9 @@
         /* El Niño popup: top right of the hero on wide screens, floating
            bottom right otherwise. */
         .enso-pop {
+            --enso-tone: var(--text-2);
             position: fixed; z-index: 40; right: 20px; bottom: 20px; width: 272px;
-            background: color-mix(in srgb, var(--panel) 92%, transparent);
+            background: color-mix(in srgb, var(--panel) 94%, transparent);
             -webkit-backdrop-filter: blur(10px);
             backdrop-filter: blur(10px);
             border: 1px solid var(--line-strong);
@@ -51,17 +52,21 @@
             opacity: 0; transform: translateX(16px);
             transition: opacity .25s ease, transform .25s ease;
         }
+        .enso-pop.warm { --enso-tone: #eb6263; }
+        .enso-pop.cool { --enso-tone: #338ced; }
         .enso-pop.is-open { opacity: 1; transform: none; }
-        .enso-pop-link { display: flex; flex-direction: column; gap: 3px; padding: 12px 36px 12px 14px; text-decoration: none; color: inherit; }
+        .enso-pop-link { display: flex; flex-direction: column; padding: 12px 14px 12px; text-decoration: none; color: inherit; }
         .enso-pop:hover { border-color: var(--text-3); }
-        .enso-pop-label { font-family: var(--font-mono); font-size: 10px; letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); }
-        .enso-pop-phase { display: flex; align-items: center; gap: 7px; font-size: 15px; font-weight: 600; color: #fff; }
-        .enso-pop-phase::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: #4b4e56; }
-        .enso-pop-phase.warm::before { background: #eb6263; }
-        .enso-pop-phase.cool::before { background: #338ced; }
-        .enso-pop-reading { font-size: 12px; line-height: 1.5; color: var(--text-2); }
-        .enso-pop-reading b { font-weight: 600; color: var(--text); }
-        .enso-pop-cta { margin-top: 5px; font-size: 12px; font-weight: 500; color: var(--accent-soft); }
+        .enso-pop-phase { padding-right: 24px; font-size: 14px; font-weight: 600; line-height: 1.3; color: #fff; }
+        .enso-pop-reading { margin-top: 2px; font-size: 12px; line-height: 1.4; color: var(--text-2); }
+        .enso-pop-val { font-weight: 600; color: var(--enso-tone); font-variant-numeric: tabular-nums; }
+        /* six months of weekly Niño 3.4, filled to the zero line */
+        .enso-pop-trend { display: block; width: 100%; height: 40px; margin-top: 10px; overflow: visible; }
+        .enso-pop-trend .area { fill: color-mix(in srgb, var(--enso-tone) 22%, transparent); }
+        .enso-pop-trend .line { fill: none; stroke: var(--enso-tone); stroke-width: 1.5; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+        .enso-pop-trend .zero { stroke: var(--line-strong); stroke-width: 1; stroke-dasharray: 2 2; vector-effect: non-scaling-stroke; }
+        .enso-pop-axis { display: flex; justify-content: space-between; margin-top: 3px; font-family: var(--font-mono); font-size: 9px; color: var(--text-3); }
+        .enso-pop-cta { margin-top: 10px; font-size: 12px; font-weight: 500; color: var(--accent-soft); }
         .enso-pop-link:hover .enso-pop-cta { text-decoration: underline; text-underline-offset: 2px; }
         .enso-pop-close {
             position: absolute; top: 8px; right: 8px; width: 24px; height: 24px;
@@ -138,19 +143,20 @@
             .spot-search input { font-size: 16px; }
         }
 
-        /* --- Live report ---------------------------------------------------
-           The spot page's report for a break that is working right now. */
+        /* --- Spotlight ------------------------------------------------------
+           The spot page's report for the best-ranked famous break right now. */
         .live-card {
             margin-top: 16px; padding: 18px 20px 20px; text-align: left;
             background: var(--bg); border: 1px solid var(--line-strong); border-radius: var(--radius);
             box-shadow: var(--shadow-panel); scroll-margin-top: 12px;
         }
-        .live-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; padding-bottom: 12px; margin-bottom: 14px; border-bottom: 1px solid var(--line); }
-        .live-kicker { display: flex; align-items: center; gap: 7px; font-family: var(--font-mono); font-size: 10px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--text-2); }
-        .live-kicker .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--positive); box-shadow: 0 0 0 3px color-mix(in srgb, var(--positive) 18%, transparent); }
-        .live-head h2 { margin: 6px 0 0; font-size: 20px; font-weight: 600; color: #fff; }
+        .live-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
+        .live-kicker { margin: 0; font-size: 12px; font-weight: 600; color: var(--text-1); }
+        .live-kicker span { font-weight: 400; color: var(--text-3); }
+        .live-head h2 { margin: 2px 0 4px; font-size: 24px; font-weight: 600; letter-spacing: -.015em; line-height: 1.2; color: #fff; }
         .live-head h2 a:hover { text-decoration: underline; text-underline-offset: 3px; }
         .live-actions { flex: none; display: flex; gap: 8px; }
+        .live-rule { height: 1px; margin: 16px 0; background: var(--line); }
 
         /* --- Header and footer ----------------------------------------------
            No rules: the header is page black and the chart field fades in
@@ -164,7 +170,8 @@
             .spot-search kbd { display: none; }
             .hero-actions { flex-direction: column; align-items: stretch; }
             .hero-actions > * { width: 100%; }
-            .live-head { flex-direction: column; align-items: flex-start; }
+            .live-head { flex-direction: column; align-items: stretch; gap: 12px; }
+            .live-actions > * { flex: 1; justify-content: center; }
             .live-card { padding: 14px 12px 16px; }
             /* titles only, so the report starts on the first screen */
             .feature-card p { display: none; }
@@ -261,14 +268,14 @@
 
             {{if .Live.HasSpot}}
             {{$s := .Live.Spot}}
-            <!-- Live report: the spot page's report and forecast for a break working now -->
+            <!-- Spot spotlight: the spot page's report and forecast for a break working now -->
             <section id="live" class="live-card" aria-labelledby="liveTitle">
                 <div class="live-head">
                     <div class="min-w-0">
-                        <div class="live-kicker"><span class="dot" aria-hidden="true"></span>Live report</div>
+                        <p class="live-kicker">Spotlight <span>&middot; the best-rated well-known break right now</span></p>
                         <h2 id="liveTitle"><a href="/surf-spots/{{.Live.ID}}">{{$s.SpotName}}</a></h2>
+                        <div class="station-meta">{{if $s.Region}}{{$s.Region}}{{end}}{{if $s.Facing}}{{if $s.Region}} &middot; {{end}}FACES {{$s.Facing}}{{end}}</div>
                         <div class="station-meta" data-spot-timezone></div>
-                        <div class="station-meta">{{if $s.Region}}{{$s.Region}} &middot; {{end}}{{$s.Coordinates}}{{if $s.Facing}} &middot; FACES {{$s.Facing}}{{end}}</div>
                     </div>
                     <div class="live-actions">
                         <a href="/map?spot={{.Live.ID}}" class="ghost-button">On the map</a>
@@ -278,6 +285,7 @@
                         </a>
                     </div>
                 </div>
+                <div class="live-rule"></div>
                 {{template "spotreport" $s}}
             </section>
             {{end}}
@@ -288,11 +296,18 @@
     <!-- El Niño popup: the live ENSO reading, linking to the tracker.
          Hidden until shown by script, and stays closed for the week once
          dismissed. -->
-    <aside class="enso-pop" id="ensoPop" data-key="{{.Key}}" aria-label="El Niño update" hidden>
+    <aside class="enso-pop {{.Tone}}" id="ensoPop" data-key="{{.Key}}" aria-label="El Niño update" hidden>
         <a class="enso-pop-link" href="/el-nino">
-            <span class="enso-pop-label">El Niño watch</span>
-            <span class="enso-pop-phase {{.Tone}}">{{.Phase}}</span>
-            <span class="enso-pop-reading">Niño 3.4 <b>{{.Nino34}}°C</b> from average<br>Week of {{.Week}}</span>
+            <span class="enso-pop-phase">{{.Phase}}</span>
+            <span class="enso-pop-reading"><span class="enso-pop-val">{{.Nino34}}°C</span> in Niño 3.4, week of {{.Week}}</span>
+            {{if .Trend.Ok}}
+            <svg class="enso-pop-trend" viewBox="0 0 248 40" preserveAspectRatio="none" aria-hidden="true">
+                <path class="area" d="{{.Trend.Area}}"/>
+                <line class="zero" x1="0" x2="248" y1="{{.Trend.ZeroY}}" y2="{{.Trend.ZeroY}}"/>
+                <path class="line" d="{{.Trend.Line}}"/>
+            </svg>
+            <span class="enso-pop-axis" aria-hidden="true"><span>{{.Trend.Since}}</span><span>Now</span></span>
+            {{end}}
             <span class="enso-pop-cta">Open the El Niño tracker <span aria-hidden="true">&rarr;</span></span>
         </a>
         <button type="button" class="enso-pop-close" aria-label="Dismiss El Niño update">

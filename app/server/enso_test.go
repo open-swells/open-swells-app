@@ -301,10 +301,36 @@ func TestENSOTeaser(t *testing.T) {
 	}
 	got := newENSOTeaser(week(3.4))
 	want := &ensoTeaser{Phase: "Very strong El Niño", Tone: "warm", Nino34: "+3.4", Week: "Nov 25", Key: "2026-11-25"}
+	if got != nil {
+		got.Trend = ensoTrend{} // one week draws no line
+	}
 	if got == nil || *got != *want {
 		t.Errorf("got %+v, want %+v", got, want)
 	}
 	if got := newENSOTeaser(week(-1.2)); got == nil || got.Phase != "Moderate La Niña" || got.Tone != "cool" {
 		t.Errorf("La Niña teaser %+v", got)
+	}
+}
+
+func TestENSOTrend(t *testing.T) {
+	var weeks []ninoWeek
+	for i := 0; i < 40; i++ {
+		w := ninoWeek{Date: time.Date(2026, 1, 7, 0, 0, 0, 0, time.UTC).AddDate(0, 0, 7*i)}
+		w.Anom[nino34] = float64(i) / 10
+		weeks = append(weeks, w)
+	}
+	got := newENSOTrend(weeks)
+	if !got.Ok || got.Since != "Apr" {
+		t.Fatalf("trend %+v", got)
+	}
+	// rising from +1.4 to +3.9: starts low, ends at the top, zero below both
+	if !strings.HasPrefix(got.Line, "M0.0 ") || !strings.HasSuffix(got.Line, "L248.0 3.0") {
+		t.Errorf("line %q", got.Line)
+	}
+	if got.ZeroY != "37.0" {
+		t.Errorf("zero at %s", got.ZeroY)
+	}
+	if newENSOTrend(weeks[:1]).Ok {
+		t.Error("trend from one week")
 	}
 }

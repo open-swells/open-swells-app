@@ -23,14 +23,14 @@
             #tooltip { border-radius: 4px !important; background: var(--panel) !important; border-color: var(--line-strong) !important; }
             .popup-only { display: none; }
             body.embedded .popup-only { display: inline-flex; }
-            /* No "today" lanes for a buoy, so the swell, wind, and water
-               sit beside the headline instead of beneath it. */
-            .buoy-report { display: flex; align-items: flex-start; gap: 16px 48px; }
+            /* No "today" lanes for a buoy, so the readings table sits
+               beside the headline, past a hairline, instead of beneath it. */
+            .buoy-report { display: flex; align-items: flex-start; gap: 16px 32px; }
             .buoy-report .rp-now { flex: none; margin-bottom: 0; }
-            .buoy-report .rp-props { flex: 0 1 420px; gap: 14px 40px; }
+            .buoy-report .rp-props { flex: 0 1 400px; padding-left: 32px; border-left: 1px solid var(--line); }
             @media (max-width: 639px) {
                 .buoy-report { flex-direction: column; }
-                .buoy-report .rp-props { flex-basis: auto; width: 100%; }
+                .buoy-report .rp-props { flex-basis: auto; width: 100%; padding: 12px 0 0; border-left: 0; border-top: 1px solid var(--line); }
             }
         </style>
         <script>

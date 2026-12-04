@@ -17,7 +17,7 @@
     .report { display: flex; flex-wrap: wrap; }
     .report > section { min-width: 0; padding: 4px 24px; }
     .report > section + section { border-left: 1px solid var(--line); }
-    .rp-now-col { flex: 0 0 340px; padding-left: 0 !important; }
+    .rp-now-col { flex: 0 0 296px; padding-left: 0 !important; }
     .rp-today-col { flex: 1 1 0; }
     .rp-map-col { flex: 0 0 auto; padding-right: 0 !important; }
     .rp-label { margin: 0 0 10px; font-family: var(--font-mono); font-size: 10px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--text-3); }
@@ -62,36 +62,19 @@
         .rp-map-col { padding-right: 0 !important; }
         .rp-today-col { order: 3; flex-basis: 100%; margin-top: 20px; padding-inline: 0 !important; border-left: 0 !important; }
     }
-    /* phones: the headline, then wind and tide one line each,
-       fill the left two thirds beside the map thumbnail; the
-       swell trains run beneath as three cells across the full
-       width (height over period and direction), then today. */
+    /* phones: headline beside the map thumbnail, structured swell/wind/tide
+       rows full width beneath, then today. */
     @media (max-width: 639px) {
-        .report { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); grid-template-areas: "now map" "side map" "swell swell" "today today"; column-gap: 12px; }
-        .report:not(:has(.rp-map-col)) { grid-template-columns: minmax(0, 1fr); grid-template-areas: "now" "side" "swell" "today"; }
+        .report { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "now map" "props props" "today today"; column-gap: 16px; }
+        .report:not(:has(.rp-map-col)) { grid-template-columns: minmax(0, 1fr); grid-template-areas: "now" "props" "today"; }
         .report > section { padding: 0 !important; border-left: 0 !important; }
-        .rp-now-col, .rp-props { display: contents; }
-        .rp-now { grid-area: now; margin-bottom: 10px; }
-        .rp-map-col { grid-area: map; align-self: center; justify-self: center; width: 100%; }
-        .exposure-map { width: 100%; max-width: 140px; margin-inline: auto; }
+        .rp-now-col { display: contents; }
+        .rp-now { grid-area: now; align-self: center; margin-bottom: 0; }
+        .rp-map-col { grid-area: map; align-self: center; justify-self: end; }
+        .exposure-map { width: 112px; }
         .exposure-map .maplibregl-ctrl-attrib { transform: scale(.7); transform-origin: 100% 100%; }
         .rp-height { font-size: 30px; }
-
-        .rp-side { grid-area: side; gap: 6px; }
-        .rp-side .rp-group { display: flex; align-items: center; min-width: 0; }
-        .rp-side .rp-group[hidden] { display: none; }
-        .rp-side .rp-cap { flex: none; width: 38px; margin: 0; }
-        .rp-side .rp-cap span { display: none; } /* the arrow says rising or falling */
-        .rp-side ul { min-width: 0; }
-
-        .rp-swell { grid-area: swell; margin-top: 16px; }
-        .rp-swell ul { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-        .rp-swell li { display: grid; grid-template-columns: 14px minmax(0, 1fr); column-gap: 5px; row-gap: 1px; align-items: center; }
-        .rp-swell .v { font-size: 15px; }
-        .rp-swell .d { grid-column: 2; display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-mono); font-size: 10px; color: var(--text-3); }
-        .rp-swell .p { margin: 0; font-size: 10px; font-weight: 500; color: var(--text-1); }
-        .rp-swell .at { display: none; }
-
+        .rp-props { grid-area: props; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
         .rp-today-col { grid-area: today; margin-top: 20px; }
     }
 </style>
@@ -150,11 +133,12 @@
                 </section>
                 {{if .HasTide}}
                 <section class="rp-group" aria-label="Tide" data-tide-row hidden>
-                    <h3 class="rp-cap">Tide <span data-tide-kind></span></h3>
+                    <h3 class="rp-cap">Tide</h3>
                     <ul><li>
                         <svg class="rp-arrow tide" viewBox="0 0 16 16" aria-hidden="true" data-tide-arrow><path d="M7 2 H9 V9 H12 L8 14 L4 9 H7 Z"/></svg>
-                        <span class="v" data-tide-next></span>
-                        <span class="m" data-tide-ft></span>
+                        <span class="v" data-tide-now></span>
+                        <span class="p" data-tide-kind></span>
+                        <span class="m" data-tide-next></span>
                     </li></ul>
                 </section>
                 {{end}}
@@ -288,10 +272,12 @@
         const tideRow = document.querySelector('[data-tide-row]');
         const next = tideEvents.find(e => e.t > +now);
         if (tideRow && next) {
+            // now: the height and which way it's going; then the next turn
+            const tideNow = tideAt(+now);
             tideRow.querySelector('[data-tide-arrow]').style.transform = `rotate(${next.high ? 180 : 0}deg)`;
-            tideRow.querySelector('[data-tide-next]').textContent = `${next.high ? 'High' : 'Low'} ${shortTime(new Date(next.t))}`;
-            tideRow.querySelector('[data-tide-ft]').textContent = `${next.ft.toFixed(1)}${HU}`;
-            tideRow.querySelector('[data-tide-kind]').textContent = next.high ? '· rising' : '· falling';
+            tideRow.querySelector('[data-tide-now]').textContent = tideNow ? `${tideNow.ft.toFixed(1)}${HU}` : (next.high ? 'Rising' : 'Falling');
+            tideRow.querySelector('[data-tide-kind]').textContent = tideNow ? (next.high ? 'rising' : 'falling') : '';
+            tideRow.querySelector('[data-tide-next]').textContent = `${next.high ? 'High' : 'Low'} ${next.ft.toFixed(1)}${HU} ${shortTime(new Date(next.t))}`;
             tideRow.hidden = false;
         }
 
