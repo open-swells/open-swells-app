@@ -672,6 +672,10 @@ type ensoTeaser struct {
 	Phase, Tone string
 	Nino34      string // "+3.4"
 	Week        string // "Nov 25"
+	// Trend is the last few months of weekly Niño 3.4 anomalies as SVG
+	// paths in a ensoTrendW x ensoTrendH box: Line the series, Area the
+	// series closed to the zero line, ZeroY that line's height.
+	Trend ensoTrend
 	// Key names this week's reading, so a popup dismissed last week
 	// shows again when there is a new one.
 	Key string
@@ -693,7 +697,58 @@ func newENSOTeaser(d *ensoData) *ensoTeaser {
 		Tone:   ensoTone(n34, false),
 		Nino34: signed(n34, 1),
 		Week:   last.Date.Format("Jan 2"),
+		Trend:  newENSOTrend(d.Weeks),
 		Key:    last.Date.Format("2006-01-02"),
+	}
+}
+
+const (
+	ensoTrendWeeks = 26 // about six months
+	ensoTrendW     = 248
+	ensoTrendH     = 40
+)
+
+type ensoTrend struct {
+	Line, Area string
+	ZeroY      string
+	Since      string // "Jun" for the first week shown
+	Ok         bool
+}
+
+// newENSOTrend draws the last ensoTrendWeeks of Niño 3.4 on a scale that
+// always includes zero, so the line reads as distance from average.
+func newENSOTrend(weeks []ninoWeek) ensoTrend {
+	if len(weeks) > ensoTrendWeeks {
+		weeks = weeks[len(weeks)-ensoTrendWeeks:]
+	}
+	if len(weeks) < 2 {
+		return ensoTrend{}
+	}
+	lo, hi := 0.0, 0.0
+	for _, w := range weeks {
+		lo, hi = math.Min(lo, w.Anom[nino34]), math.Max(hi, w.Anom[nino34])
+	}
+	if hi-lo < 1 {
+		hi = lo + 1
+	}
+	const pad = 3.0 // keep the stroke inside the box
+	x := func(i int) float64 { return float64(i) / float64(len(weeks)-1) * ensoTrendW }
+	y := func(v float64) float64 { return pad + (hi-v)/(hi-lo)*(ensoTrendH-2*pad) }
+	var line strings.Builder
+	for i, w := range weeks {
+		cmd := "L"
+		if i == 0 {
+			cmd = "M"
+		}
+		fmt.Fprintf(&line, "%s%.1f %.1f", cmd, x(i), y(w.Anom[nino34]))
+	}
+	zero := y(0)
+	return ensoTrend{
+		Line:  line.String(),
+		Area:  fmt.Sprintf("%sL%.1f %.1fL0 %.1fZ", line.String(), x(len(weeks)-1), zero, zero),
+		ZeroY: fmt.Sprintf("%.1f", zero),
+		Since: weeks[0].Date.Format("Jan"),
+		Ok:    true,
 	}
 }
 

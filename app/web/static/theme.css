@@ -313,26 +313,43 @@ body.embedded .page-close-button { display: inline-flex; }
    tide, and water. Shared by the spot and buoy pages and the favorites
    rows, so they all read as one design. */
 
-.rp-now { margin-bottom: 18px; }
+.rp-now { margin-bottom: 16px; }
 .rp-rating { font-family: var(--font-mono); font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--condition-color, var(--text-2)); }
 .rp-height { margin-top: 2px; font-size: 34px; font-weight: 600; line-height: 1.1; letter-spacing: -.02em; color: #fff; font-variant-numeric: tabular-nums; }
 .rp-sub { margin-top: 4px; font-size: 11px; color: var(--text-3); }
 
-/* swell trains on the left, wind and tide beside them */
-.rp-props { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px 24px; }
-.rp-side { display: grid; align-content: start; gap: 14px; }
+/* The readings as one table: label, arrow, value, period (or gust, or air
+   temperature), then bearing (or the tide's next turn). Every group is a
+   subgrid of the same five columns, so values line up down the report
+   whatever data a spot or buoy has and however wide the screen is. */
+.rp-props {
+    display: grid;
+    grid-template-columns: 40px 14px max-content max-content minmax(0, 1fr);
+    column-gap: 8px;
+}
+.rp-props .rp-side, .rp-props .rp-group ul, .rp-props .rp-group li, .rp-props .rp-swell .d { display: contents; }
+.rp-props .rp-group {
+    grid-column: 1 / -1; display: grid; grid-template-columns: subgrid;
+    row-gap: 7px; align-items: center;
+    margin-top: 9px; padding-top: 9px; border-top: 1px solid var(--line);
+}
+.rp-props > .rp-group:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.rp-props .rp-group[hidden] { display: none; }
 .rp-group[hidden] { display: none; }
 .rp-cap { margin: 0 0 6px; font-family: var(--font-mono); font-size: 10px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--text-3); }
 .rp-cap span { font-weight: 400; text-transform: none; letter-spacing: 0; }
-.rp-group ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 7px; }
-.rp-group li { display: flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; }
+.rp-props .rp-cap { grid-column: 1; grid-row: 1; margin: 0; }
+.rp-props .rp-arrow { grid-column: 2; }
+.rp-props .v { grid-column: 3; }
+.rp-props .p { grid-column: 4; }
+.rp-props .m { grid-column: 5; justify-self: end; text-align: right; }
+.rp-props li > .m:first-child { grid-column: 3 / -1; justify-self: start; }
+.rp-props .v, .rp-props .p, .rp-props .m { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rp-group .v { font-size: 13px; font-weight: 600; color: #fff; font-variant-numeric: tabular-nums; }
-.rp-group .m { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-family: var(--font-mono); font-size: 10px; color: var(--text-3); }
+.rp-group .p { font-size: 12px; font-weight: 500; color: var(--text-1); font-variant-numeric: tabular-nums; }
+.rp-group .m { font-family: var(--font-mono); font-size: 10px; color: var(--text-2); }
+.rp-swell .at { display: none; }
 .rp-arrow { flex: none; width: 14px; height: 14px; transform-origin: 50% 50%; }
-/* a swell reads "3.6ft @ 14.0s" on one line; the period is
-   its own span so phones can set it beneath the height */
-.rp-swell .d { display: contents; }
-.rp-swell .p { margin-left: -2px; font-size: 13px; font-weight: 600; color: #fff; font-variant-numeric: tabular-nums; }
 .rp-arrow path { fill: currentColor; }
 .rp-arrow.primary { color: var(--swell); }
 .rp-arrow.secondary { color: var(--swell-2); }
