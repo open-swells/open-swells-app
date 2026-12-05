@@ -43,6 +43,32 @@
             .spot-location h2, .nearby-spots h2 { color: #fff; font-size: 13px; font-weight: 600; }
             .spot-location p { margin-top: 5px; color: var(--text-2); font-size: 12px; }
             .spot-location a, .nearby-spots a { color: var(--accent-soft); text-decoration: underline; text-underline-offset: 2px; }
+            .spot-embed { margin-top: 16px; border: 1px solid var(--line); background: var(--raised); }
+            .spot-embed summary {
+                cursor: pointer; padding: 10px 14px; list-style: none;
+                display: flex; align-items: center; justify-content: space-between; gap: 8px;
+                color: #fff; font-size: 13px; font-weight: 600;
+            }
+            .spot-embed summary::-webkit-details-marker { display: none; }
+            .spot-embed summary .chev { transition: transform 120ms ease; color: var(--text-3); flex: none; }
+            .spot-embed[open] summary .chev { transform: rotate(180deg); }
+            .spot-embed-body { padding: 0 14px 14px; border-top: 1px solid var(--line); }
+            .spot-embed-body p { margin-top: 10px; color: var(--text-2); font-size: 12px; line-height: 1.5; }
+            .spot-embed-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 10px; font-size: 11px; color: var(--text-2); }
+            .spot-embed-controls label { display: inline-flex; align-items: center; gap: 6px; }
+            .spot-embed-controls select {
+                background: var(--panel); color: var(--text); border: 1px solid var(--line-strong);
+                padding: 3px 6px; font-size: 11px; border-radius: var(--radius);
+            }
+            .spot-embed-code {
+                margin-top: 10px; width: 100%; padding: 8px 10px;
+                background: var(--panel); color: var(--accent-soft);
+                border: 1px solid var(--line); font-family: var(--font-mono); font-size: 11px;
+                line-height: 1.45; resize: none;
+            }
+            .spot-embed-actions { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-top: 8px; font-size: 11px; }
+            .spot-embed-actions a { color: var(--accent-soft); text-decoration: underline; text-underline-offset: 2px; }
+            html.embedded .spot-embed { display: none; }
             .nearby-spots { margin-top: 16px; }
             .nearby-spots ul { margin-top: 8px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 16px; }
             .nearby-spots li { min-width: 0; color: var(--text-3); font-size: 11px; }
@@ -103,6 +129,7 @@
                 <a class="page-header-action page-open-button popup-only" href="/surf-spots/{{.SwellReport.StationId}}" target="_top" aria-label="Open full forecast" title="Open full forecast">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 3h7v7M10 14 21 3M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"/></svg><span>Full page</span>
                 </a>
+                {{template "sharebutton" .SEO.Canonical}}
                 <button type="button" class="page-header-action page-favorite-button" data-forecast-favorite data-favorite-type="spot" data-favorite-id="{{.SwellReport.StationId}}" aria-label="Add to favorites" aria-pressed="false" title="Add to favorites"></button>
                 <button type="button" class="page-header-action page-open-button close-button page-close-button" onclick="window.parent.closeForecast()" aria-label="Close forecast" title="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m18 6-12 12M6 6l12 12"/></svg></button>
             </div>
@@ -184,6 +211,72 @@
             <p>{{if .Region}}{{.Region}} &middot; {{end}}Latitude {{printf "%.6f" .Latitude}}, longitude {{printf "%.6f" .Longitude}}</p>
             <p><a href="/map?spot={{.SwellReport.StationId}}" target="_top">View {{.SpotName}} on the interactive surf forecast map</a></p>
         </section>
+        <details class="spot-embed" data-spot-embed data-embed-base="{{.SiteURL}}/embed/spot/{{.SwellReport.StationId}}" data-spot-name="{{.SpotName}}">
+            <summary>
+                <span>Embed this forecast</span>
+                <svg class="chev" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+            </summary>
+            <div class="spot-embed-body">
+                <p>Add a free, live {{.SpotName}} surf forecast widget to your website, surf shop page, or blog.</p>
+                <div class="spot-embed-controls">
+                    <label>Theme
+                        <select data-embed-theme>
+                            <option value="dark">Dark</option>
+                            <option value="light">Light</option>
+                        </select>
+                    </label>
+                    <label>Units
+                        <select data-embed-units>
+                            <option value="ft">Feet / mph</option>
+                            <option value="m">Meters / km/h</option>
+                        </select>
+                    </label>
+                </div>
+                <textarea class="spot-embed-code" rows="3" readonly aria-label="Embed HTML code" data-embed-code></textarea>
+                <div class="spot-embed-actions">
+                    <button type="button" class="page-header-action page-open-button" data-embed-copy>Copy embed code</button>
+                    <a href="/developers" target="_top">Widget builder &amp; public API docs →</a>
+                </div>
+            </div>
+        </details>
+        <script>
+        (function () {
+            const root = document.querySelector('[data-spot-embed]');
+            if (!root) return;
+            const base = root.getAttribute('data-embed-base');
+            const name = root.getAttribute('data-spot-name') || 'Surf';
+            const themeSel = root.querySelector('[data-embed-theme]');
+            const unitsSel = root.querySelector('[data-embed-units]');
+            const codeEl = root.querySelector('[data-embed-code]');
+            const copyBtn = root.querySelector('[data-embed-copy]');
+            function update() {
+                const params = new URLSearchParams();
+                if (themeSel.value !== 'dark') params.set('theme', themeSel.value);
+                if (unitsSel.value !== 'ft') params.set('units', unitsSel.value);
+                const qs = params.toString();
+                const src = base + (qs ? '?' + qs : '');
+                const escTitle = name.replace(/"/g, '&quot;') + ' surf forecast';
+                codeEl.value = `<iframe src="${src}" title="${escTitle}" width="100%" height="232" style="border:0;max-width:460px" loading="lazy"></iframe>`;
+            }
+            themeSel.addEventListener('change', update);
+            unitsSel.addEventListener('change', update);
+            copyBtn.addEventListener('click', () => {
+                const done = () => {
+                    copyBtn.textContent = 'Copied';
+                    clearTimeout(copyBtn._t);
+                    copyBtn._t = setTimeout(() => { copyBtn.textContent = 'Copy embed code'; }, 2000);
+                };
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(codeEl.value).then(done, () => { codeEl.select(); document.execCommand('copy'); done(); });
+                } else {
+                    codeEl.select();
+                    document.execCommand('copy');
+                    done();
+                }
+            });
+            update();
+        })();
+        </script>
         {{if .NearbySpots}}
         <nav class="nearby-spots" aria-labelledby="nearby-spots-heading">
             <h2 id="nearby-spots-heading">Nearby surf spots</h2>

@@ -1047,8 +1047,9 @@ type SpotPageData struct {
 	HasTide        bool
 	// Crumbs lead from the region pages down to the spot (Map alone
 	// for a spot without a region).
-	Crumbs []Crumb
-	Text   SpotText
+	Crumbs  []Crumb
+	Text    SpotText
+	SiteURL string
 }
 
 // facingLabel renders a facing bearing as "SW 225°" for the page header.
@@ -1159,5 +1160,6 @@ func spotPageData(staticDir string, zones *SurfZoneStore, siteURL string, spot S
 		HasTide:         hasTide,
 		Crumbs:          crumbs,
 		Text:            text,
+		SiteURL:         siteURL,
 	}
 }

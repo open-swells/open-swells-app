@@ -1,0 +1,54 @@
+{{/* One-click copy-link share button for spot and buoy headers.
+     Pass the canonical URL to copy (e.g. .SEO.Canonical or .ShareURL). */}}
+{{define "sharebutton"}}
+<button type="button" class="page-header-action page-open-button page-share-button" data-share-url="{{.}}" aria-label="Copy link to share" title="Copy link">
+    <svg class="share-icon-link" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+    <svg class="share-icon-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:none"><path d="M20 6 9 17l-5-5"/></svg>
+    <span data-share-label>Copy link</span>
+</button>
+<script>
+(function () {
+    if (window.__osShareBound) return;
+    window.__osShareBound = true;
+    function fallbackCopy(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        let ok = false;
+        try { ok = document.execCommand('copy'); } catch (_) {}
+        document.body.removeChild(ta);
+        return ok;
+    }
+    document.addEventListener('click', event => {
+        const btn = event.target.closest('[data-share-url]');
+        if (!btn) return;
+        const url = btn.getAttribute('data-share-url') || window.location.href;
+        const done = () => {
+            const label = btn.querySelector('[data-share-label]');
+            const linkIcon = btn.querySelector('.share-icon-link');
+            const checkIcon = btn.querySelector('.share-icon-check');
+            if (label) label.textContent = 'Copied';
+            if (linkIcon) linkIcon.style.display = 'none';
+            if (checkIcon) checkIcon.style.display = '';
+            btn.classList.add('is-copied');
+            clearTimeout(btn._copyTimer);
+            btn._copyTimer = setTimeout(() => {
+                if (label) label.textContent = 'Copy link';
+                if (linkIcon) linkIcon.style.display = '';
+                if (checkIcon) checkIcon.style.display = 'none';
+                btn.classList.remove('is-copied');
+            }, 2000);
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(url).then(done, () => { if (fallbackCopy(url)) done(); });
+        } else if (fallbackCopy(url)) {
+            done();
+        }
+    });
+})();
+</script>
+{{end}}
