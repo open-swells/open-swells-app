@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 260" width="700" height="260" style="background:#ffffff;font-family:system-ui,-apple-system,sans-serif">
+<text x="56" y="20" font-size="14" font-weight="600" fill="#111827">NDBC Buoy Hs RMSE vs Lead Time (Operational GFS Winds)</text>
+<line x1="56" y1="218.0" x2="680" y2="218.0" stroke="#e5e7eb" stroke-dasharray="3,3"/>
+<text x="48" y="222.0" text-anchor="end" font-size="11" fill="#6b7280">0</text>
+<line x1="56" y1="172.0" x2="680" y2="172.0" stroke="#e5e7eb" stroke-dasharray="3,3"/>
+<text x="48" y="176.0" text-anchor="end" font-size="11" fill="#6b7280">0.2</text>
+<line x1="56" y1="126.0" x2="680" y2="126.0" stroke="#e5e7eb" stroke-dasharray="3,3"/>
+<text x="48" y="130.0" text-anchor="end" font-size="11" fill="#6b7280">0.4</text>
+<line x1="56" y1="80.0" x2="680" y2="80.0" stroke="#e5e7eb" stroke-dasharray="3,3"/>
+<text x="48" y="84.0" text-anchor="end" font-size="11" fill="#6b7280">0.6</text>
+<line x1="56" y1="34.0" x2="680" y2="34.0" stroke="#e5e7eb" stroke-dasharray="3,3"/>
+<text x="48" y="38.0" text-anchor="end" font-size="11" fill="#6b7280">0.8</text>
+<line x1="56.0" y1="34" x2="56.0" y2="218" stroke="#f3f4f6"/>
+<text x="56.0" y="234" text-anchor="middle" font-size="11" fill="#6b7280">6h</text>
+<line x1="125.3" y1="34" x2="125.3" y2="218" stroke="#f3f4f6"/>
+<text x="125.3" y="234" text-anchor="middle" font-size="11" fill="#6b7280">D1</text>
+<line x1="217.8" y1="34" x2="217.8" y2="218" stroke="#f3f4f6"/>
+<text x="217.8" y="234" text-anchor="middle" font-size="11" fill="#6b7280">D2</text>
+<line x1="310.2" y1="34" x2="310.2" y2="218" stroke="#f3f4f6"/>
+<text x="310.2" y="234" text-anchor="middle" font-size="11" fill="#6b7280">D3</text>
+<line x1="402.7" y1="34" x2="402.7" y2="218" stroke="#f3f4f6"/>
+<text x="402.7" y="234" text-anchor="middle" font-size="11" fill="#6b7280">D4</text>
+<line x1="495.1" y1="34" x2="495.1" y2="218" stroke="#f3f4f6"/>
+<text x="495.1" y="234" text-anchor="middle" font-size="11" fill="#6b7280">D5</text>
+<line x1="587.6" y1="34" x2="587.6" y2="218" stroke="#f3f4f6"/>
+<text x="587.6" y="234" text-anchor="middle" font-size="11" fill="#6b7280">D6</text>
+<line x1="680.0" y1="34" x2="680.0" y2="218" stroke="#f3f4f6"/>
+<text x="680.0" y="234" text-anchor="middle" font-size="11" fill="#6b7280">D7</text>
+<polyline fill="none" stroke="#059669" stroke-width="2.2" points="56.0,154.5 79.1,159.2 102.2,162.2 125.3,164.6 148.4,164.8 171.6,171.8 194.7,174.9 217.8,169.7 240.9,157.5 264.0,144.8 287.1,133.8 310.2,140.7 333.3,144.2 356.4,150.1 379.6,143.8 402.7,148.8 425.8,136.2 448.9,134.5 472.0,153.4 495.1,156.5 518.2,143.1 541.3,147.4 564.4,158.4 587.6,156.8 610.7,144.4 633.8,120.5 656.9,122.5 680.0,124.4" stroke-dasharray="6,3"/>
+<polyline fill="none" stroke="#2563eb" stroke-width="2.2" points="56.0,145.5 79.1,142.7 102.2,140.9 125.3,143.0 148.4,139.7 171.6,145.7 194.7,154.2 217.8,142.9 240.9,126.0 264.0,102.5 287.1,74.9 310.2,62.6 333.3,81.8 356.4,78.6 379.6,63.8 402.7,81.5 425.8,75.2 448.9,76.0 472.0,102.4 495.1,110.8 518.2,107.5 541.3,111.4 564.4,122.5 587.6,119.8 610.7,107.7 633.8,84.5 656.9,93.3 680.0,98.5"/>
+<line x1="567.5" y1="16" x2="583.5" y2="16" stroke="#2563eb" stroke-width="2.5"/>
+<text x="587.5" y="20" font-size="11" fill="#374151">SFNO v1 (2yr)</text>
+<line x1="455.0" y1="16" x2="471.0" y2="16" stroke="#059669" stroke-width="2.5" stroke-dasharray="6,3"/>
+<text x="475.0" y="20" font-size="11" fill="#374151">NOAA GFS-Wave</text>
+<text x="350.0" y="254" text-anchor="middle" font-size="11" fill="#6b7280">Forecast Lead Time</text>
+<text x="14" y="126.0" text-anchor="middle" font-size="11" fill="#6b7280" transform="rotate(-90 14 126.0)">Hs RMSE (m)</text>
+</svg>

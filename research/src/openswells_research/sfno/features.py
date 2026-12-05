@@ -27,7 +27,7 @@ import numpy as np
 import xarray as xr
 from scipy.ndimage import distance_transform_edt, uniform_filter
 
-# Integrated wave state channels (8 total).
+# Integrated wave state channels (8 total — SFNO v1).
 WAVE_CHANNELS: tuple[str, ...] = (
     "hs",
     "tp",
@@ -38,6 +38,23 @@ WAVE_CHANNELS: tuple[str, ...] = (
     "dw_sin",
     "dw_cos",
 )
+# Multi-swell partition channels (12 total — 3 partitions x [h, p, h*sin(d), h*cos(d)]).
+PARTITION_CHANNELS: tuple[str, ...] = (
+    "h1",
+    "p1",
+    "d1_sin",
+    "d1_cos",
+    "h2",
+    "p2",
+    "d2_sin",
+    "d2_cos",
+    "h3",
+    "p3",
+    "d3_sin",
+    "d3_cos",
+)
+# Full v2 wave state (20 total: 8 integrated + 12 multi-swell partition channels).
+MULTI_SWELL_CHANNELS: tuple[str, ...] = WAVE_CHANNELS + PARTITION_CHANNELS
 # Per-timestep atmospheric/ice forcing channels (3 total).
 FORCING_CHANNELS: tuple[str, ...] = ("u10", "v10", "siconc")
 # Static geographic, coastal, and bathymetric channels (8 total).
@@ -56,6 +73,11 @@ STATIC_CHANNELS: tuple[str, ...] = (
 IN_CHANNELS = 2 * len(WAVE_CHANNELS) + 3 * len(FORCING_CHANNELS) + len(STATIC_CHANNELS)
 OUT_CHANNELS = len(WAVE_CHANNELS)
 NUM_STATIC_CHANNELS = len(STATIC_CHANNELS)
+
+
+def in_channels_for(out_chans: int, static_chans: int = NUM_STATIC_CHANNELS) -> int:
+    """Compute total model input channels for an 8-ch (v1) or 20-ch (v2) wave state."""
+    return 2 * out_chans + 3 * len(FORCING_CHANNELS) + static_chans
 
 
 def smooth_land_fill(field: np.ndarray, ocean_mask: np.ndarray, iters: int = 8) -> np.ndarray:
@@ -129,35 +151,63 @@ def compute_coastal_features(
     return dist_to_coast, open_water_frac, grad_depth_lon, grad_depth_lat, coastal_mask
 
 
+def _encode_triplet(
+    ds: xr.Dataset,
+    h_name: str,
+    p_name: str,
+    d_name: str,
+    ocean_mask: np.ndarray,
+    *,
+    zero_missing_ocean: bool = False,
+) -> list[np.ndarray]:
+    """Encode (height, period, dir_deg) into [h, p, h*sin(d), h*cos(d)].
+
+    When `zero_missing_ocean=True` (used for GFS-Wave wind-sea & swell partitions,
+    where calm ocean cells are NaN rather than 0), NaNs inside `ocean_mask` are
+    set to 0.0 instead of being diffused from stormy neighbors by smooth_land_fill.
+    """
+    h = ds[h_name].values.astype(np.float32)
+    p = ds[p_name].values.astype(np.float32)
+    d_rad = np.deg2rad(ds[d_name].values.astype(np.float32))
+
+    h_clean = np.where(np.isfinite(h), np.clip(h, 0.0, None), np.nan)
+    d_sin = h_clean * np.sin(d_rad)
+    d_cos = h_clean * np.cos(d_rad)
+    if zero_missing_ocean:
+        oc = np.broadcast_to(ocean_mask, h_clean.shape)
+        h_clean = np.where(oc & ~np.isfinite(h_clean), 0.0, h_clean)
+        p = np.where(oc & ~np.isfinite(p), 0.0, p)
+        d_sin = np.where(oc & ~np.isfinite(d_sin), 0.0, d_sin)
+        d_cos = np.where(oc & ~np.isfinite(d_cos), 0.0, d_cos)
+    return [h_clean, p, d_sin, d_cos]
+
+
 def encode_wave_state(
     ds: xr.Dataset,
     ocean_mask: np.ndarray,
     land_fill_iters: int = 8,
+    *,
+    include_partitions: bool = False,
+    zero_missing_ocean: bool = False,
 ) -> np.ndarray:
-    """Encode an xarray Dataset (time, lat, lon) into (T, 8, H, W) float32."""
-    hs = ds["hs"].values.astype(np.float32)
-    tp = ds["tp"].values.astype(np.float32)
-    dp_rad = np.deg2rad(ds["dp"].values.astype(np.float32))
-    hw = ds["hw"].values.astype(np.float32)
-    pw = ds["pw"].values.astype(np.float32)
-    dw_rad = np.deg2rad(ds["dw"].values.astype(np.float32))
-
-    # Height-weighted direction vectors avoid singularities when wave height ~ 0.
-    hs_clean = np.where(np.isfinite(hs), np.clip(hs, 0.0, None), np.nan)
-    hw_clean = np.where(np.isfinite(hw), np.clip(hw, 0.0, None), np.nan)
-    channels = np.stack(
-        [
-            hs_clean,
-            tp,
-            hs_clean * np.sin(dp_rad),
-            hs_clean * np.cos(dp_rad),
-            hw_clean,
-            pw,
-            hw_clean * np.sin(dw_rad),
-            hw_clean * np.cos(dw_rad),
-        ],
-        axis=1,
-    )
+    """Encode an xarray Dataset (time, lat, lon) into (T, 8 or 20, H, W) float32."""
+    chans = [
+        *_encode_triplet(ds, "hs", "tp", "dp", ocean_mask, zero_missing_ocean=False),
+        *_encode_triplet(ds, "hw", "pw", "dw", ocean_mask, zero_missing_ocean=zero_missing_ocean),
+    ]
+    if include_partitions:
+        for k in (1, 2, 3):
+            chans.extend(
+                _encode_triplet(
+                    ds,
+                    f"h{k}",
+                    f"p{k}",
+                    f"d{k}",
+                    ocean_mask,
+                    zero_missing_ocean=zero_missing_ocean,
+                )
+            )
+    channels = np.stack(chans, axis=1)
     if land_fill_iters > 0:
         channels = smooth_land_fill(channels, ocean_mask, iters=land_fill_iters)
     else:
@@ -169,7 +219,7 @@ def decode_wave_state(
     arr: np.ndarray,
     ocean_mask: np.ndarray | None = None,
 ) -> dict[str, np.ndarray]:
-    """Decode (..., 8, H, W) back into physical wave fields, NaN on land."""
+    """Decode (..., 8 or 20, H, W) back into physical wave fields, NaN on land."""
     hs = np.clip(arr[..., 0, :, :], 0.0, None)
     tp = np.clip(arr[..., 1, :, :], 0.0, None)
     dp = np.rad2deg(np.arctan2(arr[..., 2, :, :], arr[..., 3, :, :])) % 360.0
@@ -177,7 +227,30 @@ def decode_wave_state(
     pw = np.clip(arr[..., 5, :, :], 0.0, None)
     dw = np.rad2deg(np.arctan2(arr[..., 6, :, :], arr[..., 7, :, :])) % 360.0
 
-    out = {"hs": hs, "tp": tp, "dp": dp, "hw": hw, "pw": pw, "dw": dw}
+    out: dict[str, np.ndarray] = {"hs": hs, "tp": tp, "dp": dp, "hw": hw, "pw": pw, "dw": dw}
+    if arr.shape[-3] >= 20:
+        # Sort predicted swell partitions by height descending per cell so h1 >= h2 >= h3.
+        hs_p = np.stack([np.clip(arr[..., 8 + 4 * k, :, :], 0.0, None) for k in range(3)], axis=-3)
+        ps_p = np.stack([np.clip(arr[..., 9 + 4 * k, :, :], 0.0, None) for k in range(3)], axis=-3)
+        ds_p = np.stack(
+            [
+                np.rad2deg(
+                    np.arctan2(arr[..., 10 + 4 * k, :, :], arr[..., 11 + 4 * k, :, :])
+                )
+                % 360.0
+                for k in range(3)
+            ],
+            axis=-3,
+        )
+        order = np.argsort(-hs_p, axis=-3)
+        hs_s = np.take_along_axis(hs_p, order, axis=-3)
+        ps_s = np.take_along_axis(ps_p, order, axis=-3)
+        ds_s = np.take_along_axis(ds_p, order, axis=-3)
+        for k in range(3):
+            out[f"h{k + 1}"] = hs_s[..., k, :, :]
+            out[f"p{k + 1}"] = ps_s[..., k, :, :]
+            out[f"d{k + 1}"] = ds_s[..., k, :, :]
+
     if ocean_mask is not None:
         mask = np.broadcast_to(ocean_mask, hs.shape)
         out = {k: np.where(mask, v, np.nan) for k, v in out.items()}

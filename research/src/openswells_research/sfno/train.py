@@ -22,8 +22,8 @@ import torch
 from torch.utils.data import DataLoader
 
 from .dataset import make_rollout_dataset
-from .features import NormStats
-from .model import SFNOConfig, SFNOWaveNet, make_lat_weights, ocean_lat_weighted_mse
+from .features import NormStats, in_channels_for
+from .model import SFNOConfig, SFNOWaveNet, make_lat_weights, wave_loss
 
 
 @dataclass
@@ -45,6 +45,10 @@ class TrainConfig:
     warmup_steps: int = 100
     grad_clip: float = 1.0
     coastal_weight: float = 2.5
+    partition_loss_weight: float = 0.5
+    init_noise_std: float = 0.05
+    wind_noise_std: float = 0.05
+    grad_checkpoint: bool = False
     num_workers: int = 2
     seed: int = 42
     init_from: str | None = None
@@ -125,7 +129,7 @@ def evaluate_split(
             preds = model.rollout(
                 state_prev, state_curr, forcing_seq, static, ocean_mask=ocean_mask
             )
-            loss = ocean_lat_weighted_mse(
+            loss = wave_loss(
                 preds,
                 target_seq,
                 ocean_mask,
@@ -216,10 +220,14 @@ def train(cfg: TrainConfig) -> dict[str, float]:
     stats = NormStats.load(packed_dir / "norm_stats.json")
 
     nlat, nlon = ocean_mask_np.shape
+    out_chans = int(stats.wave_mean.shape[0])
+    static_chans = int(static_np.shape[0])
     model_cfg = SFNOConfig(
         nlat=nlat,
         nlon=nlon,
-        static_chans=static_np.shape[0],
+        in_chans=in_channels_for(out_chans, static_chans),
+        out_chans=out_chans,
+        static_chans=static_chans,
         embed_dim=cfg.embed_dim,
         num_layers=cfg.num_layers,
         lmax=cfg.lmax,
@@ -308,6 +316,17 @@ def train(cfg: TrainConfig) -> dict[str, float]:
             forcing_seq = forcing_seq.to(device, non_blocking=True)
             target_seq = target_seq.to(device, non_blocking=True)
 
+            # Light init-state & wind-forcing noise makes SFNO robust to GFS-Wave
+            # f000 analysis offsets and forecast wind errors during operational rollouts.
+            if cfg.init_noise_std > 0.0:
+                w_scale = model.wave_std * cfg.init_noise_std
+                state_prev = state_prev + torch.randn_like(state_prev) * w_scale
+                state_curr = state_curr + torch.randn_like(state_curr) * w_scale
+            if cfg.wind_noise_std > 0.0:
+                f_scale = model.forcing_std.unsqueeze(1) * cfg.wind_noise_std
+                forcing_seq = forcing_seq + torch.randn_like(forcing_seq) * f_scale
+
+            use_ckpt = cfg.grad_checkpoint or (cfg.rollout_steps >= 4 and device.type == "cuda")
             optimizer.zero_grad(set_to_none=True)
             with torch.amp.autocast(
                 device_type=device.type,
@@ -315,9 +334,14 @@ def train(cfg: TrainConfig) -> dict[str, float]:
                 enabled=amp_dtype is not None,
             ):
                 preds = model.rollout(
-                    state_prev, state_curr, forcing_seq, static_t, ocean_mask=ocean_mask_t
+                    state_prev,
+                    state_curr,
+                    forcing_seq,
+                    static_t,
+                    ocean_mask=ocean_mask_t,
+                    grad_checkpoint=use_ckpt,
                 )
-                loss = ocean_lat_weighted_mse(
+                loss = wave_loss(
                     preds,
                     target_seq,
                     ocean_mask_t,
@@ -325,6 +349,7 @@ def train(cfg: TrainConfig) -> dict[str, float]:
                     channel_scale=model.delta_std,
                     coastal_mask=coastal_mask_t,
                     coastal_weight=cfg.coastal_weight,
+                    partition_loss_weight=cfg.partition_loss_weight,
                 )
 
             if use_scaler:

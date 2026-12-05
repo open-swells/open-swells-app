@@ -21,13 +21,25 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 from torch import nn
+from torch.utils.checkpoint import checkpoint
 from torch_harmonics import InverseRealSHT, RealSHT
 
 from .features import IN_CHANNELS, NUM_STATIC_CHANNELS, OUT_CHANNELS, NormStats
 
 # Indices of wave channels that must remain non-negative in physical space:
-# hs (0), tp (1), hw (4), pw (5).
-_NONNEG_IDX = (0, 1, 4, 5)
+# integrated: hs (0), tp (1), hw (4), pw (5);
+# partitions (when 20-ch): h1 (8), p1 (9), h2 (12), p2 (13), h3 (16), p3 (17).
+_NONNEG_IDX_8 = (0, 1, 4, 5)
+_NONNEG_IDX_20 = (0, 1, 4, 5, 8, 9, 12, 13, 16, 17)
+# All 3! = 6 permutations of 3 swell partitions for exact GPU-vectorized Hungarian matching.
+_PARTITION_PERMS = (
+    (0, 1, 2),
+    (0, 2, 1),
+    (1, 0, 2),
+    (1, 2, 0),
+    (2, 0, 1),
+    (2, 1, 0),
+)
 
 
 @dataclass
@@ -240,9 +252,10 @@ class SFNOWaveNet(nn.Module):
 
     @staticmethod
     def _enforce_physical_bounds(state: torch.Tensor) -> torch.Tensor:
-        """Clamp non-negative physical channels (hs, tp, hw, pw) to >= 0."""
+        """Clamp non-negative physical channels (heights and periods) to >= 0."""
+        idxs = _NONNEG_IDX_20 if state.shape[1] >= 20 else _NONNEG_IDX_8
         chans = list(state.unbind(dim=1))
-        for idx in _NONNEG_IDX:
+        for idx in idxs:
             chans[idx] = chans[idx].clamp(min=0.0)
         return torch.stack(chans, dim=1)
 
@@ -289,25 +302,40 @@ class SFNOWaveNet(nn.Module):
         static: torch.Tensor,
         steps: int | None = None,
         ocean_mask: torch.Tensor | None = None,
+        grad_checkpoint: bool = False,
     ) -> torch.Tensor:
         """Autoregressively roll forward for `steps` 6h intervals.
 
         forcing_seq: (B, steps + 2, 3, H, W) covering t-1, t, t+1 .. t+steps.
-        Returns: (B, steps, 8, H, W) predicted wave states in physical units.
+        Returns: (B, steps, C, H, W) predicted wave states in physical units.
         """
         n_steps = steps if steps is not None else forcing_seq.shape[1] - 2
         preds = []
         s_prev, s_curr = state_prev, state_curr
+        use_ckpt = grad_checkpoint and self.training and torch.is_grad_enabled()
         for k in range(n_steps):
-            s_next = self.step(
-                s_prev,
-                s_curr,
-                forcing_seq[:, k],
-                forcing_seq[:, k + 1],
-                forcing_seq[:, k + 2],
-                static,
-                ocean_mask=ocean_mask,
-            )
+            if use_ckpt:
+                s_next = checkpoint(
+                    self.step,
+                    s_prev,
+                    s_curr,
+                    forcing_seq[:, k],
+                    forcing_seq[:, k + 1],
+                    forcing_seq[:, k + 2],
+                    static,
+                    ocean_mask,
+                    use_reentrant=False,
+                )
+            else:
+                s_next = self.step(
+                    s_prev,
+                    s_curr,
+                    forcing_seq[:, k],
+                    forcing_seq[:, k + 1],
+                    forcing_seq[:, k + 2],
+                    static,
+                    ocean_mask=ocean_mask,
+                )
             preds.append(s_next)
             s_prev, s_curr = s_curr, s_next
         return torch.stack(preds, dim=1)
@@ -351,3 +379,92 @@ def ocean_lat_weighted_mse(
     weights = mask * lat_w
     denom = weights.sum().clamp(min=1.0) * (sq.numel() / (sq.shape[-2] * sq.shape[-1]))
     return (sq * weights).sum() / denom
+
+
+def partition_hungarian_mse(
+    pred_parts: torch.Tensor,
+    target_parts: torch.Tensor,
+    ocean_mask: torch.Tensor,
+    lat_weights: torch.Tensor,
+    channel_scale: torch.Tensor | None = None,
+    coastal_mask: torch.Tensor | None = None,
+    coastal_weight: float = 1.0,
+) -> torch.Tensor:
+    """Exact permutation-invariant Hungarian MSE over 3 swell partitions (GPU-vectorized).
+
+    pred_parts, target_parts: (..., 12, H, W) representing 3 partitions x 4 features
+    ([h, p, h*sin(d), h*cos(d)]). Evaluates all 3! = 6 permutations per grid cell
+    and takes the minimum cost, preventing label-swap penalties when swells cross.
+    """
+    lead_shape = pred_parts.shape[:-3]
+    h, w = pred_parts.shape[-2], pred_parts.shape[-1]
+    p = pred_parts.reshape(*lead_shape, 3, 4, h, w)
+    t = target_parts.reshape(*lead_shape, 3, 4, h, w)
+    if channel_scale is not None:
+        sc = channel_scale.reshape(*([1] * len(lead_shape)), 3, 4, 1, 1)
+    else:
+        sc = None
+
+    # Cost per permutation: mean over (3 partitions x 4 features) at each (..., H, W) cell.
+    perm_costs = []
+    for perm in _PARTITION_PERMS:
+        t_perm = t[..., list(perm), :, :, :]
+        diff = p - t_perm
+        if sc is not None:
+            diff = diff / sc
+        perm_costs.append((diff * diff).mean(dim=(-4, -3)))  # (..., H, W)
+    min_cost = torch.stack(perm_costs, dim=0).min(dim=0).values  # (..., H, W)
+
+    spatial = ocean_mask.to(dtype=min_cost.dtype)
+    if coastal_mask is not None and coastal_weight != 1.0:
+        spatial = torch.where(coastal_mask & ocean_mask, spatial * coastal_weight, spatial)
+    mask = spatial.view(*([1] * (min_cost.ndim - 2)), h, w)
+    lat_w = lat_weights.to(dtype=min_cost.dtype).view(*([1] * (min_cost.ndim - 2)), h, 1)
+    weights = mask * lat_w
+    denom = weights.sum().clamp(min=1.0) * (min_cost.numel() / (h * w))
+    return (min_cost * weights).sum() / denom
+
+
+def wave_loss(
+    pred: torch.Tensor,
+    target: torch.Tensor,
+    ocean_mask: torch.Tensor,
+    lat_weights: torch.Tensor,
+    channel_scale: torch.Tensor | None = None,
+    coastal_mask: torch.Tensor | None = None,
+    coastal_weight: float = 1.0,
+    partition_loss_weight: float = 0.5,
+) -> torch.Tensor:
+    """Combined integrated + (when 20-ch) Hungarian multi-swell partition loss."""
+    n_ch = pred.shape[-3]
+    if n_ch <= 8:
+        return ocean_lat_weighted_mse(
+            pred,
+            target,
+            ocean_mask,
+            lat_weights,
+            channel_scale=channel_scale,
+            coastal_mask=coastal_mask,
+            coastal_weight=coastal_weight,
+        )
+    scale_int = channel_scale.reshape(-1)[:8] if channel_scale is not None else None
+    scale_part = channel_scale.reshape(-1)[8:20] if channel_scale is not None else None
+    loss_int = ocean_lat_weighted_mse(
+        pred[..., :8, :, :],
+        target[..., :8, :, :],
+        ocean_mask,
+        lat_weights,
+        channel_scale=scale_int,
+        coastal_mask=coastal_mask,
+        coastal_weight=coastal_weight,
+    )
+    loss_part = partition_hungarian_mse(
+        pred[..., 8:20, :, :],
+        target[..., 8:20, :, :],
+        ocean_mask,
+        lat_weights,
+        channel_scale=scale_part,
+        coastal_mask=coastal_mask,
+        coastal_weight=coastal_weight,
+    )
+    return loss_int + partition_loss_weight * loss_part

@@ -57,6 +57,15 @@ def _synthetic_era5(tmp_path, nlat: int = 16, nlon: int = 32):
         u10 = rng.normal(0.0, 6.0, shape)
         v10 = rng.normal(0.0, 6.0, shape)
         siconc = np.zeros(shape, dtype=np.float32)
+        h1 = np.where(ocean, rng.uniform(0.5, 3.0, shape), np.nan)
+        p1 = np.where(ocean, rng.uniform(8.0, 16.0, shape), np.nan)
+        d1 = np.where(ocean, rng.uniform(0.0, 360.0, shape), np.nan)
+        h2 = np.where(ocean, rng.uniform(0.2, 1.5, shape), np.nan)
+        p2 = np.where(ocean, rng.uniform(6.0, 14.0, shape), np.nan)
+        d2 = np.where(ocean, rng.uniform(0.0, 360.0, shape), np.nan)
+        h3 = np.where(ocean, rng.uniform(0.1, 0.8, shape), np.nan)
+        p3 = np.where(ocean, rng.uniform(5.0, 12.0, shape), np.nan)
+        d3 = np.where(ocean, rng.uniform(0.0, 360.0, shape), np.nan)
 
         ds = xr.Dataset(
             {
@@ -68,6 +77,15 @@ def _synthetic_era5(tmp_path, nlat: int = 16, nlon: int = 32):
                     ("hw", hw),
                     ("pw", pw),
                     ("dw", dw),
+                    ("h1", h1),
+                    ("p1", p1),
+                    ("d1", d1),
+                    ("h2", h2),
+                    ("p2", p2),
+                    ("d2", d2),
+                    ("h3", h3),
+                    ("p3", p3),
+                    ("d3", d3),
                     ("u10", u10),
                     ("v10", v10),
                     ("siconc", siconc),
@@ -259,3 +277,69 @@ def test_coastal_loss_upweights_nearshore_cells():
     loss_uniform = ocean_lat_weighted_mse(pred, target, ocean, lat_w, coastal_mask=coastal, coastal_weight=1.0)
     loss_coastal = ocean_lat_weighted_mse(pred, target, ocean, lat_w, coastal_mask=coastal, coastal_weight=3.0)
     assert float(loss_coastal) > float(loss_uniform)
+
+
+def test_hungarian_partition_loss_is_permutation_invariant():
+    torch = pytest.importorskip("torch")
+    pytest.importorskip("torch_harmonics")
+    from openswells_research.sfno.model import partition_hungarian_mse
+
+    ocean = torch.ones((4, 8), dtype=torch.bool)
+    lat_w = torch.ones((1, 1, 4, 1))
+    torch.manual_seed(0)
+    parts = torch.randn(1, 2, 3, 4, 4, 8)
+    # Permute partitions (0, 1, 2) -> (2, 0, 1)
+    perm_parts = parts[:, :, [2, 0, 1], :, :, :]
+    loss = partition_hungarian_mse(
+        parts.reshape(1, 2, 12, 4, 8),
+        perm_parts.reshape(1, 2, 12, 4, 8),
+        ocean,
+        lat_w,
+    )
+    assert float(loss) == pytest.approx(0.0, abs=1e-6)
+
+
+def test_multiswell_20ch_pack_train_and_eval(tmp_path):
+    pytest.importorskip("torch")
+    pytest.importorskip("torch_harmonics")
+    from openswells_research.sfno.train import TrainConfig, train
+
+    era5_dir = _synthetic_era5(tmp_path)
+    packed_dir = tmp_path / "packed_v2"
+    pack_era5_split(
+        era5_dir, packed_dir, "2024-01", "2024-01", "train", fit_stats=True, include_partitions=True
+    )
+    pack_era5_split(
+        era5_dir, packed_dir, "2024-02", "2024-02", "val", fit_stats=False, include_partitions=True
+    )
+
+    ckpt_dir = tmp_path / "ckpt_v2"
+    cfg = TrainConfig(
+        packed_dir=str(packed_dir),
+        checkpoint_dir=str(ckpt_dir),
+        embed_dim=16,
+        num_layers=2,
+        lmax=8,
+        rollout_steps=2,
+        val_rollout_steps=2,
+        epochs=1,
+        batch_size=4,
+        init_noise_std=0.05,
+        wind_noise_std=0.05,
+        grad_checkpoint=True,
+        num_workers=0,
+        device="cpu",
+    )
+    metrics = train(cfg)
+    assert np.isfinite(metrics["train_loss"])
+    assert (ckpt_dir / "best.pt").exists()
+
+    report = eval_mod.evaluate_sfno_rollout(
+        checkpoint_path=ckpt_dir / "best.pt",
+        packed_dir=packed_dir,
+        split_name="val",
+        max_lead_hours=24,
+        stride=2,
+        device="cpu",
+    )
+    assert np.isfinite(report["by_lead_hours"]["24"]["coastal_hs_rmse_m"])

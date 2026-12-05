@@ -106,11 +106,15 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--train-range", default="2022-01:2023-12")
     p.add_argument("--val-range", default="2024-01:2024-06")
     p.add_argument("--test-range", default="2024-07:2024-12")
-    p.add_argument("--ndbc-years", default="2024")
+    p.add_argument("--ndbc-years", default="")
+    p.add_argument("--partitions", action="store_true",
+                   help="v2 multi-swell mode: fetch all 18 ERA5 vars and pack 20-ch partitions")
     p.add_argument("--all-vars", action="store_true",
-                   help="fetch all 18 ERA5 vars including swell partitions (default: 9 SFNO vars)")
+                   help="fetch all 18 ERA5 vars including swell partitions")
     p.add_argument("--batch-steps", type=int, default=8,
                    help="time steps per memory batch during fetch-era5 (default: 8)")
+    p.add_argument("--local-era5", action="store_true",
+                   help="stage raw monthly zarrs on /content/ SSD during prep (avoids Drive FUSE)")
 
     # Train / Eval options
     p.add_argument("--run-name", default="sfno_1deg_v1")
@@ -122,6 +126,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--batch-size", type=int, default=8)
     p.add_argument("--lr", type=float, default=5e-4)
     p.add_argument("--coastal-weight", type=float, default=2.5)
+    p.add_argument("--partition-loss-weight", type=float, default=0.5)
+    p.add_argument("--init-noise-std", type=float, default=0.05)
+    p.add_argument("--wind-noise-std", type=float, default=0.05)
     p.add_argument("--init-from", default=None)
     p.add_argument("--max-minutes", type=float, default=None)
     p.add_argument("--max-lead-hours", type=int, default=168)
@@ -134,11 +141,13 @@ def main(argv: list[str] | None = None) -> int:
 
     data_root = drive_root / "data"
     tag = f"{args.resolution:g}deg_{args.step}h"
-    era5_dir = data_root / "era5" / tag
-    drive_packed = data_root / "packed" / tag
+    packed_tag = f"{tag}_parts" if args.partitions else tag
+    era5_root = Path("/content/era5_local") if args.local_era5 else data_root
+    era5_dir = era5_root / "era5" / tag
+    drive_packed = data_root / "packed" / packed_tag
     run_dir = drive_root / "runs" / args.run_name
 
-    env = {**os.environ, "OPENSWELLS_DATA": str(data_root)}
+    env = {**os.environ, "OPENSWELLS_DATA": str(era5_root)}
 
     if args.mode == "prep":
         train_s, train_e = split_range(args.train_range)
@@ -154,7 +163,7 @@ def main(argv: list[str] | None = None) -> int:
             "--resolution", str(args.resolution), "--step", str(args.step),
             "--batch-steps", str(args.batch_steps),
         ]
-        if not args.all_vars:
+        if not (args.all_vars or args.partitions):
             fetch_cmd += ["--vars", "hs,tp,dp,hw,pw,dw,u10,v10,siconc"]
         run(fetch_cmd, env=env)
         # Pack into fast memmap .npy files on local /content/ SSD first (avoiding
@@ -172,6 +181,8 @@ def main(argv: list[str] | None = None) -> int:
             ]
             if fit:
                 cmd.append("--fit-stats")
+            if args.partitions:
+                cmd.append("--partitions")
             run(cmd, env=env)
         drive_packed.mkdir(parents=True, exist_ok=True)
         for src in sorted(local_packed.iterdir()):
@@ -180,7 +191,10 @@ def main(argv: list[str] | None = None) -> int:
             shutil.copy2(src, dst)
 
         if args.ndbc_years:
-            run(["openswells-research", "fetch-ndbc", "--years", args.ndbc_years], env=env)
+            run(
+                ["openswells-research", "fetch-ndbc", "--years", args.ndbc_years],
+                env={**os.environ, "OPENSWELLS_DATA": str(data_root)},
+            )
 
     elif args.mode == "train":
         local_packed = stage_packed_to_local(drive_packed, Path(DEFAULT_LOCAL_PACKED))
@@ -196,6 +210,9 @@ def main(argv: list[str] | None = None) -> int:
             "--batch-size", str(args.batch_size),
             "--lr", str(args.lr),
             "--coastal-weight", str(args.coastal_weight),
+            "--partition-loss-weight", str(args.partition_loss_weight),
+            "--init-noise-std", str(args.init_noise_std),
+            "--wind-noise-std", str(args.wind_noise_std),
         ]
         if args.init_from:
             cmd += ["--init-from", args.init_from]

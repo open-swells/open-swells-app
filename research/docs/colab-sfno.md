@@ -135,25 +135,53 @@ colab usage
 
 ---
 
-## 4. Scaling to the Full 2010–2025 Split (~10–18 CU)
+## 4. Scaling to v2 Multi-Swell Partitions (`2010–2024`, ~12–20 CU)
 
-Once the 2022–2024 prototype looks solid, expand the dataset (existing months
-are skipped automatically) and train for 30 epochs:
+v2 adds 3 swell partitions (`h1..3`, `p1..3`, `d1..3` → 20 wave channels) with
+exact GPU-vectorized Hungarian matching loss (`partition_hungarian_mse`),
+init-state & wind-forcing noise augmentation (`--init-noise-std 0.05`,
+`--wind-noise-std 0.05`) for GFS-init robustness, and gradient-checkpointed
+8-step (48h) rollout fine-tuning.
+
+Pass `--local-era5` during `--mode prep` so raw monthly zarrs stay on `/content/`
+SSD (avoiding Drive FUSE small-file bottlenecks) and only the compact packed
+`.npy` files are copied to Drive (~55 GB for `2010–2024`, or ~30 GB for
+`2016–2024` if Drive space is tighter):
 
 ```sh
-# In a CPU prep session:
-!python3 /content/open-swells-app/research/colab/train_sfno.py \
-  --mode prep \
+# 1. Prep multi-swell 20-ch dataset on a CPU runtime:
+python3 /content/open-swells-app/research/colab/train_sfno.py \
+  --mode prep --partitions --local-era5 \
   --train-range 2010-01:2022-12 \
   --val-range 2023-01:2023-12 \
-  --test-range 2024-01:2025-12 \
-  --ndbc-years 2021-2025
+  --test-range 2024-01:2024-12
 
-# In an L4 or A100 session:
-!python3 /content/open-swells-app/research/colab/train_sfno.py \
-  --mode train \
-  --run-name sfno_1deg_full \
-  --epochs 30 --batch-size 8 --rollout-steps 1 --coastal-weight 2.5
+# 2. Stage 1 (1-step pretraining, 25 epochs) on L4/A100:
+python3 /content/open-swells-app/research/colab/train_sfno.py \
+  --mode train --partitions \
+  --run-name sfno_1deg_v2_parts \
+  --epochs 25 --batch-size 8 --rollout-steps 1 \
+  --coastal-weight 2.5 --init-noise-std 0.05 --wind-noise-std 0.05
+
+# 3. Stage 2 (8-step / 48h gradient-checkpointed rollout fine-tuning):
+python3 /content/open-swells-app/research/colab/train_sfno.py \
+  --mode train --skip-install --partitions \
+  --run-name sfno_1deg_v2_parts_r8 \
+  --rollout-steps 8 --batch-size 4 --lr 1e-4 --epochs 6 \
+  --coastal-weight 2.5 --init-noise-std 0.05 --wind-noise-std 0.05 \
+  --init-from /content/drive/MyDrive/openswells/runs/sfno_1deg_v2_parts/best.pt
+```
+
+### Generating Write-Up Comparison Reports
+After downloading a run's `benchmark_gfs_vs_sfno_2024.json` and `stage*_eval.json`
+into `research/results/<run>/`:
+
+```sh
+cd research
+uv run python scripts/generate_writeup_report.py \
+  --run "SFNO v1 (2yr)" results/run1_sfno_1deg \
+  --run "SFNO v2 (13yr multi-swell)" results/run2_sfno_v2 \
+  --out results/comparison_report.md
 ```
 
 ---

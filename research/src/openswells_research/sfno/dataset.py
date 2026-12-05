@@ -52,6 +52,7 @@ def pack_era5_split(
     land_fill_iters: int = 8,
     fit_stats: bool = False,
     dtype: str = "float16",
+    include_partitions: bool = False,
 ) -> Path:
     """Pack monthly ERA5 zarrs into fast memmap-friendly .npy files for a split.
 
@@ -106,12 +107,13 @@ def pack_era5_split(
     # Stream month-by-month into pre-allocated .npy memmaps so peak RAM stays
     # under ~300 MB even for multi-decade splits on 12 GB Colab VMs.
     np_dtype = np.float16 if dtype == "float16" else np.float32
+    n_wave_chans = 20 if include_partitions else 8
     h, w_dim = ocean_mask.shape
     wave_mm = np.lib.format.open_memmap(
         out_dir / f"{split_name}_wave.npy",
         mode="w+",
         dtype=np_dtype,
-        shape=(total_steps, 8, h, w_dim),
+        shape=(total_steps, n_wave_chans, h, w_dim),
     )
     forcing_mm = np.lib.format.open_memmap(
         out_dir / f"{split_name}_forcing.npy",
@@ -122,11 +124,11 @@ def pack_era5_split(
 
     n_ocean = int(ocean_mask.sum())
     n_grid = h * w_dim
-    w_sum = np.zeros(8, dtype=np.float64)
-    w_sq = np.zeros(8, dtype=np.float64)
+    w_sum = np.zeros(n_wave_chans, dtype=np.float64)
+    w_sq = np.zeros(n_wave_chans, dtype=np.float64)
     w_count = 0
-    d_sum = np.zeros(8, dtype=np.float64)
-    d_sq = np.zeros(8, dtype=np.float64)
+    d_sum = np.zeros(n_wave_chans, dtype=np.float64)
+    d_sq = np.zeros(n_wave_chans, dtype=np.float64)
     d_count = 0
     f_sum = np.zeros(3, dtype=np.float64)
     f_sq = np.zeros(3, dtype=np.float64)
@@ -136,7 +138,13 @@ def pack_era5_split(
     offset = 0
     for path in month_paths:
         ds = xr.open_zarr(path)
-        w_arr = encode_wave_state(ds, ocean_mask, land_fill_iters=land_fill_iters)
+        w_arr = encode_wave_state(
+            ds,
+            ocean_mask,
+            land_fill_iters=land_fill_iters,
+            include_partitions=include_partitions,
+            zero_missing_ocean=include_partitions,
+        )
         f_arr = encode_forcing(ds)
         t_m = w_arr.shape[0]
 
@@ -207,6 +215,8 @@ def pack_era5_split(
     meta["step_hours"] = round(step_ns / (3600 * 10**9))
     meta["ocean_cells"] = int(ocean_mask.sum())
     meta["coastal_cells"] = int(coastal_mask.sum())
+    meta["wave_chans"] = n_wave_chans
+    meta["include_partitions"] = include_partitions
     meta["splits"][split_name] = {
         "start": start,
         "end": end,

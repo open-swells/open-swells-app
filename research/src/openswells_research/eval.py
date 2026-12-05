@@ -136,7 +136,7 @@ def load_ndbc_observations(
             continue
         idx = pd.to_datetime(df.index, utc=True)
         nearest_syn = idx.round(freq)
-        dist = (idx - nearest_syn).abs()
+        dist = abs(idx - nearest_syn)
         keep = dist <= tol
         if not keep.any():
             continue

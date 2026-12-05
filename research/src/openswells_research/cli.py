@@ -200,6 +200,7 @@ def cmd_pack_era5(args) -> int:
         land_fill_iters=args.land_fill_iters,
         fit_stats=args.fit_stats,
         dtype=args.dtype,
+        include_partitions=args.partitions,
     )
     print(f"packed {args.split} ({args.start}..{args.end}) -> {out_dir}")
     return 0
@@ -222,6 +223,10 @@ def cmd_train_sfno(args) -> int:
         batch_size=args.batch_size,
         lr=args.lr,
         coastal_weight=args.coastal_weight,
+        partition_loss_weight=args.partition_loss_weight,
+        init_noise_std=args.init_noise_std,
+        wind_noise_std=args.wind_noise_std,
+        grad_checkpoint=args.grad_checkpoint,
         num_workers=args.num_workers,
         init_from=args.init_from,
         max_minutes=args.max_minutes,
@@ -250,6 +255,60 @@ def cmd_eval_sfno(args) -> int:
         print(f"wrote {args.out}")
     else:
         print(text)
+    return 0
+
+
+def cmd_benchmark_gfs(args) -> int:
+    import json
+
+    from .benchmark import benchmark_vs_gfswave_at_buoys
+
+    cycles = [datetime.fromisoformat(c.strip()) for c in args.cycles.split(",") if c.strip()]
+    report = benchmark_vs_gfswave_at_buoys(
+        checkpoint_path=args.checkpoint,
+        static_dir=args.static_dir,
+        cycles=cycles,
+        cache_dir=Path(args.cache_dir) if args.cache_dir else DATA_DIR / "bench_cache",
+        max_lead_hours=args.max_lead_hours,
+        max_buoys=args.max_buoys,
+        device=args.device,
+    )
+    text = json.dumps(report, indent=2)
+    if args.out:
+        Path(args.out).write_text(text)
+        print(f"wrote {args.out}")
+    else:
+        print(text)
+    return 0
+
+
+def cmd_export_forecast(args) -> int:
+    import numpy as np
+    import torch
+
+    from .benchmark import (
+        export_sfno_to_app_forecast,
+        fetch_gfs_cycle_1deg,
+        rollout_sfno_with_gfs_winds,
+    )
+
+    ckpt_meta = torch.load(args.checkpoint, map_location="cpu", weights_only=True)
+    include_parts = int(ckpt_meta["model_config"].get("out_chans", 8)) >= 20
+    del ckpt_meta
+
+    cache_dir = Path(args.cache_dir) if args.cache_dir else DATA_DIR / "bench_cache" / "gfswave_live"
+    prev_1deg, gfs_1deg = fetch_gfs_cycle_1deg(
+        args.cycle,
+        max_lead_hours=args.max_lead_hours,
+        cache_dir=cache_dir,
+        include_partitions=include_parts,
+    )
+    sfno_1deg = rollout_sfno_with_gfs_winds(
+        args.checkpoint, args.static_dir, prev_1deg, gfs_1deg, device=args.device
+    )
+    ocean_mask = np.load(Path(args.static_dir) / "ocean_mask.npy")
+    out_dir = export_sfno_to_app_forecast(sfno_1deg, ocean_mask, args.cycle, args.out_dir)
+    print(f"exported SFNO forecast ({args.cycle:%Y%m%d_%HZ}) -> {out_dir}")
     return 0
 
 
@@ -296,6 +355,8 @@ def main(argv=None) -> int:
     s.add_argument("--land-fill-iters", type=int, default=8)
     s.add_argument("--fit-stats", action="store_true", help="fit and save norm_stats.json")
     s.add_argument("--dtype", default="float16", choices=["float16", "float32"])
+    s.add_argument("--partitions", action="store_true",
+                   help="include 3 swell partitions (h1..d3 -> 20 wave channels)")
     s.set_defaults(func=cmd_pack_era5)
 
     s = sub.add_parser("train-sfno", help="train or resume PyTorch SFNO wave model")
@@ -313,6 +374,14 @@ def main(argv=None) -> int:
     s.add_argument("--lr", type=float, default=5e-4)
     s.add_argument("--coastal-weight", type=float, default=2.5,
                    help="loss multiplier for nearshore ocean cells (default: 2.5)")
+    s.add_argument("--partition-loss-weight", type=float, default=0.5,
+                   help="weight on Hungarian multi-swell partition loss when 20-ch")
+    s.add_argument("--init-noise-std", type=float, default=0.05,
+                   help="Gaussian init-state noise (normalized units) for GFS-init robustness")
+    s.add_argument("--wind-noise-std", type=float, default=0.05,
+                   help="Gaussian wind-forcing noise (normalized units) for forecast-wind robustness")
+    s.add_argument("--grad-checkpoint", action="store_true",
+                   help="enable gradient checkpointing across rollout steps (auto on for >=4 steps)")
     s.add_argument("--num-workers", type=int, default=2)
     s.add_argument("--init-from", default=None, help="pretrained checkpoint for rollout fine-tuning")
     s.add_argument("--max-minutes", type=float, default=None, help="stop cleanly after N minutes")
@@ -328,6 +397,27 @@ def main(argv=None) -> int:
     s.add_argument("--device", default="auto")
     s.add_argument("--out", default=None, help="write JSON report to path")
     s.set_defaults(func=cmd_eval_sfno)
+
+    s = sub.add_parser("benchmark-gfs", help="benchmark GFS-wind SFNO vs GFS-Wave at NDBC buoys")
+    s.add_argument("--checkpoint", required=True)
+    s.add_argument("--static-dir", required=True)
+    s.add_argument("--cycles", required=True, help="comma-separated ISO cycles, e.g. 2024-03-15T00,2024-04-15T00")
+    s.add_argument("--max-lead-hours", type=int, default=168)
+    s.add_argument("--max-buoys", type=int, default=40)
+    s.add_argument("--cache-dir", default=None)
+    s.add_argument("--device", default="cpu")
+    s.add_argument("--out", default=None)
+    s.set_defaults(func=cmd_benchmark_gfs)
+
+    s = sub.add_parser("export-forecast", help="export a 7-day SFNO forecast for the OpenSwells map")
+    s.add_argument("--checkpoint", required=True)
+    s.add_argument("--static-dir", required=True)
+    s.add_argument("--cycle", type=datetime.fromisoformat, required=True)
+    s.add_argument("--out-dir", required=True)
+    s.add_argument("--max-lead-hours", type=int, default=168)
+    s.add_argument("--cache-dir", default=None)
+    s.add_argument("--device", default="cpu")
+    s.set_defaults(func=cmd_export_forecast)
 
     args = p.parse_args(argv)
     return args.func(args)
