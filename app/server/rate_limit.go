@@ -112,12 +112,23 @@ func securityHeaders() gin.HandlerFunc {
 			c.Next()
 			return
 		}
-		c.Header("Content-Security-Policy", "base-uri 'self'; object-src 'none'; frame-ancestors 'self'")
+		if strings.HasPrefix(c.Request.URL.Path, "/embed/") {
+			c.Header("Content-Security-Policy", "base-uri 'self'; object-src 'none'; frame-ancestors *")
+		} else {
+			c.Header("Content-Security-Policy", "base-uri 'self'; object-src 'none'; frame-ancestors 'self'")
+			c.Header("X-Frame-Options", "SAMEORIGIN")
+		}
 		c.Header("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
 		c.Header("Referrer-Policy", "strict-origin-when-cross-origin")
 		c.Header("X-Content-Type-Options", "nosniff")
-		c.Header("X-Frame-Options", "SAMEORIGIN")
 		c.Header("Permissions-Policy", "camera=(), microphone=(), payment=()")
+		c.Next()
+	}
+}
+
+func publicCORS() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		c.Header("Access-Control-Allow-Origin", "*")
 		c.Next()
 	}
 }

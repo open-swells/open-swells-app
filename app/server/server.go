@@ -13,6 +13,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"net/url"
 	"os"
 	"os/signal"
 	"path"
@@ -98,6 +99,7 @@ type BuoyPageData struct {
 	// the station's position, for sunrise and sunset on the charts;
 	// zero when the station isn't in the store
 	Latitude, Longitude float64
+	ShareURL            string
 }
 
 type ForecastSummary struct {
@@ -1277,11 +1279,14 @@ func run() {
 	router.Any("/__/auth/*filepath", firebaseAuthProxy())
 	router.GET("/__/firebase/init.json", firebaseAuthProxy())
 	router.GET("/healthz", healthHandler(db, forecastDir, surfZoneStore))
-	router.GET("/api/buoys", stationStore.handleList)
-	router.GET("/api/wind/:stationId", expensiveLimiter.middleware(clientIPKey), expensiveConcurrency, windForecastHandler(forecastDir))
-	router.GET("/api/beaches", surfZoneStore.handleList)
-	router.GET("/api/beach/:zoneId", surfZoneStore.handleZone)
-	router.GET("/api/spots", spotStore.handleList)
+	router.GET("/api/buoys", publicCORS(), stationStore.handleList)
+	router.GET("/api/wind/:stationId", publicCORS(), expensiveLimiter.middleware(clientIPKey), expensiveConcurrency, windForecastHandler(forecastDir))
+	router.GET("/api/beaches", publicCORS(), surfZoneStore.handleList)
+	router.GET("/api/beach/:zoneId", publicCORS(), surfZoneStore.handleZone)
+	router.GET("/api/spots", publicCORS(), spotStore.handleList)
+	router.GET("/api/spots/:slug", publicCORS(), expensiveConcurrency, spotAPISnapshotHandler(forecastDir, siteURL))
+	router.GET("/embed/spot/:slug", expensiveConcurrency, embedSpotHandler(tmpl, forecastDir, siteURL))
+	router.GET(developersPagePath, developersPageHandler(tmpl, siteURL))
 	router.GET("/surf-spots/:slug", expensiveConcurrency, spotPageHandler(tmpl, forecastDir, surfZoneStore, siteURL))
 	router.GET("/surf-spots/:slug/card.jpg", expensiveConcurrency, spotCardHandler(forecastDir))
 	router.GET("/surf-spots/:slug/heatmap.png", expensiveConcurrency, spotHeatmapHandler(forecastDir))
@@ -1387,6 +1392,7 @@ func run() {
 			HasWindError:     windErr != nil,
 			HasForecastError: forecastErr != nil,
 			ForecastSummary:  generateForecastSummary(forecastdata, time.UTC),
+			ShareURL:         siteURL + "/forecast/" + url.PathEscape(stationId),
 		}
 		if location, ok := stationStore.Location(stationId); ok {
 			returndata.Latitude = location.Latitude
@@ -1444,10 +1450,10 @@ func run() {
 	}
 
 	api := router.Group("/api")
-	api.GET("/realtime/:stationId", expensiveLimiter.middleware(clientIPKey), expensiveConcurrency, func(c *gin.Context) {
+	api.GET("/realtime/:stationId", publicCORS(), expensiveLimiter.middleware(clientIPKey), expensiveConcurrency, func(c *gin.Context) {
 		realtimeHandler(c, ".spec")
 	})
-	api.GET("/realtime/wind/:stationId", expensiveLimiter.middleware(clientIPKey), expensiveConcurrency, func(c *gin.Context) {
+	api.GET("/realtime/wind/:stationId", publicCORS(), expensiveLimiter.middleware(clientIPKey), expensiveConcurrency, func(c *gin.Context) {
 		realtimeHandler(c, ".txt")
 	})
 

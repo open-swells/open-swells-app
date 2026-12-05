@@ -207,6 +207,7 @@ a { color: inherit; text-decoration: none; }
 .page-open-button { border: 1px solid var(--line-strong); color: var(--text-1); }
 .page-open-button:hover, .page-open-button[aria-expanded="true"] { background: var(--hover); color: #fff; }
 .page-open-button svg { width: 15px; height: 15px; }
+.page-share-button.is-copied { border-color: #47725a; background: #192a22; color: var(--positive); }
 .page-favorite-button {
     width: 36px; padding: 0;
     border: 1px solid #47725a; background: var(--raised); color: var(--positive);

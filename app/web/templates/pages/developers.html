@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+{{template "seometa" .SEO}}
+        {{template "analytics"}}
+        <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+        <link rel="stylesheet" href="{{themecss}}">
+        <style>
+            body { min-height: 100vh; line-height: 1.65; font-size: 14px; }
+            header.site { border-bottom: 1px solid #2f3137; }
+            .site-inner {
+                max-width: 820px; margin: 0 auto; padding: 0 24px; height: 56px;
+                display: flex; align-items: center; justify-content: space-between; gap: 16px;
+            }
+            .site-inner a.logo {
+                display: flex; align-items: center; gap: 8px;
+                color: #fff; font-size: 14px; font-weight: 600; text-decoration: none;
+            }
+            .site-inner a.logo span { color: #3b82f6; }
+            .nav-actions { display: flex; align-items: center; gap: 10px; }
+            .back-link {
+                height: 30px; display: inline-flex; align-items: center; padding: 0 10px;
+                border: 1px solid #43454c; background: #1f2026; color: #d5d7dc;
+                font-size: 12px; text-decoration: none;
+            }
+            .back-link:hover { background: #292a30; color: #fff; }
+            main { max-width: 820px; margin: 0 auto; padding: 40px 24px 80px; }
+            h1 { margin: 0 0 6px; font-size: 26px; font-weight: 600; letter-spacing: -0.02em; color: #fff; }
+            h2 { margin: 36px 0 8px; font-size: 17px; font-weight: 600; color: #fff; }
+            .subtitle { margin: 0 0 32px; color: #a6aab2; font-size: 13px; }
+            .eyebrow {
+                font-family: var(--font-mono); font-size: 10px; font-weight: 500;
+                text-transform: uppercase; letter-spacing: 0.06em; color: #a6aab2;
+                margin: 36px 0 8px;
+            }
+            p { margin: 8px 0 0; color: #b7bac1; }
+            a { color: #60a5fa; text-decoration: none; }
+            a:hover { color: #fff; text-decoration: underline; }
+            code {
+                font-family: var(--font-mono); font-size: 12px;
+                background: #17181b; border: 1px solid #2f3137;
+                padding: 1px 5px; color: #bfdbfe;
+            }
+            pre {
+                margin: 10px 0 0; padding: 12px 14px; overflow-x: auto;
+                background: #17181b; border: 1px solid #2f3137;
+                font-family: var(--font-mono); font-size: 12px; line-height: 1.5; color: #d5d7dc;
+            }
+            .panel {
+                margin-top: 14px; padding: 16px 18px;
+                background: #17181b; border: 1px solid #2f3137;
+            }
+            .builder-grid {
+                display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+                gap: 12px;
+            }
+            .field { display: flex; flex-direction: column; gap: 5px; position: relative; }
+            .field label {
+                font-family: var(--font-mono); font-size: 10px;
+                text-transform: uppercase; letter-spacing: 0.05em; color: #a6aab2;
+            }
+            .field input, .field select {
+                height: 34px; padding: 0 10px;
+                background: #0e0f12; color: #edeef1;
+                border: 1px solid #43454c; border-radius: 2px; font-size: 13px;
+            }
+            .spot-results {
+                position: absolute; top: 100%; left: 0; right: 0; z-index: 30;
+                max-height: 220px; overflow-y: auto;
+                background: #1b1c20; border: 1px solid #43454c;
+                box-shadow: 0 12px 28px rgba(0, 0, 0, .5);
+            }
+            .spot-results[hidden] { display: none; }
+            .spot-result {
+                display: flex; justify-content: space-between; gap: 8px;
+                width: 100%; padding: 7px 10px; text-align: left;
+                background: transparent; border: 0; border-bottom: 1px solid #2f3137;
+                color: #edeef1; font-size: 12px; cursor: pointer;
+            }
+            .spot-result:hover { background: #292a30; }
+            .spot-result .reg { color: #8b9099; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+            .preview-wrap {
+                margin-top: 16px; padding: 14px;
+                background: #0e0f12; border: 1px dashed #2f3137;
+                display: flex; justify-content: center;
+            }
+            .preview-wrap.light-bg { background: #eef1f5; }
+            .code-box {
+                margin-top: 12px; width: 100%; padding: 10px 12px;
+                background: #0e0f12; color: #bfdbfe; border: 1px solid #2f3137;
+                font-family: var(--font-mono); font-size: 11px; line-height: 1.5; resize: none;
+            }
+            .btn-row { display: flex; align-items: center; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
+            .btn {
+                height: 32px; padding: 0 12px; border: 1px solid #43454c;
+                background: #1f2026; color: #edeef1; font-size: 12px; font-weight: 500;
+                border-radius: 2px; cursor: pointer;
+            }
+            .btn:hover { background: #292a30; color: #fff; }
+            .btn.copied { border-color: #47725a; background: #192a22; color: #6fcf97; }
+            table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 12px; }
+            th, td { padding: 8px 10px; border-bottom: 1px solid #2f3137; text-align: left; vertical-align: top; }
+            th {
+                font-family: var(--font-mono); font-size: 10px; font-weight: 600;
+                text-transform: uppercase; letter-spacing: 0.05em; color: #8b9099;
+                border-bottom-color: #43454c;
+            }
+            td { color: #b7bac1; }
+            .method {
+                display: inline-block; padding: 1px 5px; border-radius: 2px;
+                font-family: var(--font-mono); font-size: 10px; font-weight: 600;
+                background: #192a22; color: #6fcf97; border: 1px solid #2d5540;
+            }
+        </style>
+    </head>
+    <body>
+        <header class="site">
+            <div class="site-inner">
+                <a href="/" class="logo"><span>◒</span> OpenSwells</a>
+                <div class="nav-actions">
+                    <a href="/about" class="back-link">About</a>
+                    <a href="/map" class="back-link">Open map →</a>
+                </div>
+            </div>
+        </header>
+        <main>
+            <h1>Embeddable Widgets &amp; Public API</h1>
+            <p class="subtitle">Free, live surf forecast widgets and open JSON endpoints for {{formatcount .SpotCount}} surf spots worldwide — no API key required.</p>
+
+            <div class="eyebrow">1. Embeddable Surf Forecast Widget</div>
+            <p>
+                Drop a live, auto-updating surf forecast widget onto your surf shop site, surf school page,
+                coastal rental listing, or blog. Widgets are lightweight, ad-free, support dark and light themes,
+                and link back to the full 16-day forecast on OpenSwells.
+            </p>
+
+            <div class="panel" data-widget-builder data-site-url="{{.SiteURL}}" data-default-id="{{.ExampleSpotID}}" data-default-name="{{.ExampleSpotName}}">
+                <div class="builder-grid">
+                    <div class="field" style="grid-column: span 2;">
+                        <label for="wb-spot">Surf spot</label>
+                        <input id="wb-spot" type="search" autocomplete="off" value="{{.ExampleSpotName}}" placeholder="Search any spot..." data-wb-search>
+                        <div class="spot-results" hidden data-wb-results></div>
+                    </div>
+                    <div class="field">
+                        <label for="wb-theme">Theme</label>
+                        <select id="wb-theme" data-wb-theme>
+                            <option value="dark">Dark</option>
+                            <option value="light">Light</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="wb-units">Units</label>
+                        <select id="wb-units" data-wb-units>
+                            <option value="ft">Feet / mph</option>
+                            <option value="m">Meters / km/h</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="wb-days">Outlook days</label>
+                        <select id="wb-days" data-wb-days>
+                            <option value="5" selected>5 days</option>
+                            <option value="7">7 days</option>
+                            <option value="3">3 days</option>
+                            <option value="0">Current only</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="preview-wrap" data-wb-preview-wrap>
+                    <iframe data-wb-preview src="/embed/spot/{{.ExampleSpotID}}" title="{{.ExampleSpotName}} surf forecast" width="100%" height="232" style="border:0;max-width:460px"></iframe>
+                </div>
+
+                <textarea class="code-box" rows="3" readonly aria-label="Embed HTML snippet" data-wb-code></textarea>
+                <div class="btn-row">
+                    <button type="button" class="btn" data-wb-copy>Copy embed code</button>
+                    <a data-wb-open href="/surf-spots/{{.ExampleSpotID}}">View full spot page →</a>
+                </div>
+            </div>
+
+            <h2>Widget query parameters</h2>
+            <table>
+                <thead>
+                    <tr><th>Parameter</th><th>Values</th><th>Default</th><th>Description</th></tr>
+                </thead>
+                <tbody>
+                    <tr><td><code>theme</code></td><td><code>dark</code>, <code>light</code></td><td><code>dark</code></td><td>Color theme for the widget card.</td></tr>
+                    <tr><td><code>units</code></td><td><code>ft</code>, <code>m</code></td><td><code>ft</code></td><td>Breaking surf &amp; swell height in feet/mph or meters/km/h.</td></tr>
+                    <tr><td><code>days</code></td><td><code>0</code>–<code>7</code></td><td><code>5</code></td><td>Number of upcoming days in the outlook strip (<code>0</code> hides the strip).</td></tr>
+                </tbody>
+            </table>
+
+            <div class="eyebrow">2. Public JSON Endpoints</div>
+            <p>
+                All read-only endpoints below are publicly accessible with <code>Access-Control-Allow-Origin: *</code>
+                and no authentication. Forecasts update every 6 hours from NOAA's GFS-Wave and NWPS models.
+            </p>
+            <table>
+                <thead>
+                    <tr><th>Endpoint</th><th>Description</th></tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><span class="method">GET</span> <code>/api/spots</code></td>
+                        <td>Directory of all {{formatcount .SpotCount}} surf spots with <code>id</code>, <code>name</code>, <code>region</code>, <code>lat</code>, and <code>lon</code>.</td>
+                    </tr>
+                    <tr>
+                        <td><span class="method">GET</span> <code>/api/spots/:slug</code></td>
+                        <td>Current conditions (surf height, rating, primary swell, wind) and 7-day daily summary for one spot, plus canonical &amp; embed URLs.</td>
+                    </tr>
+                    <tr>
+                        <td><span class="method">GET</span> <code>/api/buoys</code></td>
+                        <td>List of active NDBC wave &amp; wind buoy stations.</td>
+                    </tr>
+                    <tr>
+                        <td><span class="method">GET</span> <code>/api/realtime/:stationId</code></td>
+                        <td>Latest NDBC spectral wave observations (<code>.spec</code>) for a buoy station.</td>
+                    </tr>
+                    <tr>
+                        <td><span class="method">GET</span> <code>/api/realtime/wind/:stationId</code></td>
+                        <td>Latest NDBC meteorological/wind observations (<code>.txt</code>) for a buoy station.</td>
+                    </tr>
+                    <tr>
+                        <td><span class="method">GET</span> <code>/api/wind/:stationId</code></td>
+                        <td>Model wind forecast time series for a buoy or surf spot ID.</td>
+                    </tr>
+                    <tr>
+                        <td><span class="method">GET</span> <code>/api/beaches</code></td>
+                        <td>List of NWS coastal surf forecast zones.</td>
+                    </tr>
+                    <tr>
+                        <td><span class="method">GET</span> <code>/api/beach/:zoneId</code></td>
+                        <td>Latest NWS surf zone forecast (rip risk, surf height, water temp, tides, remarks).</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <h2>Example request</h2>
+            <pre>curl -s {{.SiteURL}}/api/spots/{{.ExampleSpotID}} | jq .</pre>
+
+            <h2>Fair use &amp; attribution</h2>
+            <p>
+                Public endpoints are rate-limited per IP to keep the service fast for everyone—please cache responses
+                on your side (spot forecasts update every 6 hours and send <code>Cache-Control: public, max-age=1800</code>).
+                If you display OpenSwells data in an app, dashboard, or bot, please link back to
+                <a href="{{.SiteURL}}">{{.SiteURL}}</a> or the spot's forecast page.
+            </p>
+        </main>
+        <script>
+        (function () {
+            const root = document.querySelector('[data-widget-builder]');
+            if (!root) return;
+            const siteURL = root.getAttribute('data-site-url');
+            let spotID = root.getAttribute('data-default-id');
+            let spotName = root.getAttribute('data-default-name');
+            const searchInput = root.querySelector('[data-wb-search]');
+            const resultsEl = root.querySelector('[data-wb-results]');
+            const themeSel = root.querySelector('[data-wb-theme]');
+            const unitsSel = root.querySelector('[data-wb-units]');
+            const daysSel = root.querySelector('[data-wb-days]');
+            const previewWrap = root.querySelector('[data-wb-preview-wrap]');
+            const previewFrame = root.querySelector('[data-wb-preview]');
+            const codeEl = root.querySelector('[data-wb-code]');
+            const copyBtn = root.querySelector('[data-wb-copy]');
+            const openLink = root.querySelector('[data-wb-open]');
+
+            let spots = null;
+            let loading = null;
+
+            function loadSpots() {
+                if (!loading) {
+                    loading = fetch('/api/spots').then(r => r.ok ? r.json() : []).then(list => {
+                        spots = (list || []).map(s => ({
+                            id: s.id, name: s.name, region: s.region || '',
+                            key: `${s.name || ''} ${s.region || ''} ${s.id || ''}`.toLowerCase(),
+                        }));
+                        renderResults();
+                    }).catch(() => { spots = []; });
+                }
+                return loading;
+            }
+
+            function renderResults() {
+                const q = searchInput.value.trim().toLowerCase();
+                if (!q || document.activeElement !== searchInput || !spots) {
+                    resultsEl.hidden = true;
+                    return;
+                }
+                const matches = spots.filter(s => s.key.includes(q)).slice(0, 12);
+                resultsEl.innerHTML = '';
+                if (!matches.length) {
+                    resultsEl.hidden = true;
+                    return;
+                }
+                for (const m of matches) {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'spot-result';
+                    const nameSpan = document.createElement('span');
+                    nameSpan.textContent = m.name;
+                    const regSpan = document.createElement('span');
+                    regSpan.className = 'reg';
+                    regSpan.textContent = m.region;
+                    btn.append(nameSpan, regSpan);
+                    btn.addEventListener('mousedown', e => {
+                        e.preventDefault();
+                        spotID = m.id;
+                        spotName = m.name;
+                        searchInput.value = m.name;
+                        resultsEl.hidden = true;
+                        update();
+                    });
+                    resultsEl.appendChild(btn);
+                }
+                resultsEl.hidden = false;
+            }
+
+            function update() {
+                const params = new URLSearchParams();
+                if (themeSel.value !== 'dark') params.set('theme', themeSel.value);
+                if (unitsSel.value !== 'ft') params.set('units', unitsSel.value);
+                if (daysSel.value !== '5') params.set('days', daysSel.value);
+                const qs = params.toString();
+                const path = '/embed/spot/' + encodeURIComponent(spotID) + (qs ? '?' + qs : '');
+                const fullSrc = siteURL + path;
+                const height = daysSel.value === '0' ? 168 : 232;
+                previewWrap.classList.toggle('light-bg', themeSel.value === 'light');
+                previewFrame.src = path;
+                previewFrame.height = String(height);
+                previewFrame.title = spotName + ' surf forecast';
+                openLink.href = '/surf-spots/' + encodeURIComponent(spotID);
+                const escTitle = spotName.replace(/"/g, '&quot;') + ' surf forecast';
+                codeEl.value = `<iframe src="${fullSrc}" title="${escTitle}" width="100%" height="${height}" style="border:0;max-width:460px" loading="lazy"></iframe>`;
+            }
+
+            searchInput.addEventListener('focus', () => { loadSpots(); renderResults(); });
+            searchInput.addEventListener('input', () => { loadSpots(); renderResults(); });
+            searchInput.addEventListener('blur', () => { setTimeout(() => { resultsEl.hidden = true; }, 150); });
+            themeSel.addEventListener('change', update);
+            unitsSel.addEventListener('change', update);
+            daysSel.addEventListener('change', update);
+            copyBtn.addEventListener('click', () => {
+                const done = () => {
+                    copyBtn.textContent = 'Copied';
+                    copyBtn.classList.add('copied');
+                    clearTimeout(copyBtn._t);
+                    copyBtn._t = setTimeout(() => {
+                        copyBtn.textContent = 'Copy embed code';
+                        copyBtn.classList.remove('copied');
+                    }, 2000);
+                };
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(codeEl.value).then(done, () => { codeEl.select(); document.execCommand('copy'); done(); });
+                } else {
+                    codeEl.select();
+                    document.execCommand('copy');
+                    done();
+                }
+            });
+            update();
+        })();
+        </script>
+    </body>
+</html>
