@@ -109,13 +109,20 @@ def cmd_fetch_era5(args) -> int:
         if path.exists():
             continue
         start, end = month.start_time, month.end_time
-        sub = era5.select(ds, names, f"{start:%Y-%m-%dT%H}", f"{end:%Y-%m-%dT%H}",
-                          args.step, args.resolution)
-        n_steps = sub.sizes["time"]
-        batches = [
-            sub.isel(time=slice(i, i + batch_steps)).compute()
-            for i in range(0, n_steps, batch_steps)
-        ]
+        # Slice raw 0.25 deg lazily BEFORE coarsening: with chunks=None, calling
+        # era5.select(..., resolution=1.0) on a full month eagerly loads all
+        # circular variables (~5+ GB) inside np.deg2rad before batching.
+        raw_month = era5.select(
+            ds, names, f"{start:%Y-%m-%dT%H}", f"{end:%Y-%m-%dT%H}", args.step, 0.25
+        )
+        n_steps = raw_month.sizes["time"]
+        factor = round(args.resolution / 0.25)
+        batches = []
+        for i in range(0, n_steps, batch_steps):
+            chunk = raw_month.isel(time=slice(i, i + batch_steps)).compute()
+            if factor > 1:
+                chunk = era5.coarsen(chunk, factor)
+            batches.append(chunk)
         month_ds = xr.concat(batches, dim="time").chunk(
             {"time": 1, "latitude": -1, "longitude": -1}
         )
