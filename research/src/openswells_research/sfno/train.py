@@ -66,7 +66,9 @@ def _select_device(requested: str) -> torch.device:
 def _select_amp_dtype(device: torch.device) -> torch.dtype | None:
     if device.type != "cuda":
         return None
-    if torch.cuda.is_bf16_supported():
+    # Use native bf16 on Ampere+ (A100/L4/H100); use native fp16 tensor cores on Turing (T4).
+    major, _ = torch.cuda.get_device_capability(device)
+    if major >= 8 and torch.cuda.is_bf16_supported():
         return torch.bfloat16
     return torch.float16
 
