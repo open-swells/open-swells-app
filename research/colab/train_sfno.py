@@ -157,6 +157,9 @@ def main(argv: list[str] | None = None) -> int:
 
         import numpy as np
 
+        src_dir = str(repo_dir / "research" / "src")
+        if src_dir not in sys.path:
+            sys.path.insert(0, src_dir)
         from openswells_research.sfno.dataset import combine_yearly_stats
 
         train_s, train_e = split_range(args.train_range)
