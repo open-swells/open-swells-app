@@ -256,7 +256,7 @@
                 const qs = params.toString();
                 const src = base + (qs ? '?' + qs : '');
                 const escTitle = name.replace(/"/g, '&quot;') + ' surf forecast';
-                codeEl.value = `<iframe src="${src}" title="${escTitle}" width="100%" height="232" style="border:0;max-width:460px" loading="lazy"></iframe>`;
+                codeEl.value = `<iframe src="${src}" title="${escTitle}" width="100%" height="220" style="border:0;max-width:460px" loading="lazy"></iframe>`;
             }
             themeSel.addEventListener('change', update);
             unitsSel.addEventListener('change', update);

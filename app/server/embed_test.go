@@ -81,6 +81,9 @@ func TestEmbedSpotWidget(t *testing.T) {
 		"0.9–1.2 m",
 		"1.4 m @ 14s WNW",
 		"10 km/h E",
+		`class="w-arrow"`,
+		"rotate(290deg)",
+		"rotate(80deg)",
 		"Fri",
 		"Sat",
 	} {
@@ -151,7 +154,7 @@ func TestDevelopersPageAndShareControls(t *testing.T) {
 		t.Fatalf("developers status = %d", rec.Code)
 	}
 	devBody := rec.Body.String()
-	for _, want := range []string{"/embed/spot/", "/api/spots/:slug", "https://openswells.com/developers"} {
+	for _, want := range []string{"/embed/spot/", "/api/spots/:slug", "https://openswells.com/developers", `href="#widgets"`, `id="api"`} {
 		if !strings.Contains(devBody, want) {
 			t.Errorf("developers page missing %q", want)
 		}
