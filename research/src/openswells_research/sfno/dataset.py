@@ -9,6 +9,7 @@ monthly zarrs (from `openswells-research fetch-era5`) into compact memory-mapped
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 import numpy as np
@@ -104,23 +105,13 @@ def pack_era5_split(
 
     np.save(out_dir / f"{split_name}_times.npy", times)
 
-    # Stream month-by-month into pre-allocated .npy memmaps so peak RAM stays
-    # under ~300 MB even for multi-decade splits on 12 GB Colab VMs.
+    # Stream month-by-month with sequential file writes + POSIX_FADV_DONTNEED
+    # instead of mmap (large dirty mmaps count against cgroup RAM on 12 GB Colab VMs).
     np_dtype = np.float16 if dtype == "float16" else np.float32
     n_wave_chans = 20 if include_partitions else 8
     h, w_dim = ocean_mask.shape
-    wave_mm = np.lib.format.open_memmap(
-        out_dir / f"{split_name}_wave.npy",
-        mode="w+",
-        dtype=np_dtype,
-        shape=(total_steps, n_wave_chans, h, w_dim),
-    )
-    forcing_mm = np.lib.format.open_memmap(
-        out_dir / f"{split_name}_forcing.npy",
-        mode="w+",
-        dtype=np_dtype,
-        shape=(total_steps, 3, h, w_dim),
-    )
+    wave_path = out_dir / f"{split_name}_wave.npy"
+    forcing_path = out_dir / f"{split_name}_forcing.npy"
 
     n_ocean = int(ocean_mask.sum())
     n_grid = h * w_dim
@@ -135,52 +126,75 @@ def pack_era5_split(
     f_count = 0
     prev_last_ocean: np.ndarray | None = None
 
-    offset = 0
-    for path in month_paths:
-        ds = xr.open_zarr(path)
-        w_arr = encode_wave_state(
-            ds,
-            ocean_mask,
-            land_fill_iters=land_fill_iters,
-            include_partitions=include_partitions,
-            zero_missing_ocean=include_partitions,
+    def _evict_cache(fh) -> None:
+        fh.flush()
+        if hasattr(os, "posix_fadvise") and hasattr(os, "POSIX_FADV_DONTNEED"):
+            try:
+                os.posix_fadvise(fh.fileno(), 0, 0, os.POSIX_FADV_DONTNEED)
+            except OSError:
+                pass
+
+    with wave_path.open("wb") as wf, forcing_path.open("wb") as ff:
+        np.lib.format.write_array_header_2_0(
+            wf,
+            {
+                "descr": np.lib.format.dtype_to_descr(np.dtype(np_dtype)),
+                "fortran_order": False,
+                "shape": (total_steps, n_wave_chans, h, w_dim),
+            },
         )
-        f_arr = encode_forcing(ds)
-        t_m = w_arr.shape[0]
+        np.lib.format.write_array_header_2_0(
+            ff,
+            {
+                "descr": np.lib.format.dtype_to_descr(np.dtype(np_dtype)),
+                "fortran_order": False,
+                "shape": (total_steps, 3, h, w_dim),
+            },
+        )
 
-        w_cast = w_arr.astype(np_dtype)
-        f_cast = f_arr.astype(np_dtype)
-        wave_mm[offset : offset + t_m] = w_cast
-        forcing_mm[offset : offset + t_m] = f_cast
-        offset += t_m
+        for path in month_paths:
+            ds = xr.open_zarr(path)
+            w_arr = encode_wave_state(
+                ds,
+                ocean_mask,
+                land_fill_iters=land_fill_iters,
+                include_partitions=include_partitions,
+                zero_missing_ocean=include_partitions,
+            )
+            f_arr = encode_forcing(ds)
+            ds.close()
+            t_m = w_arr.shape[0]
 
-        if fit_stats:
-            w_f32 = w_cast.astype(np.float32)
-            f_f32 = f_cast.astype(np.float32)
-            w_oc = w_f32[:, :, ocean_mask]  # (t_m, 8, n_ocean)
-            w_sum += w_oc.sum(axis=(0, 2), dtype=np.float64)
-            w_sq += np.square(w_oc, dtype=np.float64).sum(axis=(0, 2))
-            w_count += t_m * n_ocean
+            w_cast = np.ascontiguousarray(w_arr, dtype=np_dtype)
+            f_cast = np.ascontiguousarray(f_arr, dtype=np_dtype)
+            wf.write(w_cast.tobytes())
+            ff.write(f_cast.tobytes())
+            _evict_cache(wf)
+            _evict_cache(ff)
 
-            if prev_last_ocean is not None:
-                boundary_d = w_oc[0] - prev_last_ocean
-                d_sum += boundary_d.sum(axis=1, dtype=np.float64)
-                d_sq += np.square(boundary_d, dtype=np.float64).sum(axis=1)
-                d_count += n_ocean
-            if t_m > 1:
-                deltas = w_oc[1:] - w_oc[:-1]
-                d_sum += deltas.sum(axis=(0, 2), dtype=np.float64)
-                d_sq += np.square(deltas, dtype=np.float64).sum(axis=(0, 2))
-                d_count += (t_m - 1) * n_ocean
-            prev_last_ocean = w_oc[-1].copy()
+            if fit_stats:
+                w_f32 = w_cast.astype(np.float32)
+                f_f32 = f_cast.astype(np.float32)
+                w_oc = w_f32[:, :, ocean_mask]  # (t_m, C, n_ocean)
+                w_sum += w_oc.sum(axis=(0, 2), dtype=np.float64)
+                w_sq += np.square(w_oc, dtype=np.float64).sum(axis=(0, 2))
+                w_count += t_m * n_ocean
 
-            f_sum += f_f32.sum(axis=(0, 2, 3), dtype=np.float64)
-            f_sq += np.square(f_f32, dtype=np.float64).sum(axis=(0, 2, 3))
-            f_count += t_m * n_grid
+                if prev_last_ocean is not None:
+                    boundary_d = w_oc[0] - prev_last_ocean
+                    d_sum += boundary_d.sum(axis=1, dtype=np.float64)
+                    d_sq += np.square(boundary_d, dtype=np.float64).sum(axis=1)
+                    d_count += n_ocean
+                if t_m > 1:
+                    deltas = w_oc[1:] - w_oc[:-1]
+                    d_sum += deltas.sum(axis=(0, 2), dtype=np.float64)
+                    d_sq += np.square(deltas, dtype=np.float64).sum(axis=(0, 2))
+                    d_count += (t_m - 1) * n_ocean
+                prev_last_ocean = w_oc[-1].copy()
 
-    wave_mm.flush()
-    forcing_mm.flush()
-    del wave_mm, forcing_mm
+                f_sum += f_f32.sum(axis=(0, 2, 3), dtype=np.float64)
+                f_sq += np.square(f_f32, dtype=np.float64).sum(axis=(0, 2, 3))
+                f_count += t_m * n_grid
 
     if fit_stats:
         wave_mean = (w_sum / max(1, w_count)).astype(np.float32)
