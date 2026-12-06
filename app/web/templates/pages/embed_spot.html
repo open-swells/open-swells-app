@@ -37,6 +37,7 @@
             }
             * { box-sizing: border-box; }
             html, body {
+                height: 100%;
                 margin: 0;
                 padding: 0;
                 background: var(--w-bg);
@@ -49,7 +50,7 @@
             .widget {
                 display: flex;
                 flex-direction: column;
-                min-height: 100%;
+                height: 100%;
                 border: 1px solid var(--w-line);
                 background: var(--w-bg);
             }
@@ -100,8 +101,10 @@
             .w-badge.epic { background: var(--cond-epic); }
             .w-now {
                 display: grid;
-                grid-template-columns: repeat(3, minmax(0, 1fr));
-                gap: 8px;
+                /* Swell is the longest value ("2.6 ft @ 16s WNW"), so it gets
+                   the widest column; the gap keeps the values from touching. */
+                grid-template-columns: minmax(0, .75fr) minmax(0, 1.3fr) minmax(0, 1fr);
+                column-gap: 18px;
                 padding: 12px 14px;
                 border-bottom: 1px solid var(--w-line);
             }
@@ -122,6 +125,22 @@
                 text-overflow: ellipsis;
             }
             .w-metric-val.surf { font-size: 17px; }
+            .w-dir-val {
+                display: flex;
+                align-items: center;
+                gap: 5px;
+            }
+            .w-dir-val span {
+                min-width: 0;
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+            .w-arrow {
+                flex: none;
+                width: 14px;
+                height: 14px;
+                fill: var(--w-accent-soft);
+            }
             .w-days {
                 display: grid;
                 grid-auto-flow: column;
@@ -166,6 +185,7 @@
                 border-bottom: 1px solid var(--w-line);
             }
             .w-foot {
+                margin-top: auto;
                 display: flex;
                 align-items: center;
                 justify-content: space-between;
@@ -191,8 +211,23 @@
                 white-space: nowrap;
             }
             .w-cta:hover { text-decoration: underline; }
-            @media (max-width: 340px) {
-                .w-now { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            /* Narrow embeds: only horizontal spacing and type size shrink.
+               Line heights and vertical padding stay pinned to the wide
+               layout so the card stays exactly the iframe's 220px height. */
+            @media (max-width: 380px) {
+                .w-head { padding-left: 10px; padding-right: 10px; }
+                /* Columns size to their content and spread out, so long
+                   swell/wind values get the room the short surf value leaves. */
+                .w-now { display: flex; justify-content: space-between; gap: 8px; padding-left: 10px; padding-right: 10px; }
+                .w-now > div { min-width: 0; }
+                .w-now > div:first-child { flex: none; }
+                .w-metric-val { font-size: 12px; line-height: 19.6px; }
+                .w-metric-val.surf { font-size: 15px; line-height: 23.8px; }
+                .w-dir-val { gap: 3px; }
+                .w-arrow { width: 12px; height: 12px; }
+                .w-day { padding-left: 2px; padding-right: 2px; }
+                .w-day-surf { font-size: 11px; line-height: 16.8px; }
+                .w-foot { padding-left: 10px; padding-right: 10px; font-size: 10px; line-height: 15.4px; }
             }
         </style>
     </head>
@@ -214,11 +249,17 @@
                 </div>
                 <div>
                     <div class="w-metric-label">Swell</div>
-                    <div class="w-metric-val">{{or .Swell "—"}}</div>
+                    <div class="w-metric-val w-dir-val">
+                        {{if .SwellDeg}}<svg class="w-arrow" viewBox="0 0 16 16" role="img" aria-label="Swell from {{.SwellDeg}}°" style="transform: rotate({{.SwellDeg}}deg);"><path d="M7 2 H9 V9 H12 L8 14 L4 9 H7 Z"/></svg>{{end}}
+                        <span{{if .Swell}} title="{{.Swell}}"{{end}}>{{or .Swell "—"}}</span>
+                    </div>
                 </div>
                 <div>
                     <div class="w-metric-label">Wind</div>
-                    <div class="w-metric-val">{{or .Wind "—"}}</div>
+                    <div class="w-metric-val w-dir-val">
+                        {{if .WindDeg}}<svg class="w-arrow" viewBox="0 0 16 16" role="img" aria-label="Wind from {{.WindDeg}}°" style="transform: rotate({{.WindDeg}}deg);"><path d="M7 2 H9 V9 H12 L8 14 L4 9 H7 Z"/></svg>{{end}}
+                        <span{{if .Wind}} title="{{.Wind}}"{{end}}>{{or .Wind "—"}}</span>
+                    </div>
                 </div>
             </div>
             {{end}}

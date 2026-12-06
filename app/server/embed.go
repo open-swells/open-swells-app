@@ -35,22 +35,24 @@ type EmbedSpotPageData struct {
 	Surf        string
 	Rating      string
 	Swell       string
+	SwellDeg    string // primary swell "from" bearing; empty when unknown
 	Wind        string
+	WindDeg     string // wind "from" bearing; empty when unknown
 	Days        []EmbedDay
 }
 
 type SpotAPICurrent struct {
-	Surf         string `json:"surf,omitempty"`
+	Surf         string  `json:"surf,omitempty"`
 	SurfHiFt     float64 `json:"surf_hi_ft,omitempty"`
-	Rating       string `json:"rating,omitempty"`
-	Score        int    `json:"score,omitempty"`
-	SwellFt      string `json:"swell_ft,omitempty"`
-	SwellPeriodS string `json:"swell_period_s,omitempty"`
-	SwellDirDeg  string `json:"swell_dir_deg,omitempty"`
-	SwellDir     string `json:"swell_dir,omitempty"`
-	WindMph      string `json:"wind_mph,omitempty"`
-	WindDirDeg   string `json:"wind_dir_deg,omitempty"`
-	WindDir      string `json:"wind_dir,omitempty"`
+	Rating       string  `json:"rating,omitempty"`
+	Score        int     `json:"score,omitempty"`
+	SwellFt      string  `json:"swell_ft,omitempty"`
+	SwellPeriodS string  `json:"swell_period_s,omitempty"`
+	SwellDirDeg  string  `json:"swell_dir_deg,omitempty"`
+	SwellDir     string  `json:"swell_dir,omitempty"`
+	WindMph      string  `json:"wind_mph,omitempty"`
+	WindDirDeg   string  `json:"wind_dir_deg,omitempty"`
+	WindDir      string  `json:"wind_dir,omitempty"`
 }
 
 type SpotAPIDay struct {
@@ -146,6 +148,20 @@ func formatEmbedSwell(snap SpotSnapshot, units string) string {
 	return out
 }
 
+// embedDegrees returns a bearing rounded to whole degrees (0–359) for a
+// widget direction arrow, or "" when the reading it belongs to is missing
+// or the bearing isn't numeric.
+func embedDegrees(value, deg string) string {
+	if value == "" {
+		return ""
+	}
+	d, err := strconv.ParseFloat(strings.TrimSpace(deg), 64)
+	if err != nil || math.IsNaN(d) || math.IsInf(d, 0) {
+		return ""
+	}
+	return strconv.Itoa(int(math.Round(math.Mod(math.Mod(d, 360)+360, 360))))
+}
+
 func formatEmbedWind(snap SpotSnapshot, units string) string {
 	if snap.WindMph == "" {
 		return ""
@@ -202,7 +218,9 @@ func embedSpotHandler(tmpl *template.Template, staticDir, siteURL string) gin.Ha
 			Surf:        formatSurfUnits(snap.Surf, units),
 			Rating:      snap.Rating,
 			Swell:       formatEmbedSwell(snap, units),
+			SwellDeg:    embedDegrees(snap.SwellFt, snap.SwellDir),
 			Wind:        formatEmbedWind(snap, units),
+			WindDeg:     embedDegrees(snap.WindMph, snap.WindDir),
 		}
 		for i, d := range snap.Days {
 			if i >= daysCount {
