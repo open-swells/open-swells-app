@@ -94,14 +94,17 @@ def smooth_land_fill(field: np.ndarray, ocean_mask: np.ndarray, iters: int = 8) 
     mean_val = ocean_vals.sum(axis=(-2, -1), keepdims=True) / counts
     out = np.where(valid, out, mean_val)
 
+    # Pre-allocate scratch buffer to avoid 6 full-array allocations per iteration.
+    buf = np.empty_like(out)
     for _ in range(iters):
         # 4-neighbor average: periodic in longitude (axis -1), clamped at poles (axis -2).
-        east = np.roll(out, -1, axis=-1)
-        west = np.roll(out, 1, axis=-1)
-        north = np.concatenate([out[..., :1, :], out[..., :-1, :]], axis=-2)
-        south = np.concatenate([out[..., 1:, :], out[..., -1:, :]], axis=-2)
-        blurred = 0.25 * (east + west + north + south)
-        out = np.where(valid, out, blurred)
+        np.add(np.roll(out, -1, axis=-1), np.roll(out, 1, axis=-1), out=buf)
+        buf[..., 1:, :] += out[..., :-1, :]
+        buf[..., 0, :] += out[..., 0, :]
+        buf[..., :-1, :] += out[..., 1:, :]
+        buf[..., -1, :] += out[..., -1, :]
+        buf *= 0.25
+        np.copyto(out, buf, where=~valid)
     return out
 
 

@@ -200,6 +200,7 @@ def evaluate_sfno_rollout(
     """
     import torch
 
+    from .sfno.dataset import _resolve_split_shards
     from .sfno.features import decode_wave_state
     from .sfno.train import (
         _select_amp_dtype,
@@ -217,8 +218,9 @@ def evaluate_sfno_rollout(
     model = load_model_from_checkpoint(checkpoint_path, device=dev)
     model.eval()
 
-    wave = np.load(packed_dir / f"{split_name}_wave.npy", mmap_mode="r")
-    forcing = np.load(packed_dir / f"{split_name}_forcing.npy", mmap_mode="r")
+    shard_names = _resolve_split_shards(packed_dir, split_name)
+    wave = np.load(packed_dir / f"{shard_names[0]}_wave.npy", mmap_mode="r")
+    forcing = np.load(packed_dir / f"{shard_names[0]}_forcing.npy", mmap_mode="r")
     static = torch.from_numpy(np.load(packed_dir / "static.npy")).to(dev)
     ocean_mask = np.load(packed_dir / "ocean_mask.npy")
     ocean_mask_t = torch.from_numpy(ocean_mask).to(dev)

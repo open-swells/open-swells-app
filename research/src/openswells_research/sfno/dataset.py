@@ -43,6 +43,62 @@ def list_monthly_zarrs(era5_dir: Path, start: str, end: str) -> list[Path]:
     return paths
 
 
+def combine_yearly_stats(
+    packed_dir: str | Path,
+    years: list[int],
+    static_arr: np.ndarray,
+) -> NormStats:
+    """Combine per-year sufficient statistics into exact NormStats for a train split."""
+    packed_dir = Path(packed_dir)
+    first_meta = json.loads((packed_dir / f"{years[0]}_stats.json").read_text())
+    n_wave = len(first_meta["w_sum"])
+    w_sum = np.zeros(n_wave, dtype=np.float64)
+    w_sq = np.zeros(n_wave, dtype=np.float64)
+    w_count = 0
+    d_sum = np.zeros(n_wave, dtype=np.float64)
+    d_sq = np.zeros(n_wave, dtype=np.float64)
+    d_count = 0
+    f_sum = np.zeros(3, dtype=np.float64)
+    f_sq = np.zeros(3, dtype=np.float64)
+    f_count = 0
+
+    for yr in years:
+        st = json.loads((packed_dir / f"{yr}_stats.json").read_text())
+        w_sum += np.asarray(st["w_sum"], dtype=np.float64)
+        w_sq += np.asarray(st["w_sq"], dtype=np.float64)
+        w_count += int(st["w_count"])
+        d_sum += np.asarray(st["d_sum"], dtype=np.float64)
+        d_sq += np.asarray(st["d_sq"], dtype=np.float64)
+        d_count += int(st["d_count"])
+        f_sum += np.asarray(st["f_sum"], dtype=np.float64)
+        f_sq += np.asarray(st["f_sq"], dtype=np.float64)
+        f_count += int(st["f_count"])
+
+    wave_mean = (w_sum / max(1, w_count)).astype(np.float32)
+    wave_var = np.maximum(w_sq / max(1, w_count) - np.square(wave_mean, dtype=np.float64), 0.0)
+    wave_std = np.sqrt(wave_var).astype(np.float32).clip(min=1e-4)
+
+    d_mean = d_sum / max(1, d_count)
+    d_var = np.maximum(d_sq / max(1, d_count) - np.square(d_mean), 0.0)
+    delta_std = np.sqrt(d_var).astype(np.float32).clip(min=1e-4)
+
+    forcing_mean = (f_sum / max(1, f_count)).astype(np.float32)
+    f_var = np.maximum(f_sq / max(1, f_count) - np.square(forcing_mean, dtype=np.float64), 0.0)
+    forcing_std = np.sqrt(f_var).astype(np.float32).clip(min=1e-4)
+
+    static_mean = static_arr.mean(axis=(1, 2), dtype=np.float64).astype(np.float32)
+    static_std = static_arr.std(axis=(1, 2), dtype=np.float64).astype(np.float32).clip(min=1e-4)
+    return NormStats(
+        wave_mean=wave_mean,
+        wave_std=wave_std,
+        delta_std=delta_std,
+        forcing_mean=forcing_mean,
+        forcing_std=forcing_std,
+        static_mean=static_mean,
+        static_std=static_std,
+    )
+
+
 def pack_era5_split(
     era5_dir: str | Path,
     out_dir: str | Path,
@@ -52,6 +108,7 @@ def pack_era5_split(
     *,
     land_fill_iters: int = 8,
     fit_stats: bool = False,
+    save_sufficient_stats: bool = False,
     dtype: str = "float16",
     include_partitions: bool = False,
 ) -> Path:
@@ -175,7 +232,7 @@ def pack_era5_split(
                     wf.write(w_cast.tobytes())
                     ff.write(f_cast.tobytes())
 
-                    if fit_stats:
+                    if fit_stats or save_sufficient_stats:
                         w_f32 = w_cast.astype(np.float32)
                         f_f32 = f_cast.astype(np.float32)
                         w_oc = w_f32[:, :, ocean_mask]  # (t_m, C, n_ocean)
@@ -205,6 +262,24 @@ def pack_era5_split(
                     f"[pack {split_name}] {m_idx + 1}/{len(month_paths)} months ({path.stem})",
                     flush=True,
                 )
+
+    if save_sufficient_stats:
+        (out_dir / f"{split_name}_stats.json").write_text(
+            json.dumps(
+                {
+                    "w_sum": w_sum.tolist(),
+                    "w_sq": w_sq.tolist(),
+                    "w_count": w_count,
+                    "d_sum": d_sum.tolist(),
+                    "d_sq": d_sq.tolist(),
+                    "d_count": d_count,
+                    "f_sum": f_sum.tolist(),
+                    "f_sq": f_sq.tolist(),
+                    "f_count": f_count,
+                },
+                indent=2,
+            )
+        )
 
     if fit_stats:
         wave_mean = (w_sum / max(1, w_count)).astype(np.float32)
@@ -251,13 +326,28 @@ def pack_era5_split(
     return out_dir
 
 
+def _resolve_split_shards(root: Path, split_name: str) -> list[str]:
+    """Return shard prefixes for `split_name`: either [split_name] or yearly shards from meta.json."""
+    if (root / f"{split_name}_wave.npy").exists():
+        return [split_name]
+    meta_path = root / "meta.json"
+    if meta_path.exists():
+        meta = json.loads(meta_path.read_text())
+        sp = meta.get("splits", {}).get(split_name, {})
+        if "shards" in sp:
+            return [str(s) for s in sp["shards"]]
+    raise FileNotFoundError(
+        f"Split {split_name!r} not found as {split_name}_wave.npy or meta.json shards in {root}"
+    )
+
+
 def make_rollout_dataset(
     packed_dir: str | Path,
     split_name: str,
     rollout_steps: int = 1,
     stride: int = 1,
 ):
-    """Build a torch.utils.data.Dataset over packed split arrays.
+    """Build a torch.utils.data.Dataset over packed split arrays (single-file or yearly shards).
 
     Imported lazily so core package stays usable without PyTorch installed.
     """
@@ -267,41 +357,52 @@ def make_rollout_dataset(
     class WaveRolloutDataset(Dataset):
         """Yields (state_prev, state_curr, forcing_seq, target_seq) per sample.
 
-        For a sample anchored at time index t (1 <= t <= T - 1 - rollout_steps):
-          - state_prev:  (8, H, W) wave state at t - 1
-          - state_curr:  (8, H, W) wave state at t
-          - forcing_seq: (rollout_steps + 2, 3, H, W) forcing at t - 1 .. t + rollout_steps
-          - target_seq:  (rollout_steps, 8, H, W) ground-truth wave states at t + 1 .. t + rollout_steps
+        Supports both monolithic `<split>_wave.npy` and multi-shard yearly layouts
+        (`2010_wave.npy`, `2011_wave.npy`, ...) transparently via `meta.json`.
         """
 
         def __init__(self, root: Path, split: str, steps: int, sample_stride: int):
             self.root = Path(root)
             self.split = split
             self.rollout_steps = steps
-            self.wave = np.load(self.root / f"{split}_wave.npy", mmap_mode="r")
-            self.forcing = np.load(self.root / f"{split}_forcing.npy", mmap_mode="r")
-            self.times = np.load(self.root / f"{split}_times.npy")
-            n = len(self.times)
-            max_t = n - 1 - steps
-            if max_t < 1:
+            shard_names = _resolve_split_shards(self.root, split)
+            self.waves = [
+                np.load(self.root / f"{s}_wave.npy", mmap_mode="r") for s in shard_names
+            ]
+            self.forcings = [
+                np.load(self.root / f"{s}_forcing.npy", mmap_mode="r") for s in shard_names
+            ]
+            self.lengths = [len(w) for w in self.waves]
+            # Build (shard_idx, local_t) pairs for every valid rollout window within each shard.
+            # Skipping the 1-step seam across Dec 31 -> Jan 1 loses <0.07% of samples and keeps
+            # shard indexing O(1) with zero cross-file copies.
+            pairs: list[tuple[int, int]] = []
+            for s_idx, n in enumerate(self.lengths):
+                max_t = n - 1 - steps
+                if max_t >= 1:
+                    for t in range(1, max_t + 1, sample_stride):
+                        pairs.append((s_idx, t))
+            if not pairs:
                 raise ValueError(
-                    f"Split {split!r} has only {n} steps, need at least {steps + 2}."
+                    f"Split {split!r} has no shards with at least {steps + 2} steps."
                 )
-            self.indices = np.arange(1, max_t + 1, sample_stride, dtype=np.int64)
+            self.pairs = pairs
 
         def __len__(self) -> int:
-            return len(self.indices)
+            return len(self.pairs)
 
         def __getitem__(self, idx: int):
-            t = int(self.indices[idx])
+            s_idx, t = self.pairs[idx]
             k = self.rollout_steps
-            state_prev = torch.from_numpy(np.array(self.wave[t - 1], dtype=np.float32))
-            state_curr = torch.from_numpy(np.array(self.wave[t], dtype=np.float32))
+            wave = self.waves[s_idx]
+            forcing = self.forcings[s_idx]
+            state_prev = torch.from_numpy(np.array(wave[t - 1], dtype=np.float32))
+            state_curr = torch.from_numpy(np.array(wave[t], dtype=np.float32))
             forcing_seq = torch.from_numpy(
-                np.array(self.forcing[t - 1 : t + k + 1], dtype=np.float32)
+                np.array(forcing[t - 1 : t + k + 1], dtype=np.float32)
             )
             target_seq = torch.from_numpy(
-                np.array(self.wave[t + 1 : t + k + 1], dtype=np.float32)
+                np.array(wave[t + 1 : t + k + 1], dtype=np.float32)
             )
             return state_prev, state_curr, forcing_seq, target_seq
 

@@ -93,7 +93,7 @@ def split_range(spec: str) -> tuple[str, str]:
 
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description="OpenSwells SFNO Google Colab runner")
-    p.add_argument("--mode", required=True, choices=["prep", "train", "eval"])
+    p.add_argument("--mode", required=True, choices=["prep", "prep-yearly", "train", "eval"])
     p.add_argument("--drive-root", default=DEFAULT_DRIVE_ROOT)
     p.add_argument("--repo-dir", default=DEFAULT_REPO_DIR)
     p.add_argument("--repo-url", default=None)
@@ -149,7 +149,129 @@ def main(argv: list[str] | None = None) -> int:
 
     env = {**os.environ, "OPENSWELLS_DATA": str(era5_root)}
 
-    if args.mode == "prep":
+    if args.mode == "prep-yearly":
+        # Resumable year-by-year prep: fetches 1 year in 3 parallel workers on
+        # /content/era5_local, packs with full land_fill_iters=8, saves only the
+        # 4 compact files for that year to Drive, and frees local raw zarrs.
+        import json
+
+        import numpy as np
+
+        from openswells_research.sfno.dataset import combine_yearly_stats
+
+        train_s, train_e = split_range(args.train_range)
+        val_s, val_e = split_range(args.val_range)
+        test_s, test_e = split_range(args.test_range)
+        y_train = list(range(int(train_s[:4]), int(train_e[:4]) + 1))
+        y_val = list(range(int(val_s[:4]), int(val_e[:4]) + 1))
+        y_test = list(range(int(test_s[:4]), int(test_e[:4]) + 1))
+        all_years = sorted(set(y_train + y_val + y_test))
+
+        local_era5_root = Path("/content/era5_local")
+        local_era5_dir = local_era5_root / "era5" / tag
+        local_packed = Path(DEFAULT_LOCAL_PACKED)
+        local_packed.mkdir(parents=True, exist_ok=True)
+        drive_packed.mkdir(parents=True, exist_ok=True)
+        local_env = {**os.environ, "OPENSWELLS_DATA": str(local_era5_root)}
+
+        # Ensure static.zarr exists before spawning parallel month workers.
+        if not (local_era5_dir / "static.zarr").exists():
+            run(
+                [
+                    "openswells-research", "fetch-era5",
+                    "--start", f"{all_years[0]}-01", "--end", f"{all_years[0]}-01",
+                    "--resolution", str(args.resolution), "--step", str(args.step),
+                    "--batch-steps", str(args.batch_steps),
+                ]
+                + ([] if (args.all_vars or args.partitions) else ["--vars", "hs,tp,dp,hw,pw,dw,u10,v10,siconc"]),
+                env=local_env,
+            )
+
+        for yr in all_years:
+            done_flag = drive_packed / f"{yr}_stats.json"
+            wave_done = drive_packed / f"{yr}_wave.npy"
+            if done_flag.exists() and wave_done.exists():
+                print(f"[prep-yearly] {yr} already in Drive, skipping.", flush=True)
+                continue
+
+            print(f"[prep-yearly] === Fetching {yr} (3 parallel workers) ===", flush=True)
+            base_fetch = [
+                "openswells-research", "fetch-era5",
+                "--resolution", str(args.resolution), "--step", str(args.step),
+                "--batch-steps", str(args.batch_steps),
+            ]
+            if not (args.all_vars or args.partitions):
+                base_fetch += ["--vars", "hs,tp,dp,hw,pw,dw,u10,v10,siconc"]
+
+            procs = [
+                subprocess.Popen([*base_fetch, "--start", f"{yr}-01", "--end", f"{yr}-04"], env=local_env),
+                subprocess.Popen([*base_fetch, "--start", f"{yr}-05", "--end", f"{yr}-08"], env=local_env),
+                subprocess.Popen([*base_fetch, "--start", f"{yr}-09", "--end", f"{yr}-12"], env=local_env),
+            ]
+            codes = [p.wait() for p in procs]
+            if any(c != 0 for c in codes):
+                raise SystemExit(f"fetch-era5 failed for {yr} with exit codes {codes}")
+
+            pack_cmd = [
+                "openswells-research", "pack-era5",
+                "--start", f"{yr}-01", "--end", f"{yr}-12",
+                "--split", str(yr),
+                "--era5-dir", str(local_era5_dir),
+                "--out-dir", str(local_packed),
+                "--save-stats",
+            ]
+            if args.partitions:
+                pack_cmd.append("--partitions")
+            run(pack_cmd, env=local_env)
+
+            # Copy static metadata + this year's 4 shard files to Drive immediately.
+            to_copy = [
+                "static.npy", "ocean_mask.npy", "coastal_mask.npy", "lat.npy", "lon.npy",
+                f"{yr}_wave.npy", f"{yr}_forcing.npy", f"{yr}_times.npy", f"{yr}_stats.json",
+            ]
+            for fn in to_copy:
+                src = local_packed / fn
+                dst = drive_packed / fn
+                if src.exists() and (fn.startswith(str(yr)) or not dst.exists()):
+                    print(f"[save] {fn} ({src.stat().st_size / 1e6:.1f} MB) -> {dst}", flush=True)
+                    shutil.copy2(src, dst)
+
+            # Free raw monthly zarrs and local packed shard for this year.
+            for m in range(1, 13):
+                zdir = local_era5_dir / f"{yr}-{m:02d}.zarr"
+                if zdir.exists():
+                    shutil.rmtree(zdir)
+            for fn in (f"{yr}_wave.npy", f"{yr}_forcing.npy", f"{yr}_times.npy"):
+                p_local = local_packed / fn
+                if p_local.exists():
+                    p_local.unlink()
+
+        # Combine per-year sufficient statistics over train years into exact norm_stats.json.
+        static_arr = np.load(drive_packed / "static.npy")
+        ocean_mask = np.load(drive_packed / "ocean_mask.npy")
+        coastal_mask = np.load(drive_packed / "coastal_mask.npy")
+        lat = np.load(drive_packed / "lat.npy")
+        lon = np.load(drive_packed / "lon.npy")
+        stats = combine_yearly_stats(drive_packed, y_train, static_arr)
+        stats.save(drive_packed / "norm_stats.json")
+
+        meta = {
+            "grid": {"nlat": len(lat), "nlon": len(lon)},
+            "step_hours": args.step,
+            "ocean_cells": int(ocean_mask.sum()),
+            "coastal_cells": int(coastal_mask.sum()),
+            "wave_chans": 20 if args.partitions else 8,
+            "include_partitions": bool(args.partitions),
+            "splits": {
+                "train": {"shards": [str(y) for y in y_train]},
+                "val": {"shards": [str(y) for y in y_val]},
+                "test": {"shards": [str(y) for y in y_test]},
+            },
+        }
+        (drive_packed / "meta.json").write_text(json.dumps(meta, indent=2))
+        print("PREP_YEARLY_COMPLETE", json.dumps(meta), flush=True)
+
+    elif args.mode == "prep":
         train_s, train_e = split_range(args.train_range)
         val_s, val_e = split_range(args.val_range)
         test_s, test_e = split_range(args.test_range)

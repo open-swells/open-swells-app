@@ -206,6 +206,7 @@ def cmd_pack_era5(args) -> int:
         split_name=args.split,
         land_fill_iters=args.land_fill_iters,
         fit_stats=args.fit_stats,
+        save_sufficient_stats=args.save_stats,
         dtype=args.dtype,
         include_partitions=args.partitions,
     )
@@ -361,6 +362,8 @@ def main(argv=None) -> int:
     s.add_argument("--out-dir", help="override output packed directory")
     s.add_argument("--land-fill-iters", type=int, default=8)
     s.add_argument("--fit-stats", action="store_true", help="fit and save norm_stats.json")
+    s.add_argument("--save-stats", action="store_true",
+                   help="save per-shard sufficient stats (<split>_stats.json) for yearly combining")
     s.add_argument("--dtype", default="float16", choices=["float16", "float32"])
     s.add_argument("--partitions", action="store_true",
                    help="include 3 swell partitions (h1..d3 -> 20 wave channels)")
