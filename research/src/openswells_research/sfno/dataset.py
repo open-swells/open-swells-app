@@ -85,9 +85,10 @@ def pack_era5_split(
     np.save(out_dir / "lon.npy", lon)
 
     month_paths = list_monthly_zarrs(era5_dir, start, end)
-    time_chunks = [
-        xr.open_zarr(p)["time"].values.astype("datetime64[ns]") for p in month_paths
-    ]
+    time_chunks = []
+    for p in month_paths:
+        with xr.open_zarr(p) as z:
+            time_chunks.append(z["time"].values.astype("datetime64[ns]"))
     times = np.concatenate(time_chunks, axis=0)
     total_steps = len(times)
 
@@ -152,49 +153,58 @@ def pack_era5_split(
             },
         )
 
-        for path in month_paths:
-            ds = xr.open_zarr(path)
-            w_arr = encode_wave_state(
-                ds,
-                ocean_mask,
-                land_fill_iters=land_fill_iters,
-                include_partitions=include_partitions,
-                zero_missing_ocean=include_partitions,
-            )
-            f_arr = encode_forcing(ds)
-            ds.close()
-            t_m = w_arr.shape[0]
+        for m_idx, path in enumerate(month_paths):
+            with xr.open_zarr(path) as ds:
+                n_t = ds.sizes["time"]
+                # Process 16 steps at a time so smooth_land_fill stays <500 MB RAM
+                # even for 20-channel multi-swell grids.
+                for t0 in range(0, n_t, 16):
+                    sub = ds.isel(time=slice(t0, t0 + 16)).load()
+                    w_arr = encode_wave_state(
+                        sub,
+                        ocean_mask,
+                        land_fill_iters=land_fill_iters,
+                        include_partitions=include_partitions,
+                        zero_missing_ocean=include_partitions,
+                    )
+                    f_arr = encode_forcing(sub)
+                    t_m = w_arr.shape[0]
 
-            w_cast = np.ascontiguousarray(w_arr, dtype=np_dtype)
-            f_cast = np.ascontiguousarray(f_arr, dtype=np_dtype)
-            wf.write(w_cast.tobytes())
-            ff.write(f_cast.tobytes())
+                    w_cast = np.ascontiguousarray(w_arr, dtype=np_dtype)
+                    f_cast = np.ascontiguousarray(f_arr, dtype=np_dtype)
+                    wf.write(w_cast.tobytes())
+                    ff.write(f_cast.tobytes())
+
+                    if fit_stats:
+                        w_f32 = w_cast.astype(np.float32)
+                        f_f32 = f_cast.astype(np.float32)
+                        w_oc = w_f32[:, :, ocean_mask]  # (t_m, C, n_ocean)
+                        w_sum += w_oc.sum(axis=(0, 2), dtype=np.float64)
+                        w_sq += np.square(w_oc, dtype=np.float64).sum(axis=(0, 2))
+                        w_count += t_m * n_ocean
+
+                        if prev_last_ocean is not None:
+                            boundary_d = w_oc[0] - prev_last_ocean
+                            d_sum += boundary_d.sum(axis=1, dtype=np.float64)
+                            d_sq += np.square(boundary_d, dtype=np.float64).sum(axis=1)
+                            d_count += n_ocean
+                        if t_m > 1:
+                            deltas = w_oc[1:] - w_oc[:-1]
+                            d_sum += deltas.sum(axis=(0, 2), dtype=np.float64)
+                            d_sq += np.square(deltas, dtype=np.float64).sum(axis=(0, 2))
+                            d_count += (t_m - 1) * n_ocean
+                        prev_last_ocean = w_oc[-1].copy()
+
+                        f_sum += f_f32.sum(axis=(0, 2, 3), dtype=np.float64)
+                        f_sq += np.square(f_f32, dtype=np.float64).sum(axis=(0, 2, 3))
+                        f_count += t_m * n_grid
             _evict_cache(wf)
             _evict_cache(ff)
-
-            if fit_stats:
-                w_f32 = w_cast.astype(np.float32)
-                f_f32 = f_cast.astype(np.float32)
-                w_oc = w_f32[:, :, ocean_mask]  # (t_m, C, n_ocean)
-                w_sum += w_oc.sum(axis=(0, 2), dtype=np.float64)
-                w_sq += np.square(w_oc, dtype=np.float64).sum(axis=(0, 2))
-                w_count += t_m * n_ocean
-
-                if prev_last_ocean is not None:
-                    boundary_d = w_oc[0] - prev_last_ocean
-                    d_sum += boundary_d.sum(axis=1, dtype=np.float64)
-                    d_sq += np.square(boundary_d, dtype=np.float64).sum(axis=1)
-                    d_count += n_ocean
-                if t_m > 1:
-                    deltas = w_oc[1:] - w_oc[:-1]
-                    d_sum += deltas.sum(axis=(0, 2), dtype=np.float64)
-                    d_sq += np.square(deltas, dtype=np.float64).sum(axis=(0, 2))
-                    d_count += (t_m - 1) * n_ocean
-                prev_last_ocean = w_oc[-1].copy()
-
-                f_sum += f_f32.sum(axis=(0, 2, 3), dtype=np.float64)
-                f_sq += np.square(f_f32, dtype=np.float64).sum(axis=(0, 2, 3))
-                f_count += t_m * n_grid
+            if (m_idx + 1) % 12 == 0 or (m_idx + 1) == len(month_paths):
+                print(
+                    f"[pack {split_name}] {m_idx + 1}/{len(month_paths)} months ({path.stem})",
+                    flush=True,
+                )
 
     if fit_stats:
         wave_mean = (w_sum / max(1, w_count)).astype(np.float32)
