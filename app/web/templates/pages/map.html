@@ -56,11 +56,24 @@
         }
         .top-menu .toolbar-button:hover { background: var(--hover); color: #fff; }
         .top-menu .menu { top: calc(100% + 8px); right: -3px; }
-        /* Legend: a continuous color scale rather than a stack of separate
-           keys, so it takes less of the map and reads top-to-bottom. */
-        .legend { width: 148px; padding: 9px 10px; }
+        /* Legend and layers: one panel in the bottom-left corner. The
+           scale is continuous rather than a stack of separate keys; under
+           it sit the display choices that change what the scale is drawn
+           with, and a key to the markers. Below the lg breakpoint the panel
+           folds behind a Layers button above the timeline. */
+        .map-legend {
+            position: absolute; z-index: 20; left: 0.75rem;
+            bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
+            display: flex; flex-direction: column-reverse; align-items: flex-start; gap: 6px;
+        }
+        .legend-toggle {
+            display: none; height: 36px; padding: 0 11px 0 9px; align-items: center; gap: 7px;
+            font-size: 12px; font-weight: 500; color: var(--text-1); cursor: pointer;
+        }
+        .legend-toggle:hover, .legend-toggle[aria-expanded="true"] { color: #fff; border-color: rgba(255, 255, 255, .22); }
+        .legend { width: 200px; padding: 10px; max-height: calc(100dvh - 130px); overflow-y: auto; }
         .legend-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 8px; }
-        .legend-title { font-size: 11px; font-weight: 500; color: var(--text-1); }
+        .legend-title { font-size: 12px; font-weight: 600; color: #fff; }
         .legend-unit { font-size: 10px; color: var(--text-3); }
         .legend-scale { display: flex; flex-direction: column; }
         .legend-band { display: flex; align-items: center; gap: 8px; height: 12px; }
@@ -69,16 +82,70 @@
         .legend-band:last-child i { border-radius: 0 0 1px 1px; }
         .legend-band span { font-size: 10px; color: var(--text-2); }
         .legend-readout {
-            margin-top: 8px; padding-top: 7px; border-top: 1px solid var(--line);
+            margin-top: 8px; min-height: 14px;
             font-size: 10px; line-height: 14px; color: var(--text-1);
         }
-        .legend-readout:empty { display: none; }
-        .map-status { height: 36px; padding: 0 11px; align-items: center; gap: 8px; font-size: 11px; color: var(--text-3); }
-        .map-status .mono { font-size: 10px; color: var(--text-1); }
-        .timeline-bar { padding: 5px 14px 5px 5px; gap: 10px; }
-        .timeline-now { display: flex; flex-direction: column; flex: none; min-width: 92px; padding-right: 12px; border-right: 1px solid var(--line); }
+        .legend-section { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+        .legend-row {
+            display: flex; align-items: center; justify-content: space-between; gap: 8px;
+            min-height: 30px; font-size: 12px; color: var(--text-1);
+        }
+        label.legend-row { cursor: pointer; }
+        label.legend-row:hover { color: #fff; }
+        .legend .segmented > * { height: 22px; padding: 0 8px; font-size: 11px; }
+        .legend-key { display: grid; grid-template-columns: 1fr 1fr; gap: 7px 8px; font-size: 11px; color: var(--text-2); }
+        .legend-key span { display: flex; align-items: center; gap: 7px; white-space: nowrap; }
+        .legend-key i { flex: none; width: 9px; height: 9px; border: 1.5px solid rgba(255, 255, 255, .95); }
+        .legend-key .k-buoy { background: #1e3a8a; border-radius: 50%; }
+        .legend-key .k-spot { background: #f4a967; border-radius: 50%; }
+        .legend-key .k-tide { background: #15a3a3; width: 8px; height: 8px; transform: rotate(45deg); }
+        .legend-key .k-beach { background: #6fcf97; }
+        .legend-foot { margin-top: 9px; font-size: 10px; color: var(--text-3); }
+        .legend-foot:has(#metadataTimestamp:empty) { display: none; }
+        @media (max-width: 1023px) {
+            .map-legend { bottom: calc(0.75rem + 64px + env(safe-area-inset-bottom, 0px)); }
+            .legend-toggle { display: inline-flex; }
+            .map-legend:not(.is-open) .legend { display: none; }
+            .legend { max-height: calc(100dvh - 190px); }
+        }
+        @media (max-width: 640px) {
+            .map-legend { bottom: calc(0.75rem + 52px + env(safe-area-inset-bottom, 0px)); }
+        }
+        /* Timeline: centered on the bottom edge. The row itself lets
+           clicks through to the map; from lg up it narrows to clear the
+           legend panel on the left. */
+        .bottom-controls { pointer-events: none; }
+        .bottom-controls > * { pointer-events: auto; }
+        .timeline-bar { width: 100%; max-width: 760px; padding: 5px 14px 5px 5px; gap: 10px; }
+        @media (min-width: 1024px) {
+            .timeline-bar { max-width: min(760px, calc(100vw - 2 * 228px)); }
+        }
+        .timeline-now {
+            display: flex; flex-direction: column; flex: none; min-width: 92px; padding: 0 12px 0 0;
+            border: 0; border-right: 1px solid var(--line); background: transparent; text-align: left; cursor: pointer;
+        }
         .timeline-now #timeDay { font-size: 12px; font-weight: 500; line-height: 1.25; color: #fff; }
         .timeline-now #timeClock { margin-top: 1px; font-size: 10px; line-height: 1.25; color: var(--text-2); }
+        .timeline-now:hover #timeClock { color: var(--accent-soft); }
+        /* Hover reading on the water: the charts' tooltip (see
+           .strip-panel-tooltip), not a map popup card. */
+        .swell-tip-popup { pointer-events: none; }
+        .swell-tip-popup .maplibregl-popup-tip { display: none; }
+        .swell-tip-popup .maplibregl-popup-content {
+            min-width: 150px; padding: 9px 10px !important;
+            border: 1px solid #365d7c !important; border-left: 2px solid var(--swell) !important;
+            background: rgba(20, 21, 26, .98) !important; box-shadow: var(--shadow-pop) !important;
+            color: var(--text); font-family: var(--font-mono); font-size: 10px; line-height: 1.45;
+        }
+        .swell-tip-popup .readout-head { gap: 7px; }
+        .swell-tip-systems { margin-top: 7px; padding-top: 6px; border-top: 1px solid #3b3e49; }
+        .swell-tip-systems .rp-cap { margin-bottom: 4px; font-size: 9px; }
+        .swell-tip-row {
+            display: grid; grid-template-columns: 14px 5.5em 3.5em auto; align-items: center; gap: 0 7px;
+            line-height: 17px; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--text-1);
+        }
+        .swell-tip-row .dir { color: var(--text-2); }
+        .rp-arrow.tertiary { color: var(--swell-3); }
         #signInBtn.is-user { width: 30px; padding: 0; }
         #signInBtn.is-user img { width: 22px; height: 22px; }
         .mobile-account-button { flex: none; }
@@ -265,6 +332,8 @@
             white-space: nowrap;
             pointer-events: none;
         }
+        /* the present moment on the track */
+        .timeline-tick-current { height: 11px; width: 2px; background: var(--warn); transform: translateX(-1px); }
         .timeline-progress {
             position: absolute; left: 0; bottom: 15px;
             height: 1px; background: var(--accent-bright);
@@ -296,6 +365,7 @@
             .timeline-tick-label { display: none; }
             .timeline-track { height: 32px; }
             .timeline-track::before, .timeline-tick, .timeline-progress { bottom: 8px; }
+            .timeline-now { min-width: 84px; padding-right: 10px; }
             .timeline-playhead { bottom: 5px; }
         }
         /* The full left cluster needs about 580px and the centered switch
@@ -384,22 +454,12 @@
 
             <!-- Icons -->
             <div class="icons surface top-menu relative ml-auto flex items-center min-w-fit">
-                <!-- Options: units, map layers, and the site links -->
+                <!-- Options: units and the site links (map layers sit with the legend) -->
                 <div class="options" data-menu-root>
                     <button type="button" class="options-trigger icon-button" data-menu-trigger aria-haspopup="true" aria-expanded="false" aria-label="Map options" title="Map options">{{template "optionsicon"}}</button>
                     <div class="menu" data-menu hidden>
                         <div class="menu-label">Display</div>
                         {{template "unitsrow"}}
-                        <div class="menu-sep"></div>
-                        <div class="menu-label">Map layers</div>
-                        <label class="menu-item">
-                            <input type="checkbox" id="arrowsToggle" checked>
-                            Swell flow
-                        </label>
-                        <label class="menu-item" title="Off shows stepped height bands instead">
-                            <input type="checkbox" id="heatmapToggle" checked>
-                            Smooth shading
-                        </label>
                         <div class="menu-sep"></div>
                         {{template "sitelinks"}}
                     </div>
@@ -467,35 +527,56 @@
             </div>
 
 
-            <!-- Legend (bands are generated from SWELL_BANDS in the map script) -->
-            <div class="legend surface absolute bottom-3 left-3 z-20 hidden lg:block">
-                <div class="legend-head">
-                    <span class="legend-title">Swell height</span>
-                    <span class="legend-unit mono" data-u="hu">ft</span>
+            <!-- Legend and layers (bands are generated from SWELL_BANDS in the map script) -->
+            <div id="mapLegend" class="map-legend">
+                <button type="button" id="legendToggle" class="surface legend-toggle" aria-expanded="false" aria-controls="legendPanel" title="Legend and map layers">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/></svg>
+                    Layers
+                </button>
+                <div id="legendPanel" class="legend surface">
+                    <div class="legend-head">
+                        <span class="legend-title">Swell height</span>
+                        <span class="legend-unit mono" data-u="hu">ft</span>
+                    </div>
+                    <div id="legendBands" class="legend-scale"></div>
+                    <div id="legendReadout" class="legend-readout mono"></div>
+                    <div class="legend-section">
+                        <div class="legend-row">
+                            <span id="shadingLabel">Shading</span>
+                            <div class="segmented" role="radiogroup" aria-labelledby="shadingLabel">
+                                <button type="button" role="radio" aria-checked="true" data-shading="heatmap" title="A continuous height field">Smooth</button>
+                                <button type="button" role="radio" aria-checked="false" data-shading="contours" title="Stepped height bands, one per legend color">Bands</button>
+                            </div>
+                        </div>
+                        <label class="legend-row" title="Particles drifting along the primary swell direction">
+                            Swell flow
+                            <input type="checkbox" id="arrowsToggle" class="switch" checked>
+                        </label>
+                    </div>
+                    <div class="legend-section">
+                        <div class="legend-key">
+                            <span><i class="k-spot"></i>Surf spot</span>
+                            <span><i class="k-buoy"></i>Buoy</span>
+                            <span><i class="k-beach"></i>Beach zone</span>
+                            <span><i class="k-tide"></i>Tide station</span>
+                        </div>
+                        <div class="legend-foot mono">Updated <span id="metadataTimestamp"></span></div>
+                    </div>
                 </div>
-                <div id="legendBands" class="legend-scale"></div>
-                <div id="legendReadout" class="legend-readout mono"></div>
             </div>
 
-            <!-- 5) Bottom Controls (overlay at bottom) -->
-            <div class="bottom-controls absolute bottom-3 left-3 right-3 flex flex-col sm:flex-row items-stretch sm:items-end justify-end gap-2 z-10">
-                <!-- Metadata Container -->
-                <div class="surface map-status hidden lg:flex min-w-fit">
-                    <span>Updated</span>
-                    <span id="metadataTimestamp" class="mono"></span>
-                </div>
-
-                <!-- Forecast timeline scrubber -->
-                <div class="surface timeline-bar flex items-center text-white w-full sm:max-w-[760px]">
-                    <button id="playButton" class="icon-button shrink-0" title="Play forecast">
+            <!-- Forecast timeline scrubber, bottom center -->
+            <div class="bottom-controls absolute bottom-3 left-3 right-3 flex justify-center z-10">
+                <div class="surface timeline-bar flex items-center text-white">
+                    <button id="playButton" class="icon-button shrink-0" title="Play forecast (Space)" aria-label="Play forecast">
                         <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
                             <path d="M8 5v14l11-7z"/>
                         </svg>
                     </button>
-                    <div class="timeline-now">
+                    <button type="button" id="timeNow" class="timeline-now" title="Jump to now">
                         <span id="timeDay">--</span>
                         <span id="timeClock" class="mono">--:--</span>
-                    </div>
+                    </button>
                     <div id="timelineTrack" class="timeline-track">
                         <div id="timelineTicks" class="absolute inset-0 pointer-events-none"></div>
                         <div id="timelineProgress" class="timeline-progress" style="width: 0%"></div>
@@ -511,9 +592,6 @@
                     </div>
                 </div>
             </div>
-
-            
-
 
             <script>
                 function openMobileAccount() {
@@ -964,7 +1042,7 @@
             function createSwellFlow(map) {
                 const TRAIL = 10;             // history points per particle
                 const TRAIL_STEP_MS = 120;    // time between history points
-                const BLEND_MS = 700;         // field crossfade between hours
+                const BLEND_MS = 450;         // field crossfade between hours
                 const MAX_PARTICLES = 5000;
                 const PX_PER_PARTICLE = 700;  // density: one per this many px²
                 const TRAIL_WIDTH_PX = 2;     // constant along the trail
@@ -1431,7 +1509,7 @@
             const HEATMAP_FADE_MS = 550;
             // Frame-to-frame crossfade; shorter than a playback step so one
             // finishes before the next starts.
-            const HEATMAP_CROSSFADE_MS = 400;
+            const HEATMAP_CROSSFADE_MS = 240;
             // Longest wait for a new frame's image before fading anyway.
             const HEATMAP_LOAD_WAIT_MS = 600;
             const TRANSPARENT_PX =
@@ -1447,7 +1525,16 @@
             // The running crossfade: { next, raf }.
             let heatCrossfade = null;
             let heatmapTransitionToken = 0;
-            let swellRenderMode = 'heatmap';
+            // The viewer's layer choices (legend panel) persist across visits.
+            const SHADING_KEY = 'openswells.map.shading';
+            const FLOW_KEY = 'openswells.map.flow';
+            function storedChoice(key) {
+                try { return localStorage.getItem(key); } catch (_) { return null; }
+            }
+            function storeChoice(key, value) {
+                try { localStorage.setItem(key, value); } catch (_) { /* session-only */ }
+            }
+            let swellRenderMode = storedChoice(SHADING_KEY) === 'contours' ? 'contours' : 'heatmap';
 
             function wantsHeatmap() {
                 return swellRenderMode === 'heatmap' && heatmapReady;
@@ -1983,11 +2070,13 @@
             // there; the individual swell systems stream in once that hour
             // of the swell bundle is cached. A short dwell keeps the popup
             // from chasing the cursor across the map.
-            const SWELL_POPUP_DWELL_MS = 450;
+            const SWELL_POPUP_DWELL_MS = 350;
             const arrowPopup = new maplibregl.Popup({
                 closeButton: false,
                 closeOnClick: false,
-                offset: 12,
+                offset: 14,
+                maxWidth: 'none',
+                className: 'swell-tip-popup',
             });
             let swellPopupTimer = null;
             function hideSwellPopup() {
@@ -1995,28 +2084,55 @@
                 swellPopupTimer = null;
                 arrowPopup.remove();
             }
+
+            const COMPASS = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
+            // "WNW 290°": where the swell comes from.
+            function bearingLabel(deg) {
+                const d = ((Math.round(deg) % 360) + 360) % 360;
+                return `${COMPASS[Math.round(d / 22.5) % 16]} ${d}&deg;`;
+            }
+            // The report's direction arrow (see .rp-arrow): points the way
+            // the swell is travelling.
+            function swellArrow(deg, tone) {
+                return `<svg class="rp-arrow ${tone}" viewBox="0 0 16 16" aria-hidden="true" style="transform: rotate(${Math.round(deg)}deg);"><path d="M7 2 H9 V9 H12 L8 14 L4 9 H7 Z"/></svg>`;
+            }
+            const SYSTEM_TONES = ['primary', 'secondary', 'tertiary'];
+
+            // Same shape as the charts' hover readout: the time, the headline
+            // height, a key/value block, then the swell systems as rows.
+            function swellTipHTML(p, systems) {
+                let html =
+                    `<div class="readout-time">${timeDayLabel.textContent} &middot; ${timeClockLabel.textContent}</div>` +
+                    `<div class="readout-head">${swellArrow(p.d, 'primary')}<span class="readout-surf">${Units.heightM(p.h)}</span></div>` +
+                    `<div class="readout-sub"><span class="k">Period</span><span class="v">${Math.round(p.p)} s</span>` +
+                    `<span class="k">From</span><span class="v">${bearingLabel(p.d)}</span></div>`;
+                if (systems && systems.length > 1) {
+                    html += `<div class="swell-tip-systems"><div class="rp-cap">Swell systems</div>` +
+                        systems.map((s, i) =>
+                            `<div class="swell-tip-row">${swellArrow(s.d, SYSTEM_TONES[i] || 'tertiary')}` +
+                            `<span>${Units.heightM(s.h)}</span><span>${Math.round(s.p)} s</span>` +
+                            `<span class="dir">${bearingLabel(s.d)}</span></div>`).join('') +
+                        `</div>`;
+                }
+                return html;
+            }
+
             function showSwellPopup(lngLat) {
                 const best = nearestSwellPoint(lngLat, 1.5);
                 if (!best) return;
                 const p = best.properties;
-                const base = `<div class="text-xs">${Units.heightM(p.h)} @ ${p.p} s from ${p.d}&deg;</div>`;
-                arrowPopup.setLngLat(lngLat).setHTML(base).addTo(map);
+                arrowPopup.setLngLat(lngLat).setHTML(swellTipHTML(p, null)).addTo(map);
 
                 swellSystemsAt(forecastHours[currentIndex], lngLat).catch(() => null).then(systems => {
                     if (!arrowPopup.isOpen() || !systems) return;
-                    const rows = systems.map(s =>
-                        `<div class="text-xs" style="color: #d5d7dc;">${Units.heightM(s.h)} @ ${s.p} s from ${s.d}&deg;</div>`);
-                    if (rows.length > 1) {
-                        arrowPopup.setHTML(base +
-                            `<div class="mono" style="margin: 6px 0 2px; font-size: 9px; color: #a6aab2; text-transform: uppercase;">Swell systems</div>` +
-                            rows.join(''));
-                    }
+                    if (systems.length > 1) arrowPopup.setHTML(swellTipHTML(p, systems));
                 });
             }
             map.on('mousemove', (e) => {
                 hideSwellPopup();
-                if (!swellFlow.enabled) return;
-                // Not over markers, popups or the clickable spot layers.
+                // Not while dragging, nor over markers, popups or the
+                // clickable spot layers.
+                if (e.originalEvent.buttons) return;
                 if (e.originalEvent.target !== map.getCanvas()) return;
                 const interactive = ['spot-clusters', 'spot-points'].filter(id => map.getLayer(id));
                 if (interactive.length && map.queryRenderedFeatures(e.point, { layers: interactive }).length) return;
@@ -2026,16 +2142,41 @@
             map.getCanvas().addEventListener('mouseleave', hideSwellPopup);
             map.on('movestart', hideSwellPopup);
 
-            document.getElementById('arrowsToggle').addEventListener('change', (e) => {
+            // --- Legend panel: layer choices ------------------------------
+            const arrowsToggle = document.getElementById('arrowsToggle');
+            if (storedChoice(FLOW_KEY) === 'off') {
+                arrowsToggle.checked = false;
+                swellFlow.setEnabled(false);
+            }
+            arrowsToggle.addEventListener('change', (e) => {
                 swellFlow.setEnabled(e.target.checked);
-                if (!e.target.checked) hideSwellPopup();
+                storeChoice(FLOW_KEY, e.target.checked ? 'on' : 'off');
             });
 
-            document.getElementById('heatmapToggle').addEventListener('change', (e) => {
-                swellRenderMode = e.target.checked ? 'heatmap' : 'contours';
+            const shadingButtons = document.querySelectorAll('[data-shading]');
+            function syncShadingButtons() {
+                shadingButtons.forEach(btn => btn.setAttribute('aria-checked', String(btn.dataset.shading === swellRenderMode)));
+            }
+            syncShadingButtons();
+            shadingButtons.forEach(btn => btn.addEventListener('click', () => {
+                if (btn.dataset.shading === swellRenderMode) return;
+                swellRenderMode = btn.dataset.shading;
+                storeChoice(SHADING_KEY, swellRenderMode);
+                syncShadingButtons();
                 legendReadout.textContent = '';
                 updateMap(currentIndex);
-            });
+            }));
+
+            // Below lg the panel folds behind the Layers button.
+            const mapLegend = document.getElementById('mapLegend');
+            const legendToggle = document.getElementById('legendToggle');
+            function setLegendOpen(open) {
+                mapLegend.classList.toggle('is-open', open);
+                legendToggle.setAttribute('aria-expanded', String(open));
+            }
+            legendToggle.addEventListener('click', () => setLegendOpen(!mapLegend.classList.contains('is-open')));
+            map.on('click', () => setLegendOpen(false));
+            map.on('dragstart', () => setLegendOpen(false));
 
             // Whether this run published tides.json (metadata's tide_stations).
             let tideStationsAvailable = false;
@@ -2072,6 +2213,16 @@
                         timeSlider.value = currentIndex;
                     }
 
+                    // Open on the present rather than the start of the run,
+                    // which is several hours old by the time it publishes.
+                    if (currentIndex === 0) {
+                        const nowIndex = currentTimeIndex();
+                        if (nowIndex > 0) {
+                            currentIndex = nowIndex;
+                            timeSlider.value = nowIndex;
+                        }
+                    }
+
                     if (metadata.heatmap_bounds) {
                         heatmapBounds = metadata.heatmap_bounds;
                         maybeAddHeatmapLayers();
@@ -2089,14 +2240,34 @@
                         maybeAddNwpsLayers();
                     }
 
-                    document.getElementById('metadataTimestamp').textContent = timestamp.toLocaleString();
+                    document.getElementById('metadataTimestamp').textContent = Number.isNaN(timestamp.getTime()) ? '' :
+                        new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(timestamp);
                     buildTimelineTicks(); // labels need forecastStartTime
                     updateTimeDisplay(forecastHours[currentIndex]);
                 } catch (error) {
                     console.error('Error fetching metadata:', error);
-                    document.getElementById('metadataTimestamp').textContent = 'Unable to load timestamp';
+                    document.getElementById('metadataTimestamp').textContent = '';
+                } finally {
+                    metadataLoaded = true;
                 }
             }
+
+            // Hours from the start of the run to the present, and the
+            // published hour nearest to it (-1 before metadata loads or once
+            // the run no longer covers the present).
+            function hoursSinceRunStart() {
+                return forecastStartTime ? (Date.now() - forecastStartTime.getTime()) / 3600e3 : NaN;
+            }
+            function currentTimeIndex() {
+                const elapsed = hoursSinceRunStart();
+                if (!(elapsed >= 0) || elapsed > lastForecastHour) return -1;
+                let best = 0;
+                for (let i = 1; i < forecastHours.length; i++) {
+                    if (Math.abs(forecastHours[i] - elapsed) < Math.abs(forecastHours[best] - elapsed)) best = i;
+                }
+                return best;
+            }
+            let metadataLoaded = false;
             const metadataReady = fetchMetadata();
 
             const dayFormatter = new Intl.DateTimeFormat(undefined, {
@@ -2152,6 +2323,13 @@
                         ));
                         timelineTicks.appendChild(label);
                     }
+                }
+                const elapsed = hoursSinceRunStart();
+                if (elapsed > 0 && elapsed < lastForecastHour) {
+                    const tick = document.createElement('div');
+                    tick.className = 'timeline-tick timeline-tick-current';
+                    tick.style.left = `${(elapsed / lastForecastHour) * 100}%`;
+                    timelineTicks.appendChild(tick);
                 }
             }
             buildTimelineTicks();
@@ -2278,7 +2456,12 @@
             let updateToken = 0;
             async function updateMap(index) {
                 // Frame URLs carry the run (runUrl), so wait until it's known.
+                // A frame-0 request made before then follows the timeline to
+                // wherever fetchMetadata opened it (the present).
+                const early = !metadataLoaded;
                 await metadataReady;
+                if (early && index === 0) index = currentIndex;
+                index = Math.min(index, forecastHours.length - 1);
                 currentIndex = index;
                 const hours = forecastHours[index];
                 updateTimeDisplay(hours);
@@ -2343,7 +2526,7 @@
             // the previous frame has started to show. A fixed interval kept
             // replacing frames that were still loading, so playback stuttered
             // whenever a frame took longer than a step to decode.
-            const PLAYBACK_STEP_MS = 500;
+            const PLAYBACK_STEP_MS = 300;
             let playbackToken = 0;
             async function runPlayback() {
                 const token = ++playbackToken;
@@ -2362,8 +2545,13 @@
                 playbackToken++;
                 isPlaying = false;
                 trimDecodedFrames();
-                playButton.innerHTML = PLAY_ICON;
-                playButton.title = 'Play forecast';
+                syncPlayButton();
+            }
+
+            function syncPlayButton() {
+                playButton.innerHTML = isPlaying ? PAUSE_ICON : PLAY_ICON;
+                playButton.title = isPlaying ? 'Pause forecast (Space)' : 'Play forecast (Space)';
+                playButton.setAttribute('aria-label', isPlaying ? 'Pause forecast' : 'Play forecast');
             }
 
             const PLAY_ICON = '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
@@ -2371,8 +2559,7 @@
 
             playButton.addEventListener('click', () => {
                 isPlaying = !isPlaying;
-                playButton.innerHTML = isPlaying ? PAUSE_ICON : PLAY_ICON;
-                playButton.title = isPlaying ? 'Pause forecast' : 'Play forecast';
+                syncPlayButton();
 
                 if (isPlaying) {
                     runPlayback();
@@ -2380,6 +2567,26 @@
                     playbackToken++;
                     trimDecodedFrames();
                 }
+            });
+
+            // Space plays and pauses from anywhere that isn't a control of
+            // its own (a focused button or field keeps its Space).
+            document.addEventListener('keydown', (event) => {
+                if (event.key !== ' ' || event.repeat || event.metaKey || event.ctrlKey || event.altKey) return;
+                const el = document.activeElement;
+                if (el && el !== timeSlider && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON', 'A', 'IFRAME'].includes(el.tagName))) return;
+                if (document.getElementById('forecastModal').classList.contains('is-open')) return;
+                event.preventDefault();
+                playButton.click();
+            });
+
+            // The time readout jumps back to the present.
+            document.getElementById('timeNow').addEventListener('click', () => {
+                const index = currentTimeIndex();
+                if (index < 0) return;
+                stopPlayback();
+                timeSlider.value = index;
+                updateMap(index);
             });
 
             // Keyboard (arrow keys step one published hour).
