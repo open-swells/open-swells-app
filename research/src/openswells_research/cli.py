@@ -226,6 +226,7 @@ def cmd_train_sfno(args) -> int:
         num_layers=args.num_layers,
         lmax=args.lmax,
         rollout_steps=args.rollout_steps,
+        train_stride=args.train_stride,
         val_rollout_steps=args.val_rollout_steps,
         epochs=args.epochs,
         batch_size=args.batch_size,
@@ -378,6 +379,8 @@ def main(argv=None) -> int:
     s.add_argument("--num-layers", type=int, default=6)
     s.add_argument("--lmax", type=int, default=None)
     s.add_argument("--rollout-steps", type=int, default=1)
+    s.add_argument("--train-stride", type=int, default=1,
+                   help="stride between training windows (e.g. 4 for non-overlapping 4-step rollouts)")
     s.add_argument("--val-rollout-steps", type=int, default=4)
     s.add_argument("--epochs", type=int, default=20)
     s.add_argument("--batch-size", type=int, default=8)

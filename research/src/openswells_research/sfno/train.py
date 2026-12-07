@@ -36,6 +36,7 @@ class TrainConfig:
     num_layers: int = 6
     lmax: int | None = None
     rollout_steps: int = 1
+    train_stride: int = 1
     val_rollout_steps: int = 4
     epochs: int = 20
     batch_size: int = 8
@@ -235,7 +236,12 @@ def train(cfg: TrainConfig) -> dict[str, float]:
     model = SFNOWaveNet(model_cfg, stats=stats).to(device)
     n_params = sum(p.numel() for p in model.parameters())
 
-    train_ds = make_rollout_dataset(packed_dir, cfg.train_split, rollout_steps=cfg.rollout_steps)
+    train_ds = make_rollout_dataset(
+        packed_dir,
+        cfg.train_split,
+        rollout_steps=cfg.rollout_steps,
+        stride=max(1, cfg.train_stride),
+    )
     val_ds = make_rollout_dataset(
         packed_dir,
         cfg.val_split,

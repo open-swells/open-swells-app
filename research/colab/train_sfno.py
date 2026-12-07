@@ -121,6 +121,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--embed-dim", type=int, default=128)
     p.add_argument("--num-layers", type=int, default=6)
     p.add_argument("--rollout-steps", type=int, default=1)
+    p.add_argument("--train-stride", type=int, default=1)
     p.add_argument("--val-rollout-steps", type=int, default=4)
     p.add_argument("--epochs", type=int, default=20)
     p.add_argument("--batch-size", type=int, default=8)
@@ -330,6 +331,7 @@ def main(argv: list[str] | None = None) -> int:
             "--embed-dim", str(args.embed_dim),
             "--num-layers", str(args.num_layers),
             "--rollout-steps", str(args.rollout_steps),
+            "--train-stride", str(args.train_stride),
             "--val-rollout-steps", str(args.val_rollout_steps),
             "--epochs", str(args.epochs),
             "--batch-size", str(args.batch_size),
