@@ -78,6 +78,40 @@ Google Sign-In), so it runs as a **development build**, not in Expo Go.
    is installed; rebuild with `bun run android|ios` after native changes,
    including changes to `.env.local`'s iOS client ID.
 
+### Run on an iPhone
+
+Needs macOS with Xcode, CocoaPods (`brew install cocoapods`) and the iOS
+device platform (Xcode → Settings → Components, or
+`xcodebuild -downloadPlatform iOS`).
+
+1. **Sign in to Xcode** (Xcode → Settings → Accounts) with your Apple ID. A
+   free Personal Team is enough.
+2. **Set the signing team** in `mobile/.env.local`:
+   ```sh
+   APPLE_TEAM_ID=ABCDE12345     # your team ID, shown in Xcode → Settings → Accounts
+   ```
+   `app.config.ts` passes it to the Xcode project as the development team.
+   If you change it, regenerate the native project (`bun run prebuild`) so
+   `ios/` picks it up.
+3. **Prepare the phone**: connect it by USB and unlock it, tap "Trust This
+   Computer", and turn on Developer Mode (Settings → Privacy & Security →
+   Developer Mode; the phone restarts). The first build registers the phone
+   with your team, and Xcode can't make a provisioning profile until a phone
+   is connected.
+4. **Build and run** (keep the Go server running, as above):
+   ```sh
+   cd mobile
+   bun run ios --device         # pick the iPhone from the list
+   ```
+5. **Trust the developer** on first launch: Settings → General → VPN &
+   Device Management → your Apple ID → Trust.
+
+The phone and the Mac must be on the same Wi-Fi. With a Personal Team the
+install expires after 7 days; run `bun run ios --device` again to renew it.
+If Xcode says the bundle ID `com.openswells.app` isn't available to your
+team, another account has registered it. Change `ios.bundleIdentifier` in
+`app.config.ts` locally, then run `bun run prebuild`.
+
 **Which server does the app use?** In development it uses the computer
 running Metro, port 8081 (`src/lib/config.ts`), so emulators and phones on the
 same Wi-Fi work without setup. A phone needs your firewall to allow port

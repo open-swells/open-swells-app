@@ -23,6 +23,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   backgroundColor: '#0e0f12',
   ios: {
     bundleIdentifier: 'com.openswells.app',
+    // Signing team for device builds (`bun run ios --device`). Set
+    // APPLE_TEAM_ID in .env.local; simulator builds don't need it.
+    appleTeamId: process.env.APPLE_TEAM_ID,
     supportsTablet: true,
     infoPlist: {
       ITSAppUsesNonExemptEncryption: false,
