@@ -3,13 +3,12 @@ package main
 import (
 	"bytes"
 	"compress/gzip"
-	"encoding/base64"
-	"image/png"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -156,7 +155,7 @@ func TestNDBCValue(t *testing.T) {
 
 func TestLoadTemplates(t *testing.T) {
 	tmpl := loadTemplates(filepath.Join("..", "web", "templates"))
-	for _, name := range []string{"landing.html", "about.html", "map.html", "favorites.html", "buoy.html", "report", "forecastsummary", "analytics"} {
+	for _, name := range []string{"landing.html", "about.html", "app_shell.html", "buoy.html", "report", "forecastsummary", "analytics"} {
 		if tmpl.Lookup(name) == nil {
 			t.Errorf("template %q not found", name)
 		}
@@ -173,90 +172,40 @@ func TestLoadTemplates(t *testing.T) {
 			t.Errorf("analytics template is missing Cloudflare configuration %q", want)
 		}
 	}
-	var favorites bytes.Buffer
-	if err := tmpl.ExecuteTemplate(&favorites, "favorites.html", gin.H{"SearchView": false}); err != nil {
-		t.Fatalf("favorites template failed to render: %v", err)
+	entry, err := webstatic.FrontendAssets()
+	if err != nil {
+		t.Fatalf("FrontendAssets() failed: %v", err)
 	}
-	if !bytes.Contains(favorites.Bytes(), []byte("firebasejs/12.16.0/firebase-auth-compat.js")) ||
-		!bytes.Contains(favorites.Bytes(), []byte("/assets/firebase-auth.js")) {
-		t.Error("favorites page is missing the shared Firebase auth SDK")
+	if !strings.HasPrefix(entry.JS, "/assets/dist/") {
+		t.Errorf("unexpected frontend JS entry %q", entry.JS)
 	}
-	for _, legacy := range [][]byte{[]byte("firebasejs/9."), []byte("firebasejs/11."), []byte("signInWithPopup(new firebase.auth.GoogleAuthProvider())")} {
-		if bytes.Contains(favorites.Bytes(), legacy) {
-			t.Errorf("favorites page still contains legacy Firebase code %q", legacy)
-		}
+	if len(entry.CSS) == 0 {
+		t.Error("expected at least one compiled CSS bundle in frontend manifest")
 	}
-	for _, want := range [][]byte{
-		[]byte("id=\"favoritesFilters\""),
-		[]byte("onclick=\"setFavoritesFilter('buoy')\""),
-		[]byte("onclick=\"setFavoritesFilter('spot')\""),
-		[]byte("function applyFavoritesFilter()"),
-		[]byte("row.dataset.favoriteType === favoritesFilter"),
-		[]byte("favorite-filter-hidden"),
-		[]byte("id=\"mobileFilterTrigger\""),
-		[]byte("id=\"mobileFavoritesFilterMenu\""),
-		[]byte("onclick=\"setFavoritesFilter('all')\""),
-		[]byte("onclick=\"setFavoritesSort('name')\""),
-		[]byte("function closeFavoritesFilterMenu()"),
-	} {
-		if !bytes.Contains(favorites.Bytes(), want) {
-			t.Errorf("favorites page is missing location filter behavior %q", want)
-		}
-	}
-	var mapPage bytes.Buffer
-	if err := tmpl.ExecuteTemplate(&mapPage, "map.html", MapPageData{}); err != nil {
-		t.Fatalf("map template failed to render: %v", err)
-	}
-	if !bytes.Contains(mapPage.Bytes(), []byte("updateUIForSignedInUser(user);")) {
-		t.Error("map auth-state listener does not update the account button")
-	}
-	const imagePrefix = "data:image/png;base64,"
-	imageStart := bytes.Index(mapPage.Bytes(), []byte(imagePrefix))
-	if imageStart < 0 {
-		t.Error("map template is missing its placeholder PNG")
-	} else {
-		encoded := mapPage.Bytes()[imageStart+len(imagePrefix):]
-		if imageEnd := bytes.IndexByte(encoded, '\''); imageEnd >= 0 {
-			encoded = encoded[:imageEnd]
-		}
-		decoded, err := base64.StdEncoding.DecodeString(string(encoded))
-		if err != nil {
-			t.Errorf("map placeholder PNG has invalid base64: %v", err)
-		} else if _, err := png.DecodeConfig(bytes.NewReader(decoded)); err != nil {
-			t.Errorf("map placeholder PNG cannot be decoded: %v", err)
-		}
+	var appShell bytes.Buffer
+	if err := tmpl.ExecuteTemplate(&appShell, "app_shell.html", AppShellPageData{
+		SEO:         SEOPage{Title: "Interactive Surf Forecast Map | OpenSwells"},
+		JS:          entry.JS,
+		CSS:         entry.CSS,
+		AuthEnabled: true,
+		InitialView: "map",
+	}); err != nil {
+		t.Fatalf("app_shell template failed to render: %v", err)
 	}
 	for _, want := range [][]byte{
-		[]byte(".search-favorite-star"),
-		[]byte(".favorite-map-marker"),
-		[]byte(".favorite-star-buoy { color: #60a5fa; }"),
-		[]byte(".favorite-star-beach { color: #f4a967; }"),
-		[]byte("fill=\"currentColor\""),
-		[]byte("const favoriteMapMarkers = new Map();"),
-		[]byte("favorite: userBuoys.includes"),
-		[]byte("favorite: userSpots.includes"),
-		[]byte("Number(b.favorite) - Number(a.favorite)"),
-		[]byte("searchInput.addEventListener('focus', refreshSearchResults);"),
-		[]byte("refreshFavoriteMapMarkers();"),
-		[]byte("id=\"mobileAccountBtn\""),
-		[]byte("onclick=\"openMobileAccount()\""),
-		[]byte("`/surf-spots/${encodeURIComponent(spotId)}`"),
-		[]byte("new URLSearchParams(window.location.search).get('spot')"),
+		[]byte("firebasejs/12.16.0/firebase-auth-compat.js"),
+		[]byte("/assets/firebase-auth.js"),
+		[]byte(entry.JS),
+		[]byte(entry.CSS[0]),
+		[]byte(`id="app"`),
 	} {
-		if !bytes.Contains(mapPage.Bytes(), want) {
-			t.Errorf("map favorites search/marker integration is missing %q", want)
+		if !bytes.Contains(appShell.Bytes(), want) {
+			t.Errorf("app_shell page is missing %q", want)
 		}
 	}
-	for _, removed := range [][]byte{
-		[]byte("favoritesView"),
-		[]byte("drawerBackdrop"),
-		[]byte("showFavoritesBtn"),
-		[]byte("mobilePanelBtn"),
-		[]byte("loadForecastSummary"),
-		[]byte("/forecast-summary"),
-	} {
-		if bytes.Contains(mapPage.Bytes(), removed) {
-			t.Errorf("map page still contains removed favorites drawer code %q", removed)
+	for _, legacy := range [][]byte{[]byte("firebasejs/9."), []byte("firebasejs/11."), []byte("cdn.tailwindcss.com")} {
+		if bytes.Contains(appShell.Bytes(), legacy) {
+			t.Errorf("app_shell page still contains legacy dependency %q", legacy)
 		}
 	}
 	var landing bytes.Buffer
@@ -428,8 +377,7 @@ func TestEmbeddedThemeAsset(t *testing.T) {
 	pages := map[string]interface{}{
 		"landing.html":   LandingPageData{SpotCount: 1, BuoyCount: 1},
 		"about.html":     nil,
-		"map.html":       MapPageData{},
-		"favorites.html": gin.H{"SearchView": false},
+		"app_shell.html": AppShellPageData{InitialView: "map"},
 		"beach.html":     SurfZoneForecast{ZoneID: "caz043"},
 	}
 	for name, data := range pages {
@@ -456,8 +404,7 @@ func TestEmbeddedUnitsAsset(t *testing.T) {
 	tmpl := loadTemplates("../web/templates")
 	pages := map[string]interface{}{
 		"landing.html":   LandingPageData{SpotCount: 1, BuoyCount: 1},
-		"map.html":       MapPageData{},
-		"favorites.html": gin.H{"SearchView": false},
+		"app_shell.html": AppShellPageData{InitialView: "map"},
 	}
 	for name, data := range pages {
 		var page bytes.Buffer
@@ -466,11 +413,6 @@ func TestEmbeddedUnitsAsset(t *testing.T) {
 		}
 		if !bytes.Contains(page.Bytes(), []byte(`src="/assets/units.js?v=`)) {
 			t.Errorf("%s does not load the units script", name)
-		}
-		hasMenu := bytes.Contains(page.Bytes(), []byte(`data-units-set="metric"`)) &&
-			bytes.Contains(page.Bytes(), []byte("data-menu-trigger"))
-		if wantMenu := name != "landing.html"; hasMenu != wantMenu {
-			t.Errorf("%s units menu present = %v, want %v", name, hasMenu, wantMenu)
 		}
 	}
 }

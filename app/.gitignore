@@ -12,3 +12,5 @@ gosurf
 *.db-wal
 *.db-shm
 main.db
+web/frontend/node_modules/
+

@@ -74,8 +74,13 @@ type ReportData struct {
 	SwellReport SwellReport
 }
 
-type MapPageData struct {
-	SEO SEOPage
+type AppShellPageData struct {
+	SEO         SEOPage
+	JS          string
+	CSS         []string
+	AuthEnabled bool
+	InitialView string
+	SearchView  bool
 }
 
 type LandingPageData struct {
@@ -1254,8 +1259,26 @@ func run() {
 	expensiveConcurrency := concurrencyLimit(getenvPositiveInt("EXPENSIVE_MAX_CONCURRENT", 16))
 	summaryConcurrency := concurrencyLimit(getenvPositiveInt("SUMMARY_MAX_CONCURRENT", 4))
 
+	frontendAssets, err := webstatic.FrontendAssets()
+	if err != nil {
+		log.Fatalf("Failed to load embedded frontend manifest: %v", err)
+	}
+	frontendDistFS, err := webstatic.FrontendSubFS()
+	if err != nil {
+		log.Fatalf("Failed to open embedded frontend dist FS: %v", err)
+	}
+	frontendFileServer := http.StripPrefix("/assets/dist/", http.FileServer(http.FS(frontendDistFS)))
+
 	router.GET("/favicon.ico", func(c *gin.Context) {
 		c.Status(http.StatusNoContent)
+	})
+	router.GET("/assets/dist/*filepath", staticLimiter.middleware(clientIPKey), func(c *gin.Context) {
+		if strings.HasPrefix(c.Param("filepath"), "/assets/") {
+			c.Header("Cache-Control", "public, max-age=31536000, immutable")
+		} else {
+			c.Header("Cache-Control", "public, max-age=3600")
+		}
+		frontendFileServer.ServeHTTP(c.Writer, c.Request)
 	})
 	router.GET("/assets/firebase-auth.js", staticLimiter.middleware(clientIPKey), func(c *gin.Context) {
 		c.Header("Cache-Control", "public, max-age=3600")
@@ -1285,6 +1308,8 @@ func run() {
 	router.GET("/api/beach/:zoneId", publicCORS(), surfZoneStore.handleZone)
 	router.GET("/api/spots", publicCORS(), spotStore.handleList)
 	router.GET("/api/spots/:slug", publicCORS(), expensiveConcurrency, spotAPISnapshotHandler(forecastDir, siteURL))
+	router.GET("/api/detail/spot/:slug", expensiveConcurrency, spotDetailHandler(forecastDir, surfZoneStore, siteURL))
+	router.GET("/api/detail/buoy/:stationId", expensiveLimiter.middleware(clientIPKey), expensiveConcurrency, buoyDetailHandler(cache, siteURL))
 	router.GET("/embed/spot/:slug", expensiveConcurrency, embedSpotHandler(tmpl, forecastDir, siteURL))
 	router.GET(developersPagePath, developersPageHandler(tmpl, siteURL))
 	router.GET("/surf-spots/:slug", expensiveConcurrency, spotPageHandler(tmpl, forecastDir, surfZoneStore, siteURL))
@@ -1317,13 +1342,17 @@ func run() {
 	})
 
 	router.GET("/map", func(c *gin.Context) {
-		renderTemplate(c, tmpl, "map.html", MapPageData{
+		renderTemplate(c, tmpl, "app_shell.html", AppShellPageData{
 			SEO: SEOPage{
 				Title:          "Interactive Surf Forecast Map | OpenSwells",
 				Description:    "Explore swell, wind, tide, buoy, and surf-spot forecasts on the OpenSwells interactive map.",
 				Canonical:      siteURL + "/map",
 				OpenGraphTitle: "OpenSwells Interactive Surf Forecast Map",
 			},
+			JS:          frontendAssets.JS,
+			CSS:         frontendAssets.CSS,
+			AuthEnabled: authClient != nil,
+			InitialView: "map",
 		})
 	})
 
@@ -1332,8 +1361,15 @@ func run() {
 			c.String(http.StatusServiceUnavailable, "Favorites are unavailable: this server has no Firebase credentials configured.")
 			return
 		}
-		renderTemplate(c, tmpl, "favorites.html", gin.H{
-			"SearchView": c.Request.URL.Path == "/favorites/search",
+		renderTemplate(c, tmpl, "app_shell.html", AppShellPageData{
+			SEO: SEOPage{
+				Title: "Favorites · OpenSwells",
+			},
+			JS:          frontendAssets.JS,
+			CSS:         frontendAssets.CSS,
+			AuthEnabled: true,
+			InitialView: "favorites",
+			SearchView:  c.Request.URL.Path == "/favorites/search",
 		})
 	}
 	router.GET("/favorites", renderFavoritesPage)
