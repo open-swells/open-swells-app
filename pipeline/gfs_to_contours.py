@@ -33,6 +33,7 @@ from nwps import process_nwps_domains
 from spot_forecasts import load_spots, sample_spots, write_spot_forecasts
 from fes_tides import resolve_config as resolve_fes_config
 from paths import pipeline_dir
+from sfno_forecast import run_sfno_for_cycle
 from tides import DEFAULT_TIDE_CACHE_DIR, SPOT_TIDES_NAME, write_spot_tides, write_tides
 from wind import extract_wind, pack_wind
 
@@ -1108,6 +1109,22 @@ def main() -> None:
                 )
             except Exception as exc:
                 logger.error("Writing spot tides failed: %s", exc, exc_info=True)
+
+        # OpenSwells SFNO neural wave forecast (optional: runs when model
+        # weights exist under $OPENSWELLS_DATA_DIR/reference/sfno or
+        # SFNO_MODEL_DIR and torch is installed; non-fatal so a failure never
+        # blocks publishing the NOAA GFS-Wave run).
+        try:
+            run_sfno_for_cycle(
+                session,
+                date_str,
+                hour,
+                files_dir,
+                spots_path=spots_path if spot_ids else None,
+                device=os.environ.get("SFNO_DEVICE", "cpu"),
+            )
+        except Exception as exc:
+            logger.error("SFNO forecast generation failed: %s", exc, exc_info=True)
 
         # Keep only this run's bundles and the previous run's: maps opened
         # before this run still read theirs.

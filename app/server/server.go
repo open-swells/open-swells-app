@@ -74,10 +74,19 @@ type ReportData struct {
 }
 
 type MapPageData struct {
-	SEO          SEOPage
-	ForecastData ForecastData
-	WindReport   WindReport
-	SwellReport  SwellReport
+	SEO           SEOPage
+	ForecastData  ForecastData
+	WindReport    WindReport
+	SwellReport   SwellReport
+	Models        []ForecastModel
+	SelectedModel ForecastModel
+}
+
+type ResearchPageData struct {
+	SEO       SEOPage
+	SpotCount int
+	BuoyCount int
+	Models    []ForecastModel
 }
 
 type LandingPageData struct {
@@ -990,28 +999,34 @@ func staticCacheControl(path, requestedRun, currentRun string) string {
 	}
 }
 
+type runIDEntry struct {
+	modTime int64
+	value   string
+}
+
 var (
-	runIDMu      sync.Mutex
-	runIDPath    string
-	runIDModTime int64
-	runIDValue   string
+	runIDMu    sync.Mutex
+	runIDCache = map[string]runIDEntry{}
 )
 
 // currentRunID is metadata.json's forecast_start, re-read only when the
 // file changes: it is consulted on every static request.
 func currentRunID(staticDir string) string {
-	path := filepath.Join(staticDir, "metadata.json")
+	cleanDir := filepath.Clean(staticDir)
+	path := filepath.Join(cleanDir, "metadata.json")
 	info, err := os.Stat(path)
 	if err != nil {
 		return ""
 	}
 	runIDMu.Lock()
 	defer runIDMu.Unlock()
-	if mod := info.ModTime().UnixNano(); path != runIDPath || mod != runIDModTime {
-		runIDValue = windForecastStart(staticDir)
-		runIDPath, runIDModTime = path, mod
+	mod := info.ModTime().UnixNano()
+	if entry, ok := runIDCache[cleanDir]; ok && entry.modTime == mod {
+		return entry.value
 	}
-	return runIDValue
+	val := windForecastStart(cleanDir)
+	runIDCache[cleanDir] = runIDEntry{modTime: mod, value: val}
+	return val
 }
 
 // staticHandler serves the static dir with cache headers. tides.json (~100KB
@@ -1022,7 +1037,8 @@ func staticHandler(staticDir string) gin.HandlerFunc {
 		clean := path.Clean("/" + c.Param("filepath"))
 		full := filepath.Join(staticDir, filepath.FromSlash(clean))
 
-		c.Header("Cache-Control", staticCacheControl(clean, c.Query("run"), currentRunID(staticDir)))
+		runDir := modelDirForStaticPath(staticDir, clean)
+		c.Header("Cache-Control", staticCacheControl(clean, c.Query("run"), currentRunID(runDir)))
 
 		if strings.HasSuffix(clean, "tides.json") && strings.Contains(c.GetHeader("Accept-Encoding"), "gzip") {
 			if gzPath, err := ensureGzipSibling(full); err == nil {
@@ -1289,6 +1305,7 @@ func run() {
 	router.GET("/__/firebase/init.json", firebaseAuthProxy())
 	router.GET("/healthz", healthHandler(db, forecastDir, surfZoneStore))
 	router.GET("/api/buoys", stationStore.handleList)
+	router.GET("/api/models", modelsHandler(forecastDir))
 	router.GET("/api/wind/:stationId", expensiveLimiter.middleware(clientIPKey), expensiveConcurrency, windForecastHandler(forecastDir))
 	router.GET("/api/beaches", surfZoneStore.handleList)
 	router.GET("/api/beach/:zoneId", surfZoneStore.handleZone)
@@ -1309,12 +1326,26 @@ func run() {
 			},
 			SpotCount: spotStore.Count(),
 			BuoyCount: stationStore.ActiveCount(),
-			Live:      landing.report(forecastDir, spotStore, surfZoneStore, siteURL, c.Query("spot")),
+			Live:      landing.reportForModel(forecastDir, spotStore, surfZoneStore, siteURL, c.Query("spot"), c.Query("model")),
 		})
 	})
 
 	router.GET("/about", func(c *gin.Context) {
 		renderTemplate(c, tmpl, "about.html", nil)
+	})
+
+	router.GET("/research", func(c *gin.Context) {
+		renderTemplate(c, tmpl, "research.html", ResearchPageData{
+			SEO: SEOPage{
+				Title:          "OpenSwells SFNO Wave Model Research & Results | OpenSwells",
+				Description:    "How we trained an 18.3M-parameter multi-swell Spherical Fourier Neural Operator (SFNO) on 13 years of ERA5 ocean waves and benchmarked it against NOAA GFS-Wave at NDBC buoys.",
+				Canonical:      siteURL + "/research",
+				OpenGraphTitle: "OpenSwells SFNO Wave Model Research & Results",
+			},
+			SpotCount: spotStore.Count(),
+			BuoyCount: stationStore.ActiveCount(),
+			Models:    listForecastModels(forecastDir),
+		})
 	})
 
 	router.GET("/map", func(c *gin.Context) {
@@ -1330,7 +1361,9 @@ func run() {
 				Description: "Explore swell, wind, tide, buoy, and surf-spot forecasts on the OpenSwells interactive map.",
 				Canonical:   siteURL + "/map", OpenGraphTitle: "OpenSwells Interactive Surf Forecast Map",
 			},
-			ForecastData: forecastdata,
+			ForecastData:  forecastdata,
+			Models:        listForecastModels(forecastDir),
+			SelectedModel: resolveModel(c.Query("model")),
 		})
 	})
 

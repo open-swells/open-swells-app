@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    {{template "seometa" .SEO}}
+    <meta name="theme-color" content="#0e0f12">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230e0f12'/%3E%3Cpath d='M4 20c4 0 4-4 8-4s4 4 8 4 4-4 8-4' fill='none' stroke='%233b82f6' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+    {{template "analytics"}}
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{themecss}}">
+    <style>
+        body { min-height: 100vh; display: flex; flex-direction: column; line-height: 1.72; font-size: 15px; }
+        .brand-mark { width: 18px; height: 18px; flex: none; }
+        .site-header { border-bottom: 1px solid var(--line); background: var(--bg); }
+        .site-header-inner {
+            max-width: 780px; margin: 0 auto; padding: 0 24px; height: 56px;
+            display: flex; align-items: center; justify-content: space-between; gap: 12px;
+        }
+        .site-logo { display: inline-flex; align-items: center; gap: 8px; color: #fff; font-size: 14px; font-weight: 600; }
+        .site-nav { display: flex; align-items: center; gap: 4px; }
+        .nav-link {
+            height: 32px; display: inline-flex; align-items: center; padding: 0 10px;
+            font-size: 13px; color: var(--text-2); transition: color 120ms ease;
+        }
+        .nav-link:hover, .nav-link[aria-current="page"] { color: #fff; }
+
+        article.paper {
+            max-width: 780px; width: 100%; margin: 0 auto; padding: 48px 24px 88px; flex: 1;
+        }
+        .paper-header {
+            padding-bottom: 24px;
+            border-bottom: 1px solid var(--line);
+        }
+        .paper-header h1 {
+            margin: 0; font-size: clamp(24px, 3.6vw, 32px); font-weight: 600;
+            letter-spacing: -0.02em; line-height: 1.22; color: #fff;
+        }
+        .paper-meta {
+            margin-top: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px;
+            font-size: 13px; color: var(--text-2);
+        }
+        .paper-meta a { color: var(--accent-soft); text-decoration: underline; text-underline-offset: 2px; }
+        .paper-meta a:hover { color: #fff; }
+
+        .abstract {
+            margin-top: 24px; padding: 16px 20px;
+            background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+        }
+        .abstract-label {
+            font-size: 13px; font-weight: 600; color: #fff; margin-bottom: 6px;
+        }
+        .abstract p { margin: 0; font-size: 14px; line-height: 1.68; color: var(--text-1); }
+
+        h2 {
+            margin: 42px 0 12px; font-size: 19px; font-weight: 600;
+            letter-spacing: -0.015em; color: #fff;
+        }
+        h3 {
+            margin: 26px 0 8px; font-size: 15px; font-weight: 600; color: #edeef1;
+        }
+        p { margin: 12px 0 0; color: var(--text-1); }
+        p a, li a, figcaption a { color: var(--accent-soft); text-decoration: underline; text-underline-offset: 2px; }
+        p a:hover, li a:hover, figcaption a:hover { color: #fff; }
+        strong { color: #fff; font-weight: 600; }
+        ul, ol { margin: 10px 0 0; padding-left: 22px; color: var(--text-1); }
+        li { margin: 6px 0; }
+        code {
+            font-family: var(--font-mono); font-size: 12.5px;
+            background: var(--panel); border: 1px solid var(--line);
+            padding: 1px 5px; border-radius: var(--radius); color: var(--accent-soft);
+        }
+
+        figure {
+            margin: 24px 0; background: var(--panel); border: 1px solid var(--line);
+            border-radius: var(--radius); padding: 16px 18px 14px;
+        }
+        figcaption {
+            margin-top: 10px; font-size: 12.5px; line-height: 1.55; color: var(--text-2);
+        }
+        figcaption strong { color: var(--text-1); font-weight: 600; }
+        .figure-bar {
+            display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
+            gap: 8px 16px; margin-bottom: 10px;
+        }
+        .figure-legend {
+            display: flex; flex-wrap: wrap; gap: 14px;
+            font-size: 12px; color: var(--text-2);
+        }
+        .legend-item { display: inline-flex; align-items: center; gap: 6px; }
+        .legend-swatch { display: inline-block; width: 16px; height: 2px; }
+        .legend-swatch.dashed {
+            background: repeating-linear-gradient(90deg, var(--positive) 0 5px, transparent 5px 8px);
+        }
+        .figure-readout {
+            font-family: var(--font-mono); font-size: 11px; color: var(--text-3); min-height: 16px;
+        }
+        .chart-svg { display: block; width: 100%; height: auto; }
+
+        .table-block { margin: 22px 0; }
+        .table-caption {
+            margin-bottom: 8px; font-size: 12.5px; line-height: 1.5; color: var(--text-2);
+        }
+        .table-caption strong { color: var(--text-1); font-weight: 600; }
+        .table-wrap {
+            overflow-x: auto;
+            border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel);
+        }
+        table { width: 100%; border-collapse: collapse; font-size: 13px; }
+        th {
+            padding: 9px 12px; border-bottom: 1px solid var(--line-strong);
+            text-align: left; font-size: 12px; font-weight: 600;
+            color: var(--text-2); white-space: nowrap;
+        }
+        th.num, td.num { text-align: right; font-family: var(--font-mono); font-size: 12px; white-space: nowrap; }
+        td { padding: 8px 12px; border-bottom: 1px solid var(--line); color: var(--text-1); }
+        tr:last-child td { border-bottom: 0; }
+        tr.highlight td { background: color-mix(in srgb, var(--accent) 14%, transparent); color: #fff; }
+        td.dim { color: var(--text-2); }
+
+        .note {
+            margin: 18px 0; padding: 13px 16px;
+            border-left: 2px solid var(--accent-bright);
+            background: var(--panel); font-size: 13.5px; line-height: 1.65; color: var(--text-2);
+        }
+        .note strong { color: var(--text); }
+
+        .paper-actions { margin-top: 32px; display: flex; flex-wrap: wrap; gap: 8px; }
+        .paper-actions .cta-button, .paper-actions .ghost-button { height: 36px; padding: 0 14px; font-size: 13px; }
+
+        .site-footer {
+            border-top: 1px solid var(--line); background: var(--bg);
+            font-size: 12px; color: var(--text-3);
+        }
+        .site-footer-inner {
+            max-width: 780px; margin: 0 auto; padding: 20px 24px;
+            display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+        }
+        .site-footer a { color: var(--text-2); }
+        .site-footer a:hover { color: #fff; }
+
+        @media (max-width: 640px) {
+            article.paper { padding: 32px 16px 64px; }
+            .nav-hide-sm { display: none; }
+        }
+    </style>
+</head>
+<body>
+    <header class="site-header">
+        <div class="site-header-inner">
+            <a href="/" class="site-logo">
+                <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 20c4 0 4-4 8-4s4 4 8 4 4-4 8-4" fill="none" stroke="#3b82f6" stroke-width="3.5" stroke-linecap="round"/></svg>
+                OpenSwells
+            </a>
+            <nav class="site-nav" aria-label="Primary">
+                <a href="/map" class="nav-link">Map</a>
+                <a href="/surf-forecasts" class="nav-link nav-hide-sm">Spots</a>
+                <a href="/research" class="nav-link" aria-current="page">Research</a>
+                <a href="/about" class="nav-link">About</a>
+            </nav>
+        </div>
+    </header>
+
+    <article class="paper">
+        <header class="paper-header">
+            <h1>Global Multi-Swell Ocean Wave Forecasting with Spherical Fourier Neural Operators</h1>
+            <div class="paper-meta">
+                <span>OpenSwells</span>
+                <span>&middot;</span>
+                <span>December 2026</span>
+                <span>&middot;</span>
+                <a href="/map?model=sfno">View live SFNO forecast</a>
+                <span>&middot;</span>
+                <a href="https://github.com/open-swells/open-swells-app/tree/main/research">Source code</a>
+            </div>
+        </header>
+
+        <section class="abstract" aria-label="Abstract">
+            <div class="abstract-label">Abstract</div>
+            <p>
+                We train an 18.3M-parameter Spherical Fourier Neural Operator (<code>SFNOWaveNet</code>) on 13 years of 1&deg; 6-hourly ERA5 ocean wave reanalysis (2010&ndash;2022) to predict global significant wave height, local wind sea, and three independent swell partitions out to 7 days. To handle crossing swells without label-swap artifacts, we train the 12 partition channels with an exact GPU-vectorized 6-permutation Hungarian matching loss alongside coastal upweighting and a dedicated coastal refinement head. On the held-out 2024 ERA5 test set (359 initializations), 4-step rollout fine-tuning reduces 168-hour coastal <code>Hs</code> RMSE by 71.7% (from 0.683&nbsp;m to 0.193&nbsp;m), with 9.6&deg; coastal direction MAE and 1.37&nbsp;s peak period RMSE. Evaluated operationally with zero ERA5 inputs&mdash;initialized from NOAA GFS-Wave <code>f000</code> and forced by GFS 10&nbsp;m forecast winds across 40 nearshore NDBC buoys&mdash;SFNO v2 achieves 0.459&nbsp;m <code>Hs</code> RMSE and 2.95&nbsp;s <code>Tp</code> RMSE (within 0.02&nbsp;s of 1&deg; NOAA GFS-Wave at 2.93&nbsp;s), while remaining nearly unbiased (&minus;0.051&nbsp;m) on energetic 2&ndash;4&nbsp;m swells.
+            </p>
+        </section>
+
+        <h2>1. Motivation</h2>
+        <p>
+            Operational surf forecasts depend on third-generation spectral wave models like NOAA&rsquo;s WAVEWATCH III (GFS-Wave), which numerically integrate the 2D wave-action balance equation across frequency and direction bins on supercomputers. Meanwhile, learned atmospheric models such as FourCastNet and GraphCast have shown that neural surrogates can run global multi-day forecasts in seconds&mdash;but they predict wind, pressure, and temperature, not ocean waves.
+        </p>
+        <p>
+            Our goal with OpenSwells SFNO is to test how far a compact, open-source neural wave model can go when we decouple surface wind forcing from wave propagation. Instead of learning the atmosphere and ocean jointly from scratch, we feed 10&nbsp;m surface winds (<code>u10</code>, <code>v10</code>) and sea-ice cover (<code>siconc</code>) into a wave-only propagator that steps the global sea state forward 6 hours at a time. At inference time, it runs directly on operational GFS forecast winds on CPU in a few seconds and outputs the exact same bundle and spot-forecast formats that the OpenSwells web app already renders.
+        </p>
+        <p>
+            Swell is a natural fit for Spherical Fourier Neural Operators (SFNO): long-period groundswell travels thousands of kilometers across entire ocean basins over 5&ndash;7 days, and spherical harmonic convolutions mix information globally in a single layer. The catch is coastlines. Sharp land&ndash;ocean step functions introduce Gibbs ringing in spectral space right where surf breaks live, so a big part of this work focuses on keeping nearshore predictions clean.
+        </p>
+
+        <h2>2. Model architecture</h2>
+        <p>
+            <code>SFNOWaveNet</code> operates on the global 1&deg; equiangular grid (<code>180 &times; 360</code>) with 18.30M parameters. Each autoregressive step takes the previous two wave states (<code>t&minus;6h</code> and <code>t</code>), a three-step atmospheric forcing window (<code>t&minus;6h</code>, <code>t</code>, <code>t+6h</code>, since waves respond to wind arriving over the interval), and eight static coastal geometry fields, and predicts the 6-hour state residual <code>&Delta;state</code>.
+        </p>
+
+        <figure>
+            <svg viewBox="0 0 740 164" width="740" height="164" role="img" aria-label="SFNOWaveNet architecture diagram" style="display:block;width:100%;height:auto;">
+                <defs>
+                    <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                        <path d="M 0 1 L 10 5 L 0 9 z" fill="#6b707a"/>
+                    </marker>
+                </defs>
+                <rect x="4" y="18" width="136" height="124" rx="2" fill="#1f2026" stroke="#43454c"/>
+                <text x="14" y="38" fill="#a6aab2" font-family="Inter, sans-serif" font-size="11" font-weight="600">Inputs (57 ch)</text>
+                <text x="14" y="58" fill="#edeef1" font-family="Inter, sans-serif" font-size="11">Wave state (40)</text>
+                <text x="14" y="72" fill="#8b9099" font-family="JetBrains Mono, monospace" font-size="9.5">t-6h, t (20 ch each)</text>
+                <text x="14" y="94" fill="#edeef1" font-family="Inter, sans-serif" font-size="11">Wind &amp; ice (9)</text>
+                <text x="14" y="108" fill="#8b9099" font-family="JetBrains Mono, monospace" font-size="9.5">u10, v10, siconc</text>
+                <text x="14" y="129" fill="#edeef1" font-family="Inter, sans-serif" font-size="11">Static coast (8)</text>
+
+                <line x1="140" y1="80" x2="162" y2="80" stroke="#6b707a" stroke-width="1.4" marker-end="url(#arr)"/>
+
+                <rect x="166" y="42" width="84" height="76" rx="2" fill="#1f2026" stroke="#43454c"/>
+                <text x="208" y="72" text-anchor="middle" fill="#fff" font-family="Inter, sans-serif" font-size="11.5" font-weight="600">Encoder</text>
+                <text x="208" y="88" text-anchor="middle" fill="#a6aab2" font-family="JetBrains Mono, monospace" font-size="9.5">1x1 conv</text>
+                <text x="208" y="102" text-anchor="middle" fill="#8b9099" font-family="JetBrains Mono, monospace" font-size="9.5">57 &rarr; 128</text>
+
+                <line x1="250" y1="80" x2="272" y2="80" stroke="#6b707a" stroke-width="1.4" marker-end="url(#arr)"/>
+
+                <rect x="276" y="16" width="166" height="128" rx="2" fill="#14233b" stroke="#3b82f6"/>
+                <text x="359" y="36" text-anchor="middle" fill="#bfdbfe" font-family="Inter, sans-serif" font-size="11" font-weight="600">6x SFNO blocks (d=128)</text>
+                <rect x="288" y="46" width="142" height="32" rx="2" fill="#17181b" stroke="#2f3137"/>
+                <text x="359" y="66" text-anchor="middle" fill="#bfdbfe" font-family="Inter, sans-serif" font-size="10.5">RealSHT &rarr; Spectral &rarr; ISHT</text>
+                <text x="359" y="92" text-anchor="middle" fill="#8b9099" font-family="Inter, sans-serif" font-size="10">+ parallel local branch</text>
+                <rect x="288" y="100" width="142" height="32" rx="2" fill="#17181b" stroke="#2f3137"/>
+                <text x="359" y="120" text-anchor="middle" fill="#edeef1" font-family="Inter, sans-serif" font-size="10.5">Periodic 3x3 conv + MLP</text>
+
+                <line x1="442" y1="80" x2="464" y2="80" stroke="#6b707a" stroke-width="1.4" marker-end="url(#arr)"/>
+
+                <rect x="468" y="18" width="136" height="124" rx="2" fill="#1f2026" stroke="#6fcf97"/>
+                <text x="478" y="38" fill="#6fcf97" font-family="Inter, sans-serif" font-size="11" font-weight="600">Decoder + coast</text>
+                <text x="478" y="58" fill="#edeef1" font-family="Inter, sans-serif" font-size="11">1x1 decoder (128&rarr;20)</text>
+                <text x="478" y="78" fill="#edeef1" font-family="Inter, sans-serif" font-size="11">CoastalRefinementHead</text>
+                <text x="478" y="92" fill="#8b9099" font-family="JetBrains Mono, monospace" font-size="9.5">dilated conv + static</text>
+                <text x="478" y="112" fill="#a6aab2" font-family="JetBrains Mono, monospace" font-size="9.5">clamp heights &ge; 0</text>
+                <text x="478" y="127" fill="#a6aab2" font-family="JetBrains Mono, monospace" font-size="9.5">land diffuse (2 iters)</text>
+
+                <line x1="604" y1="80" x2="626" y2="80" stroke="#6b707a" stroke-width="1.4" marker-end="url(#arr)"/>
+
+                <rect x="630" y="32" width="106" height="96" rx="2" fill="#1f2026" stroke="#43454c"/>
+                <text x="640" y="52" fill="#a6aab2" font-family="Inter, sans-serif" font-size="11" font-weight="600">State [t+6h]</text>
+                <text x="640" y="72" fill="#edeef1" font-family="Inter, sans-serif" font-size="10.5">Integrated (8)</text>
+                <text x="640" y="85" fill="#8b9099" font-family="JetBrains Mono, monospace" font-size="9">hs, tp, dp, hw..</text>
+                <text x="640" y="105" fill="#edeef1" font-family="Inter, sans-serif" font-size="10.5">3 Swells (12)</text>
+                <text x="640" y="118" fill="#8b9099" font-family="JetBrains Mono, monospace" font-size="9">h1..3, p1..3, d1..3</text>
+            </svg>
+            <figcaption>
+                <strong>Figure 1.</strong> One 6-hour autoregressive step of <code>SFNOWaveNet</code> (v2). Global isotropic spherical harmonic convolutions (<code>torch-harmonics</code> <code>RealSHT</code>/<code>InverseRealSHT</code>, always executed in float32 for numerical stability) run in parallel with periodic-longitude 3&times;3 local convolutions, followed by a zero-initialized coastal refinement head conditioned on bathymetry and shoreline geometry.
+            </figcaption>
+        </figure>
+
+        <h3>State representation and coastal conditioning</h3>
+        <p>
+            The 20-channel wave state combines integrated sea state (<code>hs</code>, <code>tp</code>, <code>dp</code>), local wind sea (<code>hw</code>, <code>pw</code>, <code>dw</code>), and three swell partitions (<code>h1..3</code>, <code>p1..3</code>, <code>d1..3</code>). Circular directions are encoded as height-weighted vector pairs <code>(h&middot;sin d, h&middot;cos d)</code> so flat ocean cells with noisy directions do not dominate training gradients.
+        </p>
+        <p>
+            Eight static channels provide nearshore context: land&ndash;sea mask (<code>lsm</code>), <code>log(1 + depth)</code>, periodic log distance to coast, local 5&times;5 open-water sheltering fraction, zonal and meridional bathymetry gradients, and <code>cos/sin(lat)</code>. Before entering the spherical harmonic transform, ocean values are smoothly diffused into land cells (leaving ocean cells exact) so coastlines don&rsquo;t ring; during autoregressive rollouts, two differentiable land-smoothing iterations keep land cells from drifting across multi-day horizons.
+        </p>
+
+        <h3>Permutation-invariant multi-swell loss</h3>
+        <p>
+            Both ERA5 and GFS-Wave number swell partitions by height at every timestep (<code>h1 &ge; h2 &ge; h3</code>). When a new groundswell builds past a fading one, their partition slots swap instantaneously, causing a naive slot-by-slot MSE loss to blur distinct swells together. For the 12 partition channels, we instead compute an exact GPU-vectorized Hungarian loss by evaluating all <code>3! = 6</code> permutations per grid cell and taking the minimum cost. Both integrated and partition terms are ocean-masked, weighted by <code>cos(lat)</code>, and upweighted by <strong>2.5&times;</strong> on coastal ocean cells within 3&deg; of land.
+        </p>
+
+        <h2>3. Data and two-stage training</h2>
+        <p>
+            We pulled 1&deg; 6-hourly wave, wind, and sea-ice fields from Google&rsquo;s public ARCO-ERA5 archive and split strictly by contiguous time to prevent autocorrelation leakage: <strong>2010&ndash;2022</strong> for training (18,966 steps), <strong>2023</strong> for validation, and full-year <strong>2024</strong> for held-out testing (359 7-day initializations).
+        </p>
+        <p>
+            Training runs in two stages on a single Google Colab T4 GPU (23.1 compute units total for v2):
+        </p>
+        <ol>
+            <li><strong>Stage 1 (single-step pretraining):</strong> 8 epochs of 6-hour predictions with Gaussian noise augmentation (<code>std = 0.05</code>) on both the initial wave state and wind forcing to improve robustness to operational GFS inputs.</li>
+            <li><strong>Stage 2 (rollout fine-tuning):</strong> 4 epochs fine-tuned end-to-end through 4-step (24-hour) autoregressive rollouts using gradient checkpointing and <code>train_stride = 4</code>.</li>
+        </ol>
+        <p>
+            To measure the impact of scaling data and adding multi-swell partitions, we compare <strong>SFNO v2</strong> (13 years, 20 channels, 23.1 CU) against our earlier prototype <strong>SFNO v1</strong> (2 years 2022&ndash;2023, 8 integrated channels only, 9.5 CU).
+        </p>
+
+        <h2>4. Held-out 2024 ERA5 evaluation</h2>
+        <p>
+            Evaluating with ERA5 wind forcing isolates wave-propagation skill from atmospheric forecast error. Figure 2 and Table 1 show how dramatically Stage 2 rollout fine-tuning stabilizes multi-day error: without it, single-step SFNO v2 drifts to 0.683&nbsp;m coastal <code>Hs</code> RMSE at day 7; with 4-step fine-tuning, day-7 coastal RMSE drops by <strong>71.7%</strong> to <strong>0.193&nbsp;m</strong> (and global RMSE drops 74.5%, from 0.762&nbsp;m to 0.195&nbsp;m). Compared to v1, v2 improves 24-hour coastal <code>Hs</code> RMSE from 0.122&nbsp;m to 0.104&nbsp;m and 168-hour coastal direction MAE from 11.2&deg; to 9.6&deg;, while additionally predicting three separate swell partitions.
+        </p>
+
+        <figure id="era5ChartCard">
+            <div class="figure-bar">
+                <div class="figure-legend">
+                    <span class="legend-item"><i class="legend-swatch" style="background:#3b82f6;"></i>SFNO v2 Stage 2 (13 yr, 20 ch)</span>
+                    <span class="legend-item"><i class="legend-swatch" style="background:#e2b86b;"></i>SFNO v1 Stage 2 (2 yr, 8 ch)</span>
+                    <span class="legend-item"><i class="legend-swatch" style="background:#e06c75;"></i>SFNO v2 Stage 1 (1-step only)</span>
+                </div>
+                <div class="figure-readout" id="era5Readout">Hover to inspect lead times</div>
+            </div>
+            <svg id="era5Chart" class="chart-svg" viewBox="0 0 720 250" role="img" aria-label="Held-out 2024 ERA5 coastal significant wave height RMSE from 6h to 168h">
+                <g stroke="#2f3137" stroke-width="1" stroke-dasharray="3 3">
+                    <line x1="52" y1="216" x2="696" y2="216"/>
+                    <line x1="52" y1="168" x2="696" y2="168"/>
+                    <line x1="52" y1="120" x2="696" y2="120"/>
+                    <line x1="52" y1="72" x2="696" y2="72"/>
+                    <line x1="52" y1="24" x2="696" y2="24"/>
+                </g>
+                <g stroke="#22242a" stroke-width="1">
+                    <line x1="52.0" y1="24" x2="52.0" y2="216"/>
+                    <line x1="123.6" y1="24" x2="123.6" y2="216"/>
+                    <line x1="219.0" y1="24" x2="219.0" y2="216"/>
+                    <line x1="314.4" y1="24" x2="314.4" y2="216"/>
+                    <line x1="409.8" y1="24" x2="409.8" y2="216"/>
+                    <line x1="505.2" y1="24" x2="505.2" y2="216"/>
+                    <line x1="600.6" y1="24" x2="600.6" y2="216"/>
+                    <line x1="696.0" y1="24" x2="696.0" y2="216"/>
+                </g>
+                <g fill="#8b9099" font-family="JetBrains Mono, monospace" font-size="10" text-anchor="end">
+                    <text x="44" y="219">0.0</text>
+                    <text x="44" y="171">0.2</text>
+                    <text x="44" y="123">0.4</text>
+                    <text x="44" y="75">0.6</text>
+                    <text x="44" y="27">0.8 m</text>
+                </g>
+                <g fill="#8b9099" font-family="JetBrains Mono, monospace" font-size="10" text-anchor="middle">
+                    <text x="52.0" y="234">6h</text>
+                    <text x="123.6" y="234">Day 1</text>
+                    <text x="219.0" y="234">Day 2</text>
+                    <text x="314.4" y="234">Day 3</text>
+                    <text x="409.8" y="234">Day 4</text>
+                    <text x="505.2" y="234">Day 5</text>
+                    <text x="600.6" y="234">Day 6</text>
+                    <text x="696.0" y="234">Day 7</text>
+                </g>
+                <polyline fill="none" stroke="#e06c75" stroke-width="2" stroke-opacity="0.85" points="52.0,197.0 75.9,193.4 99.7,187.9 123.6,179.5 147.4,169.0 171.3,157.9 195.1,147.8 219.0,137.5 242.8,129.1 266.7,121.0 290.5,114.5 314.4,107.5 338.2,102.0 362.1,96.2 385.9,91.7 409.8,86.4 433.6,82.3 457.5,77.8 481.3,74.4 505.2,70.3 529.0,67.7 552.9,64.3 576.7,62.2 600.6,59.3 624.4,57.6 648.3,55.4 672.1,54.2 696.0,52.1"/>
+                <polyline fill="none" stroke="#e2b86b" stroke-width="2" points="52.0,195.1 75.9,191.8 99.7,188.6 123.6,186.7 147.4,183.6 171.3,182.6 195.1,181.2 219.0,180.2 242.8,178.6 266.7,177.8 290.5,177.1 314.4,176.4 338.2,175.0 362.1,174.7 385.9,174.2 409.8,173.5 433.6,172.6 457.5,172.3 481.3,171.8 505.2,171.4 529.0,170.4 552.9,170.4 576.7,169.9 600.6,169.4 624.4,168.7 648.3,168.7 672.1,168.2 696.0,167.8"/>
+                <polyline fill="none" stroke="#3b82f6" stroke-width="2.5" points="52.0,197.3 75.9,194.6 99.7,192.2 123.6,191.0 147.4,188.6 171.3,188.2 195.1,187.2 219.0,186.2 242.8,184.8 266.7,184.1 290.5,183.4 314.4,182.2 338.2,180.7 362.1,179.8 385.9,179.0 409.8,177.8 433.6,176.6 457.5,175.7 481.3,175.2 505.2,174.2 529.0,173.3 552.9,172.8 576.7,172.3 600.6,171.6 624.4,170.9 648.3,170.4 672.1,170.4 696.0,169.7"/>
+                <line id="era5HoverLine" x1="52" y1="24" x2="52" y2="216" stroke="#ffffff" stroke-opacity="0.45" stroke-width="1" style="display:none;"/>
+                <rect id="era5Hit" x="52" y="24" width="644" height="192" fill="transparent" style="cursor:crosshair;"/>
+            </svg>
+            <figcaption>
+                <strong>Figure 2.</strong> Coastal significant wave height (<code>Hs</code>) RMSE across 6&ndash;168&nbsp;h lead times on the held-out 2024 ERA5 test split (359 initializations). Coastal cells are ocean grid points within 3&deg; of land.
+            </figcaption>
+        </figure>
+
+        <div class="table-block">
+            <div class="table-caption"><strong>Table 1.</strong> Held-out 2024 ERA5 7-day rollout skill comparing single-step pretraining (Stage 1) and 4-step rollout fine-tuning (Stage 2).</div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Model &amp; stage</th>
+                            <th class="num">24h Global Hs</th>
+                            <th class="num">24h Coastal Hs</th>
+                            <th class="num">168h Global Hs</th>
+                            <th class="num">168h Coastal Hs</th>
+                            <th class="num">168h Coastal Tp</th>
+                            <th class="num">168h Coastal Dp</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td class="dim">SFNO v1 (2 yr, 8 ch) &middot; Stage 1</td>
+                            <td class="num">0.132 m</td>
+                            <td class="num">0.132 m</td>
+                            <td class="num">0.359 m</td>
+                            <td class="num">0.361 m</td>
+                            <td class="num">2.05 s</td>
+                            <td class="num">19.9&deg;</td>
+                        </tr>
+                        <tr>
+                            <td>SFNO v1 (2 yr, 8 ch) &middot; Stage 2</td>
+                            <td class="num">0.122 m</td>
+                            <td class="num">0.122 m</td>
+                            <td class="num">0.188 m</td>
+                            <td class="num">0.201 m</td>
+                            <td class="num">1.33 s</td>
+                            <td class="num">11.2&deg;</td>
+                        </tr>
+                        <tr>
+                            <td class="dim">SFNO v2 (13 yr, 20 ch) &middot; Stage 1</td>
+                            <td class="num">0.138 m</td>
+                            <td class="num">0.152 m</td>
+                            <td class="num">0.762 m</td>
+                            <td class="num">0.683 m</td>
+                            <td class="num">2.86 s</td>
+                            <td class="num">18.1&deg;</td>
+                        </tr>
+                        <tr class="highlight">
+                            <td><strong>SFNO v2 (13 yr, 20 ch) &middot; Stage 2</strong></td>
+                            <td class="num"><strong>0.101 m</strong></td>
+                            <td class="num"><strong>0.104 m</strong></td>
+                            <td class="num">0.195 m</td>
+                            <td class="num"><strong>0.193 m</strong></td>
+                            <td class="num">1.37 s</td>
+                            <td class="num"><strong>9.6&deg;</strong></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <h2>5. Operational NDBC buoy benchmark</h2>
+        <p>
+            Reanalysis scores are useful for iterating, but real forecasts never get ERA5 initial states or ERA5 winds. To test operational performance honestly, we initialized SFNO purely from NOAA GFS-Wave <code>f000</code> analyses (at <code>t&minus;6h</code> and <code>t=0</code>) and forced it with operational GFS 10&nbsp;m forecast winds out to 168&nbsp;h, then scored both SFNO and NOAA GFS-Wave (coarsened to the same 1&deg; grid) against <strong>40 nearshore NDBC wave buoys</strong> across four spring 2024 cycles (<code>2024-03-15</code>, <code>04-01</code>, <code>04-15</code>, <code>05-01</code> 00Z; 2,357 matched pairs).
+        </p>
+
+        <div class="table-block">
+            <div class="table-caption"><strong>Table 2.</strong> Overall operational NDBC buoy verification (zero ERA5 inputs at inference, 6&ndash;168&nbsp;h leads).</div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Model (1&deg; operational)</th>
+                            <th class="num">Hs RMSE</th>
+                            <th class="num">Hs Bias</th>
+                            <th class="num">Hs Corr (r)</th>
+                            <th class="num">Tp RMSE</th>
+                            <th class="num">Dp MAE</th>
+                            <th class="num">Pairs</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>NOAA GFS-Wave (1&deg; baseline)</strong></td>
+                            <td class="num">0.305 m</td>
+                            <td class="num">+0.047 m</td>
+                            <td class="num">0.758</td>
+                            <td class="num">2.93 s</td>
+                            <td class="num">32.2&deg;</td>
+                            <td class="num">2,771</td>
+                        </tr>
+                        <tr>
+                            <td class="dim">SFNO v1 (2 yr, 8 ch)</td>
+                            <td class="num">0.491 m</td>
+                            <td class="num">+0.261 m</td>
+                            <td class="num">0.660</td>
+                            <td class="num">3.02 s</td>
+                            <td class="num">43.1&deg;</td>
+                            <td class="num">2,357</td>
+                        </tr>
+                        <tr class="highlight">
+                            <td><strong>SFNO v2 (13 yr, 20 ch)</strong></td>
+                            <td class="num">0.459 m</td>
+                            <td class="num">+0.208 m</td>
+                            <td class="num">0.679</td>
+                            <td class="num"><strong>2.95 s</strong></td>
+                            <td class="num">44.6&deg;</td>
+                            <td class="num">2,357</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <figure id="buoyChartCard">
+            <div class="figure-bar">
+                <div class="figure-legend">
+                    <span class="legend-item"><i class="legend-swatch dashed"></i>NOAA GFS-Wave (1&deg;)</span>
+                    <span class="legend-item"><i class="legend-swatch" style="background:#3b82f6;"></i>SFNO v2 (13 yr, 20 ch)</span>
+                    <span class="legend-item"><i class="legend-swatch" style="background:#e2b86b;"></i>SFNO v1 (2 yr, 8 ch)</span>
+                </div>
+                <div class="figure-readout" id="buoyReadout">Hover to inspect lead times</div>
+            </div>
+            <svg id="buoyChart" class="chart-svg" viewBox="0 0 720 250" role="img" aria-label="Operational NDBC buoy Hs RMSE by forecast lead time comparing NOAA GFS-Wave, SFNO v1, and SFNO v2">
+                <g stroke="#2f3137" stroke-width="1" stroke-dasharray="3 3">
+                    <line x1="52" y1="216" x2="696" y2="216"/>
+                    <line x1="52" y1="168" x2="696" y2="168"/>
+                    <line x1="52" y1="120" x2="696" y2="120"/>
+                    <line x1="52" y1="72" x2="696" y2="72"/>
+                    <line x1="52" y1="24" x2="696" y2="24"/>
+                </g>
+                <g stroke="#22242a" stroke-width="1">
+                    <line x1="52.0" y1="24" x2="52.0" y2="216"/>
+                    <line x1="123.6" y1="24" x2="123.6" y2="216"/>
+                    <line x1="219.0" y1="24" x2="219.0" y2="216"/>
+                    <line x1="314.4" y1="24" x2="314.4" y2="216"/>
+                    <line x1="409.8" y1="24" x2="409.8" y2="216"/>
+                    <line x1="505.2" y1="24" x2="505.2" y2="216"/>
+                    <line x1="600.6" y1="24" x2="600.6" y2="216"/>
+                    <line x1="696.0" y1="24" x2="696.0" y2="216"/>
+                </g>
+                <g fill="#8b9099" font-family="JetBrains Mono, monospace" font-size="10" text-anchor="end">
+                    <text x="44" y="219">0.0</text>
+                    <text x="44" y="171">0.2</text>
+                    <text x="44" y="123">0.4</text>
+                    <text x="44" y="75">0.6</text>
+                    <text x="44" y="27">0.8 m</text>
+                </g>
+                <g fill="#8b9099" font-family="JetBrains Mono, monospace" font-size="10" text-anchor="middle">
+                    <text x="52.0" y="234">6h</text>
+                    <text x="123.6" y="234">Day 1</text>
+                    <text x="219.0" y="234">Day 2</text>
+                    <text x="314.4" y="234">Day 3</text>
+                    <text x="409.8" y="234">Day 4</text>
+                    <text x="505.2" y="234">Day 5</text>
+                    <text x="600.6" y="234">Day 6</text>
+                    <text x="696.0" y="234">Day 7</text>
+                </g>
+                <polyline fill="none" stroke="#6fcf97" stroke-width="2.2" stroke-dasharray="6 3" points="52.0,149.8 75.9,154.6 99.7,157.7 123.6,160.3 147.4,160.6 171.3,167.8 195.1,170.9 219.0,165.6 242.8,152.9 266.7,139.7 290.5,128.2 314.4,135.4 338.2,139.0 362.1,145.2 385.9,138.5 409.8,143.8 433.6,130.6 457.5,128.9 481.3,148.6 505.2,151.7 529.0,138.0 552.9,142.3 576.7,153.8 600.6,152.2 624.4,139.2 648.3,114.2 672.1,116.4 696.0,118.3"/>
+                <polyline fill="none" stroke="#e2b86b" stroke-width="2" stroke-opacity="0.85" points="52.0,140.4 75.9,137.5 99.7,135.6 123.6,137.8 147.4,134.4 171.3,140.6 195.1,149.5 219.0,137.5 242.8,120.0 266.7,95.5 290.5,66.7 314.4,53.8 338.2,73.9 362.1,70.6 385.9,55.2 409.8,73.4 433.6,67.0 457.5,67.9 481.3,95.3 505.2,104.2 529.0,100.8 552.9,104.9 576.7,116.4 600.6,113.5 624.4,101.0 648.3,76.6 672.1,85.9 696.0,91.4"/>
+                <polyline fill="none" stroke="#3b82f6" stroke-width="2.5" points="52.0,136.8 75.9,133.4 99.7,130.6 123.6,127.0 147.4,122.2 171.3,133.0 195.1,150.5 219.0,143.3 242.8,124.3 266.7,102.5 290.5,70.3 314.4,71.3 338.2,100.1 362.1,91.0 385.9,86.6 409.8,87.4 433.6,66.2 457.5,73.2 481.3,100.6 505.2,108.0 529.0,106.6 552.9,115.2 576.7,122.4 600.6,125.8 624.4,115.2 648.3,93.6 672.1,97.7 696.0,95.5"/>
+                <line id="buoyHoverLine" x1="52" y1="24" x2="52" y2="216" stroke="#ffffff" stroke-opacity="0.45" stroke-width="1" style="display:none;"/>
+                <rect id="buoyHit" x="52" y="24" width="644" height="192" fill="transparent" style="cursor:crosshair;"/>
+            </svg>
+            <figcaption>
+                <strong>Figure 3.</strong> Operational NDBC buoy <code>Hs</code> RMSE by lead time across four spring 2024 cycles. SFNO v2 improves over v1 at every lead from 48&nbsp;h to 168&nbsp;h (e.g. 72&nbsp;h: 0.676&nbsp;m &rarr; 0.603&nbsp;m; 144&nbsp;h: 0.427&nbsp;m &rarr; 0.376&nbsp;m) while also predicting three swell partitions.
+            </figcaption>
+        </figure>
+
+        <h3>Where the remaining error comes from</h3>
+        <p>
+            Stratifying buoy error by observed wave height (Table 3) makes the bottleneck clear. Most of SFNO v2&rsquo;s RMSE gap versus GFS-Wave comes from a <code>+0.267&nbsp;m</code> high bias in small coastal seas (<code>&lt;1&nbsp;m</code>). On larger, surfable <code>2&ndash;4&nbsp;m</code> swells, SFNO v2 is nearly unbiased (<code>&minus;0.051&nbsp;m</code>) while 1&deg; GFS-Wave under-predicts by <code>&minus;0.434&nbsp;m</code>.
+        </p>
+
+        <div class="table-block">
+            <div class="table-caption"><strong>Table 3.</strong> Operational NDBC buoy <code>Hs</code> bias and RMSE stratified by observed wave height.</div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Observed Hs bin</th>
+                            <th class="num">GFS-Wave bias</th>
+                            <th class="num">GFS-Wave RMSE</th>
+                            <th class="num">SFNO v1 bias</th>
+                            <th class="num">SFNO v2 bias</th>
+                            <th class="num">SFNO v2 RMSE</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>Small seas (<code>&lt;1 m</code>)</td>
+                            <td class="num">+0.111 m</td>
+                            <td class="num">0.253 m</td>
+                            <td class="num">+0.338 m</td>
+                            <td class="num">+0.267 m</td>
+                            <td class="num">0.421 m</td>
+                        </tr>
+                        <tr>
+                            <td>Moderate swells (<code>1&ndash;2 m</code>)</td>
+                            <td class="num">&minus;0.053 m</td>
+                            <td class="num">0.345 m</td>
+                            <td class="num">+0.146 m</td>
+                            <td class="num">+0.124 m</td>
+                            <td class="num">0.478 m</td>
+                        </tr>
+                        <tr class="highlight">
+                            <td><strong>Solid swells (<code>2&ndash;4 m</code>)</strong></td>
+                            <td class="num">&minus;0.434 m</td>
+                            <td class="num">0.734 m</td>
+                            <td class="num">&minus;0.005 m</td>
+                            <td class="num"><strong>&minus;0.051 m</strong></td>
+                            <td class="num">0.864 m</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="note">
+            <strong>Diagnosis (ERA5 vs. GFS-Wave domain shift):</strong> Comparing ERA5 and GFS-Wave analysis grids cell-by-cell showed strong agreement on total <code>Hs</code> (<code>r = 0.96</code>) and 10&nbsp;m winds (<code>r = 0.98</code>), but sharp disagreement on wind-sea definitions: GFS-Wave reports wind sea in only 59% of ocean cells (with <code>+0.47&nbsp;m</code> bias where present) and leaves calm ocean cells as <code>NaN</code>, whereas ERA5 fills every ocean cell. Zeroing missing ocean wind-sea and partition cells at initialization (<code>zero_missing_ocean=True</code>) cut overall SFNO bias by 20.4% (<code>+0.261&nbsp;m &rarr; +0.208&nbsp;m</code>), and fine-tuning directly on operational GFS initializations is the cleanest path to closing the rest of the gap.
+        </div>
+
+        <h2>6. Deployment, limitations, and next steps</h2>
+        <p>
+            NOAA GFS-Wave stays the default model across OpenSwells because its 1/6&deg; global composite and ~4&nbsp;km NWPS nearshore SWAN domains still give sharper coastal detail and a 16-day horizon. You can switch to <strong>SFNO</strong> anytime from the Model dropdown on the <a href="/map">map</a>, any surf spot page, or the live report on the home page.
+        </p>
+        <ul>
+            <li><strong>Drop-in pipeline integration:</strong> <code>pipeline/sfno_forecast.py</code> runs inference on CPU and emits the exact same Web Mercator WebP heatmaps, <code>OSB1</code> swell/wind bundles, and <code>spot_forecasts.json.gz</code> series as the NOAA pipeline, so the map, swell-flow particles, and condition classifier work unchanged.</li>
+            <li><strong>Known limitations:</strong> At 1&deg; spacing (~110&nbsp;km), SFNO captures basin-scale storm generation and swell propagation well, but cannot resolve narrow island shadowing, headlands, or nearshore refraction; horizon is currently 7 days in 6-hour steps (interpolated to hourly on spot charts).</li>
+            <li><strong>Next steps:</strong> Fine-tuning on operational GFS-Wave analyses to remove the small-sea initialization bias, scaling to 0.25&deg; resolution, adding global satellite altimetry and CDIP directional-spectrum verification, and training a nearshore downscaler conditioned on high-resolution beach exposure.</li>
+        </ul>
+
+        <div class="paper-actions">
+            <a href="/map?model=sfno" class="cta-button">Try SFNO on the map &rarr;</a>
+            <a href="/" class="ghost-button">Back to home</a>
+        </div>
+    </article>
+
+    <footer class="site-footer">
+        <div class="site-footer-inner">
+            <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;">
+                <span style="display:inline-flex;align-items:center;gap:6px;color:#d5d7dc;font-weight:500;">
+                    <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 20c4 0 4-4 8-4s4 4 8 4 4-4 8-4" fill="none" stroke="#3b82f6" stroke-width="3.5" stroke-linecap="round"/></svg>
+                    OpenSwells
+                </span>
+                <a href="/map">Map</a>
+                <a href="/surf-forecasts">Spots</a>
+                <a href="/el-nino">El Ni&ntilde;o</a>
+                <a href="/about">About</a>
+                <a href="https://github.com/open-swells/open-swells-app">GitHub</a>
+            </div>
+            <span>ERA5 reanalysis &amp; NOAA NDBC verification</span>
+        </div>
+    </footer>
+
+    <script>
+    (function () {
+        const LEADS = [6, 12, 18, 24, 30, 36, 42, 48, 54, 60, 66, 72, 78, 84, 90, 96, 102, 108, 114, 120, 126, 132, 138, 144, 150, 156, 162, 168];
+
+        function bindHover(hitId, lineId, readoutId, series) {
+            const hit = document.getElementById(hitId);
+            const line = document.getElementById(lineId);
+            const readout = document.getElementById(readoutId);
+            if (!hit || !line || !readout) return;
+            const defaultText = readout.textContent;
+            const svg = hit.ownerSVGElement;
+
+            hit.addEventListener('pointermove', (e) => {
+                const rect = svg.getBoundingClientRect();
+                const svgX = ((e.clientX - rect.left) / rect.width) * 720;
+                const frac = Math.min(Math.max((svgX - 52) / 644, 0), 1);
+                const idx = Math.round(frac * (LEADS.length - 1));
+                const lead = LEADS[idx];
+                const px = 52 + (lead - 6) / 162 * 644;
+                line.setAttribute('x1', px.toFixed(1));
+                line.setAttribute('x2', px.toFixed(1));
+                line.style.display = '';
+                const parts = series.map(s => `<span style="color:${s.color}">${s.label} ${s.values[idx].toFixed(3)}m</span>`);
+                readout.innerHTML = `<strong style="color:#fff">${lead}h</strong> &middot; ` + parts.join(' &middot; ');
+            });
+            hit.addEventListener('pointerleave', () => {
+                line.style.display = 'none';
+                readout.textContent = defaultText;
+            });
+        }
+
+        bindHover('era5Hit', 'era5HoverLine', 'era5Readout', [
+            { label: 'SFNO v2 S2', color: '#60a5fa', values: [0.078, 0.089, 0.099, 0.104, 0.114, 0.116, 0.120, 0.124, 0.130, 0.133, 0.136, 0.141, 0.147, 0.151, 0.154, 0.159, 0.164, 0.168, 0.170, 0.174, 0.178, 0.180, 0.182, 0.185, 0.188, 0.190, 0.190, 0.193] },
+            { label: 'SFNO v1 S2', color: '#e2b86b', values: [0.087, 0.101, 0.114, 0.122, 0.135, 0.139, 0.145, 0.149, 0.156, 0.159, 0.162, 0.165, 0.171, 0.172, 0.174, 0.177, 0.181, 0.182, 0.184, 0.186, 0.190, 0.190, 0.192, 0.194, 0.197, 0.197, 0.199, 0.201] },
+            { label: 'SFNO v2 S1', color: '#e06c75', values: [0.079, 0.094, 0.117, 0.152, 0.196, 0.242, 0.284, 0.327, 0.362, 0.396, 0.423, 0.452, 0.475, 0.499, 0.518, 0.540, 0.557, 0.576, 0.590, 0.607, 0.618, 0.632, 0.641, 0.653, 0.660, 0.669, 0.674, 0.683] },
+        ]);
+
+        bindHover('buoyHit', 'buoyHoverLine', 'buoyReadout', [
+            { label: 'NOAA GFS-Wave', color: '#6fcf97', values: [0.276, 0.256, 0.243, 0.232, 0.231, 0.201, 0.188, 0.210, 0.263, 0.318, 0.366, 0.336, 0.321, 0.295, 0.323, 0.301, 0.356, 0.363, 0.281, 0.268, 0.325, 0.307, 0.259, 0.266, 0.320, 0.424, 0.415, 0.407] },
+            { label: 'SFNO v2', color: '#60a5fa', values: [0.330, 0.344, 0.356, 0.371, 0.391, 0.346, 0.273, 0.303, 0.382, 0.473, 0.607, 0.603, 0.483, 0.521, 0.539, 0.536, 0.624, 0.595, 0.481, 0.450, 0.456, 0.420, 0.390, 0.376, 0.420, 0.510, 0.493, 0.502] },
+            { label: 'SFNO v1', color: '#e2b86b', values: [0.315, 0.327, 0.335, 0.326, 0.340, 0.314, 0.277, 0.327, 0.400, 0.502, 0.622, 0.676, 0.592, 0.606, 0.670, 0.594, 0.621, 0.617, 0.503, 0.466, 0.480, 0.463, 0.415, 0.427, 0.479, 0.581, 0.542, 0.519] },
+        ]);
+    })();
+    </script>
+</body>
+</html>

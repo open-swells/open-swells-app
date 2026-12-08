@@ -89,6 +89,17 @@ copy_files_locally() {
     elif [ ${#contour_files[@]} -eq 0 ]; then
         echo "No metadata.json to copy from $source_path"
     fi
+
+    shopt -s nullglob
+    local model_meta
+    for model_meta in "$source_path"/models/*/metadata.json; do
+        local rel_dir="${model_meta#"$source_path/"}"
+        rel_dir="$(dirname "$rel_dir")"
+        mkdir -p "$dest_path/$rel_dir"
+        echo "Copying $rel_dir/metadata.json"
+        rsync -t "$model_meta" "$dest_path/$rel_dir/"
+    done
+    shopt -u nullglob
 }
 
 require_data_dir

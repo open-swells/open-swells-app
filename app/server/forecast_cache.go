@@ -74,6 +74,24 @@ func warmForecastCachesOnce(forecastDir string) forecastCacheWarmResult {
 	}()
 
 	wg.Wait()
+
+	// Warm any published alternate forecast models (e.g. OpenSwells SFNO)
+	// when their metadata.json is present on disk.
+	for _, m := range forecastModels {
+		if m.Default {
+			continue
+		}
+		dir := modelForecastDir(forecastDir, m.ID)
+		if currentRunBundles(dir).ForecastStart == "" {
+			continue
+		}
+		if set, err := loadSpotForecasts(dir); err == nil {
+			result.spots += len(set.Spots)
+		}
+		result.swell += warmRunBundle(dir, "swell")
+		result.wind += warmRunBundle(dir, "wind")
+	}
+
 	result.elapsed = time.Since(started)
 	return result
 }

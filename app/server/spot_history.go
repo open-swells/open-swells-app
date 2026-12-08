@@ -51,7 +51,16 @@ type spotHistory struct {
 var spotHistoryMu sync.Mutex
 
 func spotHistoryPath(staticDir string) string {
-	return filepath.Join(filepath.Dir(filepath.Clean(staticDir)), spotHistoryFile)
+	clean := filepath.Clean(staticDir)
+	parent := filepath.Dir(clean)
+	if filepath.Base(parent) == "models" {
+		modelID := filepath.Base(clean)
+		// Keep alternate model histories beside the root forecast directory,
+		// never inside the publicly served /static/ tree.
+		root := filepath.Dir(filepath.Dir(parent))
+		return filepath.Join(root, "spot_forecast_history_"+modelID+".json.gz")
+	}
+	return filepath.Join(parent, spotHistoryFile)
 }
 
 // readSpotHistory returns nil when there is no usable history.
