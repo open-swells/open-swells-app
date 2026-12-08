@@ -91,7 +91,7 @@
             </div>
             <div class="favorite-actions">
                 {{if $.Detailed}}
-                <button onclick="openForecast('{{.ID}}')" class="link-button open-button">Open <svg class="action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg></button>
+                <a href="/forecast/{{.ID}}" target="_top" class="link-button open-button" aria-label="Open full forecast for {{.Name}}">Open <svg class="action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg></a>
                 {{else}}
                 <button onclick="showFavoriteOnMap('buoy', '{{.ID}}', {{.Longitude}}, {{.Latitude}})" class="link-button">Show on map</button>
                 <a href="/forecast/{{.ID}}" target="_top" class="link-button full-forecast-link" title="Open full forecast" aria-label="Open full forecast for {{.Name}}">
@@ -113,7 +113,7 @@
             <section class="favorite-outlook" data-outlook="buoy" data-buoy-outlook data-station="{{.ID}}" data-href="/forecast/{{.ID}}" data-hourly-heights="{{range .Forecast.Forecast}}{{.PrimaryWaveHeight}} {{end}}" data-hourly-times="{{range .Forecast.Forecast}}{{.Time.UnixMilli}} {{end}}">
                 <div class="swell-strip">
                     <div class="strip-head"><span class="strip-title">Swell &middot; wind &middot; 16 day outlook</span><span class="strip-readout" data-strip-readout></span></div>
-                    <div data-strip aria-label="16-day swell height and wind speed; select a day to open it"></div>
+                    <div data-strip aria-label="16-day swell height and wind speed; select a day to highlight it"></div>
                     <div class="strip-hover-line" aria-hidden="true"></div>
                     <div class="strip-panel-tooltip" role="tooltip"></div>
                 </div>
@@ -141,10 +141,10 @@
             </div>
             <div class="favorite-actions">
                 {{if $.Detailed}}
-                <button onclick="openSpot('{{.ID}}')" class="link-button open-button">Open <svg class="action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg></button>
+                <a href="/surf-spots/{{.ID}}{{$.ModelQuery}}" target="_top" class="link-button open-button" aria-label="Open full forecast for {{.Name}}">Open <svg class="action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg></a>
                 {{else}}
                 <button onclick="showFavoriteOnMap('spot', '{{.ID}}', {{.Longitude}}, {{.Latitude}})" class="link-button">Show on map</button>
-                <a href="/surf-spots/{{.ID}}" target="_top" class="link-button full-forecast-link" title="Open full forecast" aria-label="Open full forecast for {{.Name}}">
+                <a href="/surf-spots/{{.ID}}{{$.ModelQuery}}" target="_top" class="link-button full-forecast-link" title="Open full forecast" aria-label="Open full forecast for {{.Name}}">
                     <svg class="action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 3h7v7M10 14 21 3M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"/></svg>
                 </a>
                 {{end}}
@@ -179,15 +179,15 @@
             </section>
         </div>
             {{if and $.Detailed (gt (len .Summary) 0)}}
-            <section class="favorite-outlook" data-outlook="spot" data-spot-outlook data-station="{{.ID}}" data-href="/surf-spots/{{.ID}}" data-hourly-heights="{{range .Forecast.Forecast}}{{.PrimaryWaveHeight}} {{end}}" data-hourly-times="{{range .Forecast.Forecast}}{{.Time.UnixMilli}} {{end}}">
+            <section class="favorite-outlook" data-outlook="spot" data-spot-outlook data-station="{{.ID}}" data-href="/surf-spots/{{.ID}}{{$.ModelQuery}}" data-hourly-heights="{{range .Forecast.Forecast}}{{.PrimaryWaveHeight}} {{end}}" data-hourly-times="{{range .Forecast.Forecast}}{{.Time.UnixMilli}} {{end}}">
                 <div class="swell-strip">
                     <div class="strip-head"><span class="strip-title">Surf &middot; conditions &middot; 16 day outlook</span><span class="strip-readout" data-strip-readout></span></div>
-                    <div data-strip aria-label="16-day surf height and conditions; select a day to open it"></div>
+                    <div data-strip aria-label="16-day surf height and conditions; select a day to highlight it"></div>
                     <div class="strip-hover-line" aria-hidden="true"></div>
                     <div class="strip-panel-tooltip" role="tooltip"></div>
                 </div>
                 <div class="forecast-days">
-                    {{range .Summary}}<a class="forecastcard" href="/surf-spots/{{$id}}?day={{.Date}}" data-date="{{.Date}}"><div class="fc-day">{{.DateAbv}}</div><div class="fc-height" data-u="surf">{{.WaveHeight}}</div><div class="fc-cond" style="color: {{template "condcolor" .Condition}};">{{.Condition}}</div></a>{{end}}
+                    {{range .Summary}}<a class="forecastcard" href="/surf-spots/{{$id}}{{$.SpotDayQuery}}{{.Date}}" data-date="{{.Date}}"><div class="fc-day">{{.DateAbv}}</div><div class="fc-height" data-u="surf">{{.WaveHeight}}</div><div class="fc-cond" style="color: {{template "condcolor" .Condition}};">{{.Condition}}</div></a>{{end}}
                 </div>
                 <script type="application/json" data-outlook-hours>{{json .Outlook}}</script>
             </section>

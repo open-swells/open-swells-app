@@ -187,6 +187,7 @@ function attachOutlook(el: HTMLElement): { redraw: () => void; observer: ResizeO
 
   const todayKey = outlookDayKey(Date.now());
   const dayKeys: string[] = [];
+  const cards: HTMLElement[] = [];
   el.querySelectorAll<HTMLElement>('.forecastcard[data-date]').forEach((card) => {
     const d = card.dataset.date || '';
     if (d < todayKey || dayKeys.length >= OUTLOOK_MAX_DAYS) {
@@ -194,9 +195,23 @@ function attachOutlook(el: HTMLElement): { redraw: () => void; observer: ResizeO
       return;
     }
     dayKeys.push(d);
-    card.classList.toggle('selectedforecast', d === todayKey);
+    cards.push(card);
   });
   if (!dayKeys.length) return null;
+
+  // The selected day is highlighted on the strip and its card; picking a
+  // day (on the strip or a card) moves the highlight rather than opening
+  // a forecast popup.
+  let selectedKey = dayKeys.includes(todayKey) ? todayKey : dayKeys[0];
+  const markSelectedCard = () => {
+    cards.forEach((card) => {
+      const on = card.dataset.date === selectedKey;
+      card.classList.toggle('selectedforecast', on);
+      if (on) card.setAttribute('aria-current', 'date');
+      else card.removeAttribute('aria-current');
+    });
+  };
+  markSelectedCard();
 
   const domainStart = outlookDayStart(dayKeys[0]);
   const domainEnd = outlookDayStart(dayKeys[dayKeys.length - 1], 1);
@@ -283,8 +298,20 @@ function attachOutlook(el: HTMLElement): { redraw: () => void; observer: ResizeO
     if (pts.length < 2) return;
 
     const peak = pts.reduce((a, b) => (b.ft > a.ft ? b : a));
-    const idleReadout = 'Select a day for hourly detail';
-    if (readout) readout.textContent = idleReadout;
+    const selStart = outlookDayStart(selectedKey);
+    const selEnd = outlookDayStart(selectedKey, 1);
+    const inSelected = (point: { t: Date }) => point.t >= selStart && point.t < selEnd;
+    const selPts = pts.filter(inSelected);
+    const selPeak = selPts.length ? selPts.reduce((a, b) => (b.ft > a.ft ? b : a)) : null;
+    const selConds = conds.filter(inSelected);
+    const selBest = selConds.length ? selConds.reduce((a, b) => (b.score > a.score ? b : a)) : null;
+    const idleReadout = selPeak
+      ? `${stripDayFmt(selStart)} · up to ${selPeak.label}${selBest ? ` · ${selBest.rating}` : ''}`
+      : 'Select a day to highlight it';
+    if (readout) {
+      readout.textContent = idleReadout;
+      readout.style.color = '';
+    }
 
     host.innerHTML = '';
     const width = host.clientWidth;
@@ -330,15 +357,14 @@ function attachOutlook(el: HTMLElement): { redraw: () => void; observer: ResizeO
     grad.append('stop').attr('offset', '0%').attr('stop-color', CHART.linePrimary).attr('stop-opacity', 0.45);
     grad.append('stop').attr('offset', '100%').attr('stop-color', CHART.linePrimary).attr('stop-opacity', 0.02);
 
-    if (dayKeys[0] === todayKey) {
-      svg
-        .append('rect')
-        .attr('x', 0)
-        .attr('width', Math.max(0, x(outlookDayStart(todayKey, 1))))
-        .attr('y', swTop - 6)
-        .attr('height', gridBase - swTop + 6)
-        .attr('fill', 'rgba(29, 78, 216, 0.24)');
-    }
+    svg
+      .append('rect')
+      .attr('class', 'strip-selected-day')
+      .attr('x', x(selStart))
+      .attr('width', Math.max(0, x(selEnd) - x(selStart)))
+      .attr('y', swTop - 6)
+      .attr('height', gridBase - swTop + 6)
+      .attr('fill', 'rgba(29, 78, 216, 0.24)');
 
     const labelStep = width < 520 ? 4 : 2;
     dayKeys
@@ -493,18 +519,8 @@ function attachOutlook(el: HTMLElement): { redraw: () => void; observer: ResizeO
       .attr('pointer-events', 'all')
       .style('cursor', 'pointer')
       .on('click', (event: MouseEvent) => {
-        const p = pts[bisect(pts, x.invert(d3.pointer(event)[0]))];
-        const dayKey = outlookDayKey(p.t.getTime());
-        const station = el.dataset.station;
-        if (station && isSpot && window.openSpot) {
-          window.openSpot(station, '', dayKey);
-          return;
-        }
-        if (station && !isSpot && window.openForecast) {
-          window.openForecast(station, '', dayKey);
-          return;
-        }
-        if (el.dataset.href) window.location.assign(`${el.dataset.href}?day=${dayKey}`);
+        const t = x.invert(d3.pointer(event)[0]);
+        selectDay(outlookDayKey(t.getTime()), true);
       })
       .on('pointerdown pointermove', (event: PointerEvent) => {
         const [mx] = d3.pointer(event);
@@ -559,6 +575,33 @@ function attachOutlook(el: HTMLElement): { redraw: () => void; observer: ResizeO
         }
       });
   }
+
+  function selectDay(key: string, fromStrip = false) {
+    if (!dayKeys.includes(key)) return;
+    if (key !== selectedKey) {
+      selectedKey = key;
+      markSelectedCard();
+      build();
+    }
+    if (fromStrip) {
+      const card = cards.find((c) => c.dataset.date === key);
+      const days = card?.parentElement;
+      if (card && days && days.scrollWidth > days.clientWidth) {
+        const offset = card.getBoundingClientRect().left - days.getBoundingClientRect().left;
+        days.scrollTo({ left: days.scrollLeft + offset - (days.clientWidth - card.offsetWidth) / 2, behavior: 'smooth' });
+      }
+    }
+  }
+
+  // Plain clicks on a day card select that day; modified clicks still
+  // follow the card's link to the full forecast.
+  el.querySelector<HTMLElement>('.forecast-days')?.addEventListener('click', (event) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+    const card = (event.target as HTMLElement).closest<HTMLElement>('.forecastcard[data-date]');
+    if (!card?.dataset.date) return;
+    event.preventDefault();
+    selectDay(card.dataset.date);
+  });
 
   build();
 

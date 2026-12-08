@@ -4,9 +4,17 @@ import { appStore, buildSearchDirectory } from '../store/appStore';
 import { navigate, route } from '../store/router';
 import { OptionsMenu } from './OptionsMenu';
 import { ViewSwitch } from './ViewSwitch';
+import type { ForecastModelInfo } from '../types';
 
 type FilterType = 'all' | 'buoy' | 'spot';
 type SortOrder = 'default' | 'name';
+
+// Compact option text so the picker fits beside "Add location" on phones;
+// the full model name stays on the option's title.
+function modelLabel(m: ForecastModelInfo) {
+  const name = m.id === 'noaa' ? 'GFS-Wave' : m.shortName || m.name;
+  return m.available === false ? `${name} (unavailable)` : name;
+}
 
 export function FavoritesView(props: { active: boolean }) {
   const [filterType, setFilterType] = createSignal<FilterType>('all');
@@ -207,13 +215,26 @@ export function FavoritesView(props: { active: boolean }) {
               <Show when={appStore.authEnabled()}>
                 <button
                   type="button"
-                  class={`button fav-button profile-button ${appStore.user() ? 'is-user' : ''}`}
+                  class={`button fav-button profile-button ${appStore.user() ? 'is-user' : 'is-guest'}`}
+                  aria-label={appStore.user() ? 'Account' : 'Sign in'}
+                  title={appStore.user() ? 'Account' : 'Sign in'}
                   onClick={() => {
                     if (appStore.user()) setUserMenuOpen((v) => !v);
                     else appStore.setSignInModalOpen(true);
                   }}
                 >
-                  <Show when={appStore.user()} fallback="Sign in">
+                  <Show
+                    when={appStore.user()}
+                    fallback={
+                      <>
+                        <svg class="profile-guest-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+                          <circle cx="12" cy="8" r="3.5" />
+                          <path d="M5 20c1.2-3.6 3.9-5.5 7-5.5s5.8 1.9 7 5.5" />
+                        </svg>
+                        <span class="profile-guest-label">Sign in</span>
+                      </>
+                    }
+                  >
                     {(u) => (
                       <Show when={u().photoURL} fallback="Account">
                         <img src={u().photoURL!} alt="Profile" class="w-6 h-6 rounded-full" />
@@ -255,137 +276,162 @@ export function FavoritesView(props: { active: boolean }) {
             }
           >
             <section>
-              <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
-                <div class="flex flex-wrap items-center gap-3">
-                  <p id="favoriteCount" class="mono text-[11px] uppercase tracking-wide text-[#a6aab2]">
-                    <Show
-                      when={appStore.authReady()}
-                      fallback="Loading saved locations…"
-                    >
-                      <Show
-                        when={appStore.user()}
-                        fallback="Sign in to load saved locations"
-                      >
+              <div class="favorites-toolbar">
+                <div class="favorites-toolbar-left">
+                  <p id="favoriteCount" class="mono text-[11px] uppercase tracking-wide text-[#a6aab2] truncate">
+                    <Show when={appStore.authReady()} fallback="Loading saved locations…">
+                      <Show when={appStore.user()} fallback="Sign in to load saved locations">
                         <Show
                           when={!appStore.summaryLoading() || appStore.summaryHtml()}
                           fallback="Loading saved locations…"
                         >
-                          {totalCount()} saved {totalCount() === 1 ? 'location' : 'locations'}
+                          {totalCount()} saved
+                          <span class="favorite-count-noun"> {totalCount() === 1 ? 'location' : 'locations'}</span>
                         </Show>
                       </Show>
                     </Show>
                   </p>
 
                   <Show when={appStore.user() && totalCount() > 0}>
-                    <div id="favoritesFilters" class="relative">
-                      <div class="favorites-filter desktop-favorites-filter" role="group" aria-label="Filter saved locations">
-                        <button
-                          id="filterBuoys"
-                          class="favorites-filter-button is-buoy"
-                          type="button"
-                          aria-pressed={filterType() === 'buoy' ? 'true' : 'false'}
-                          aria-controls="favoritesGrid"
-                          onClick={() => toggleFilter('buoy')}
-                        >
-                          Buoys <span class="mono text-[9px]">{appStore.userBuoys().length}</span>
-                        </button>
-                        <button
-                          id="filterBeaches"
-                          class="favorites-filter-button is-beach"
-                          type="button"
-                          aria-pressed={filterType() === 'spot' ? 'true' : 'false'}
-                          aria-controls="favoritesGrid"
-                          onClick={() => toggleFilter('spot')}
-                        >
-                          Beaches <span class="mono text-[9px]">{appStore.userSpots().length}</span>
-                        </button>
-                      </div>
-
-                      <div ref={mobileFilterRef} class="mobile-favorites-filter">
-                        <button
-                          id="mobileFilterTrigger"
-                          class={`mobile-filter-trigger ${activeFilterCount() > 0 ? 'has-filters' : ''}`}
-                          type="button"
-                          aria-expanded={mobileFilterOpen() ? 'true' : 'false'}
-                          aria-controls="mobileFavoritesFilterMenu"
-                          aria-label={
-                            activeFilterCount()
-                              ? `Filter and sort saved locations, ${activeFilterCount()} active`
-                              : 'Filter and sort saved locations'
-                          }
-                          onClick={() => setMobileFilterOpen((v) => !v)}
-                        >
-                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                            <path d="M4 6h16M7 12h10M10 18h4" />
-                          </svg>
-                          <span class="mobile-filter-count">{activeFilterCount()}</span>
-                        </button>
-                        <div id="mobileFavoritesFilterMenu" class="mobile-filter-menu" hidden={!mobileFilterOpen()}>
-                          <div class="mobile-filter-menu-head">
-                            <span class="text-[11px] font-semibold text-white">Filter favorites</span>
-                            <button class="mobile-filter-clear" type="button" onClick={clearFilters}>
-                              Reset
-                            </button>
-                          </div>
-                          <div class="mobile-filter-section">
-                            <span class="mobile-filter-label">Location type</span>
-                            <div class="mobile-filter-options" role="group" aria-label="Location type">
-                              <button
-                                class="mobile-filter-option"
-                                type="button"
-                                aria-pressed={filterType() === 'all' ? 'true' : 'false'}
-                                onClick={() => setFilterType('all')}
-                              >
-                                All
-                              </button>
-                              <button
-                                class="mobile-filter-option option-buoy"
-                                type="button"
-                                aria-pressed={filterType() === 'buoy' ? 'true' : 'false'}
-                                onClick={() => toggleFilter('buoy')}
-                              >
-                                Buoys <span class="mono text-[9px]">{appStore.userBuoys().length}</span>
-                              </button>
-                              <button
-                                class="mobile-filter-option option-beach"
-                                type="button"
-                                aria-pressed={filterType() === 'spot' ? 'true' : 'false'}
-                                onClick={() => toggleFilter('spot')}
-                              >
-                                Beaches <span class="mono text-[9px]">{appStore.userSpots().length}</span>
-                              </button>
-                            </div>
-                          </div>
-                          <div class="mobile-filter-section">
-                            <span class="mobile-filter-label">Order</span>
-                            <div class="mobile-filter-options sort-options" role="group" aria-label="Sort saved locations">
-                              <button
-                                class="mobile-filter-option"
-                                type="button"
-                                aria-pressed={sortOrder() === 'default' ? 'true' : 'false'}
-                                onClick={() => setSortOrder('default')}
-                              >
-                                Saved order
-                              </button>
-                              <button
-                                class="mobile-filter-option"
-                                type="button"
-                                aria-pressed={sortOrder() === 'name' ? 'true' : 'false'}
-                                onClick={() => setSortOrder('name')}
-                              >
-                                Name A–Z
-                              </button>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
+                    <div class="favorites-filter desktop-favorites-filter" role="group" aria-label="Filter saved locations">
+                      <button
+                        id="filterBuoys"
+                        class="favorites-filter-button is-buoy"
+                        type="button"
+                        aria-pressed={filterType() === 'buoy' ? 'true' : 'false'}
+                        aria-controls="favoritesGrid"
+                        onClick={() => toggleFilter('buoy')}
+                      >
+                        Buoys <span class="mono text-[9px]">{appStore.userBuoys().length}</span>
+                      </button>
+                      <button
+                        id="filterBeaches"
+                        class="favorites-filter-button is-beach"
+                        type="button"
+                        aria-pressed={filterType() === 'spot' ? 'true' : 'false'}
+                        aria-controls="favoritesGrid"
+                        onClick={() => toggleFilter('spot')}
+                      >
+                        Beaches <span class="mono text-[9px]">{appStore.userSpots().length}</span>
+                      </button>
                     </div>
                   </Show>
                 </div>
 
-                <button type="button" class="button fav-button shrink-0 whitespace-nowrap" onClick={openSearch}>
-                  <span class="text-base leading-none">+</span> Add location
-                </button>
+                <div class="favorites-toolbar-right">
+                  <Show when={appStore.user() && totalCount() > 0}>
+                    <div ref={mobileFilterRef} class="mobile-favorites-filter">
+                      <button
+                        id="mobileFilterTrigger"
+                        class={`mobile-filter-trigger ${activeFilterCount() > 0 ? 'has-filters' : ''}`}
+                        type="button"
+                        aria-expanded={mobileFilterOpen() ? 'true' : 'false'}
+                        aria-controls="mobileFavoritesFilterMenu"
+                        aria-label={
+                          activeFilterCount()
+                            ? `Filter and sort saved locations, ${activeFilterCount()} active`
+                            : 'Filter and sort saved locations'
+                        }
+                        onClick={() => setMobileFilterOpen((v) => !v)}
+                      >
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                          <path d="M4 6h16M7 12h10M10 18h4" />
+                        </svg>
+                        <span class="mobile-filter-count">{activeFilterCount()}</span>
+                      </button>
+                      <div id="mobileFavoritesFilterMenu" class="mobile-filter-menu" hidden={!mobileFilterOpen()}>
+                        <div class="mobile-filter-menu-head">
+                          <span class="mobile-filter-label">Show</span>
+                          <Show when={activeFilterCount() > 0}>
+                            <button class="mobile-filter-clear" type="button" onClick={clearFilters}>
+                              Reset
+                            </button>
+                          </Show>
+                        </div>
+                        <div class="mobile-filter-options" role="group" aria-label="Location type">
+                          <button
+                            class="mobile-filter-option"
+                            type="button"
+                            aria-pressed={filterType() === 'all' ? 'true' : 'false'}
+                            onClick={() => setFilterType('all')}
+                          >
+                            All
+                          </button>
+                          <button
+                            class="mobile-filter-option option-buoy"
+                            type="button"
+                            aria-pressed={filterType() === 'buoy' ? 'true' : 'false'}
+                            onClick={() => toggleFilter('buoy')}
+                          >
+                            Buoys
+                          </button>
+                          <button
+                            class="mobile-filter-option option-beach"
+                            type="button"
+                            aria-pressed={filterType() === 'spot' ? 'true' : 'false'}
+                            onClick={() => toggleFilter('spot')}
+                          >
+                            Beaches
+                          </button>
+                        </div>
+                        <span class="mobile-filter-label mobile-filter-label-gap">Order</span>
+                        <div class="mobile-filter-options sort-options" role="group" aria-label="Sort saved locations">
+                          <button
+                            class="mobile-filter-option"
+                            type="button"
+                            aria-pressed={sortOrder() === 'default' ? 'true' : 'false'}
+                            onClick={() => setSortOrder('default')}
+                          >
+                            Saved
+                          </button>
+                          <button
+                            class="mobile-filter-option"
+                            type="button"
+                            aria-pressed={sortOrder() === 'name' ? 'true' : 'false'}
+                            onClick={() => setSortOrder('name')}
+                          >
+                            A–Z
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </Show>
+
+                  <Show when={appStore.user()}>
+                    <label class="model-select-wrap favorites-model-picker" title="Wave model for beach forecasts">
+                      <span class="model-select-label">Model</span>
+                      <select
+                        class="model-select"
+                        aria-label="Forecast model"
+                        value={appStore.forecastModel()}
+                        onChange={(e) => appStore.setForecastModel(e.currentTarget.value)}
+                      >
+                        <For each={appStore.forecastModels()}>
+                          {(m) => (
+                            <option
+                              value={m.id}
+                              disabled={m.available === false && m.id !== appStore.forecastModel()}
+                              selected={m.id === appStore.forecastModel()}
+                              title={m.name}
+                            >
+                              {modelLabel(m)}
+                            </option>
+                          )}
+                        </For>
+                      </select>
+                      <svg class="model-select-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6" />
+                      </svg>
+                    </label>
+                  </Show>
+
+                  <button type="button" class="button fav-button add-location-button" onClick={openSearch} aria-label="Add location">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                      <path d="M12 5v14M5 12h14" />
+                    </svg>
+                    <span class="add-location-label">Add location</span>
+                  </button>
+                </div>
               </div>
 
               <Show when={appStore.authReady() && !appStore.user()}>
@@ -415,20 +461,8 @@ export function FavoritesView(props: { active: boolean }) {
               <div
                 id="favoritesGrid"
                 ref={gridRef}
+                class={appStore.summaryLoading() && appStore.summaryHtml() ? 'is-refreshing' : ''}
                 style={{ display: appStore.user() && appStore.summaryHtml() ? 'block' : 'none' }}
-                onClick={(e) => {
-                  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
-                  const card = (e.target as HTMLElement).closest<HTMLAnchorElement>('a.forecastcard[data-date]');
-                  if (!card) return;
-                  const outlook = card.closest<HTMLElement>('[data-outlook]');
-                  const station = outlook?.dataset.station;
-                  const kind = outlook?.dataset.outlook;
-                  const day = card.dataset.date;
-                  if (!station || !kind) return;
-                  e.preventDefault();
-                  if (kind === 'spot') appStore.openSpot(station, '', day);
-                  else appStore.openForecast(station, '', day);
-                }}
               />
 
               <Show when={filterEmptyMsg()}>
@@ -444,30 +478,17 @@ export function FavoritesView(props: { active: boolean }) {
         <Show when={searchOpen()}>
           <div
             id="searchModal"
-            class="fixed inset-0 z-40 flex bg-black/65 backdrop-blur-[5px] items-start justify-center pt-[10vh] sm:pt-[14vh] px-3"
+            class="location-search-backdrop"
             role="dialog"
             aria-modal="true"
-            aria-labelledby="searchTitle"
+            aria-label="Add location"
             onClick={(e) => {
               if (e.target === e.currentTarget) closeSearch();
             }}
           >
-            <div class="surface surface-float w-full max-w-2xl max-h-[76vh] flex flex-col overflow-hidden shadow-2xl">
-              <div class="h-12 px-4 border-b border-[#2f3137] flex items-center justify-between shrink-0">
-                <div>
-                  <h2 id="searchTitle" class="text-sm font-semibold text-white">
-                    Add location
-                  </h2>
-                  <p class="text-[10px] text-[#a6aab2]">Buoys and surf spots</p>
-                </div>
-                <button type="button" class="icon-button close-button" onClick={closeSearch} aria-label="Close search">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="m18 6-12 12M6 6l12 12" />
-                  </svg>
-                </button>
-              </div>
-              <label class="h-12 flex items-center border-b border-[#2f3137] focus-within:bg-[#1f2026] shrink-0">
-                <svg class="ml-4 shrink-0 text-[#a6aab2]" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <div class="location-search surface surface-float">
+              <label class="location-search-field">
+                <svg class="shrink-0 text-[#a6aab2]" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <circle cx="11" cy="11" r="7" />
                   <path d="m20 20-3.5-3.5" />
                 </svg>
@@ -476,26 +497,23 @@ export function FavoritesView(props: { active: boolean }) {
                   ref={searchInputRef}
                   type="search"
                   autocomplete="off"
+                  enterkeyhint="search"
+                  aria-label="Search buoys and surf spots"
                   value={searchQuery()}
                   onInput={(e) => setSearchQuery(e.currentTarget.value)}
-                  class="w-full h-full px-3 bg-transparent outline-none text-[13px] text-white placeholder-[#8b9099]"
-                  placeholder="Search by beach, region, buoy name, or station ID"
+                  placeholder="Add a beach or buoy"
                 />
-                <kbd class="mono mr-4 text-[9px] text-[#8b9099]">ESC</kbd>
+                <button type="button" class="location-search-close" onClick={closeSearch} aria-label="Close search">
+                  <span class="location-search-esc mono">ESC</span>
+                  <svg class="location-search-x" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="m18 6-12 12M6 6l12 12" />
+                  </svg>
+                </button>
               </label>
-              <div class="h-9 px-4 border-b border-[#2f3137] flex items-center justify-between shrink-0">
-                <span class="text-[10px] font-semibold uppercase tracking-wide text-[#a6aab2]">Results</span>
-                <span class="mono text-[10px] text-[#8b9099]">
-                  <Show when={!appStore.catalogError()} fallback="Unavailable">
-                    <Show when={appStore.catalogLoaded()} fallback="Loading directory…">
-                      {searchQuery().trim()
-                        ? `${searchMatches().length}${searchMatches().length === 40 ? '+' : ''} matches`
-                        : `${directory().length} locations`}
-                    </Show>
-                  </Show>
-                </span>
-              </div>
-              <div class="px-4 overflow-y-auto overscroll-contain">
+              <div class="location-search-results">
+                <Show when={!appStore.catalogLoaded() && !appStore.catalogError()}>
+                  <div class="py-10 text-center text-xs text-[#a6aab2]">Loading…</div>
+                </Show>
                 <Show when={appStore.catalogError()}>
                   <div class="py-10 text-center text-xs text-[#a6aab2]">
                     Could not load the location directory. Try again shortly.
@@ -515,17 +533,15 @@ export function FavoritesView(props: { active: boolean }) {
                         ? `/forecast/${encodeURIComponent(item.id)}`
                         : `/surf-spots/${encodeURIComponent(item.id)}`;
                     return (
-                      <div class="search-row items-center gap-4 py-3">
-                        <a href={href()} class="min-w-0 group">
-                          <div class="flex items-center gap-2">
-                            <span class={`location-badge ${item.type === 'buoy' ? 'location-badge-buoy' : 'location-badge-beach'}`}>
+                      <div class="search-row">
+                        <a href={href()} class="search-row-main">
+                          <span class="search-row-name">{item.name}</span>
+                          <span class="search-row-meta">
+                            <span class={`search-row-kind ${item.type === 'buoy' ? 'is-buoy' : 'is-beach'}`}>
                               {item.type === 'buoy' ? 'Buoy' : 'Beach'}
                             </span>
-                            <span class="mono text-[10px] text-[#8b9099] truncate">{item.meta}</span>
-                          </div>
-                          <div class="mt-1 text-[13px] font-medium text-[#edeef1] group-hover:text-white truncate">
-                            {item.name}
-                          </div>
+                            <span class="truncate">{item.meta}</span>
+                          </span>
                         </a>
                         <button
                           type="button"

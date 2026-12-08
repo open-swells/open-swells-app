@@ -1,6 +1,7 @@
 import { createSignal } from 'solid-js';
 import type {
   BuoyItem,
+  ForecastModelInfo,
   FirebaseUser,
   MapFocusTarget,
   ModalForecastState,
@@ -92,6 +93,31 @@ const [userSpots, setUserSpots] = createSignal<string[]>([]);
 const [favoritesLoaded, setFavoritesLoaded] = createSignal(false);
 
 // Cached server-rendered detailed favorites HTML so Map <-> Favorites is instant
+// --- Forecast model (drives spot outlooks on Favorites) ---
+const FALLBACK_MODELS: ForecastModelInfo[] = [
+  { id: 'noaa', name: 'NOAA GFS-Wave', default: true, available: true },
+  { id: 'sfno', name: 'SFNO', default: false },
+];
+const forecastModels = (): ForecastModelInfo[] =>
+  window.__OPENSWELLS_CONFIG__?.models?.length ? window.__OPENSWELLS_CONFIG__.models : FALLBACK_MODELS;
+const initialModel = () => {
+  if (typeof window === 'undefined') return 'noaa';
+  const requested = new URLSearchParams(window.location.search).get('model') || window.__OPENSWELLS_CONFIG__?.selectedModel || 'noaa';
+  return forecastModels().some((m) => m.id === requested) ? requested : 'noaa';
+};
+const [forecastModel, setForecastModelSignal] = createSignal<string>(initialModel());
+
+function setForecastModel(id: string) {
+  if (id === forecastModel() || !forecastModels().some((m) => m.id === id)) return;
+  setForecastModelSignal(id);
+  const url = new URL(window.location.href);
+  if (id !== 'noaa') url.searchParams.set('model', id);
+  else url.searchParams.delete('model');
+  window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
+  setSummaryDirty(true);
+  void loadFavoritesSummary(true);
+}
+
 const [summaryHtml, setSummaryHtml] = createSignal<string>('');
 const [summaryLoading, setSummaryLoading] = createSignal(false);
 const [summaryError, setSummaryError] = createSignal(false);
@@ -99,6 +125,7 @@ const [summaryDirty, setSummaryDirty] = createSignal(true);
 const [summaryVersion, setSummaryVersion] = createSignal(0);
 
 let summaryInFlight: Promise<void> | null = null;
+let summaryToken = 0;
 
 async function authFetch(url: string, options: RequestInit = {}): Promise<Response> {
   if (!window.openSwellsAuth) throw new Error('Auth not initialized');
@@ -141,16 +168,22 @@ async function loadFavoritesSummary(force = false): Promise<void> {
   setSummaryLoading(true);
   setSummaryError(false);
 
+  const model = forecastModel();
+  const token = ++summaryToken;
   const task = (async () => {
     try {
       const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
       const [favRes, sumRes] = await Promise.all([
         authFetch('/api/favorites'),
-        authFetch(`/forecast-summary?detailed=1&tz=${encodeURIComponent(tz)}`),
+        authFetch(
+          `/forecast-summary?detailed=1&tz=${encodeURIComponent(tz)}&model=${encodeURIComponent(model)}`,
+        ),
       ]);
       if (!favRes.ok || !sumRes.ok) throw new Error('Favorites request failed');
       const data = (await favRes.json()) as { buoys?: string[]; spots?: string[] };
       const html = await sumRes.text();
+      // A newer request (e.g. a model switch) owns the summary now.
+      if (token !== summaryToken) return;
       setUserBuoys(data.buoys || []);
       setUserSpots(data.spots || []);
       setFavoritesLoaded(true);
@@ -158,11 +191,14 @@ async function loadFavoritesSummary(force = false): Promise<void> {
       setSummaryDirty(false);
       setSummaryVersion((v) => v + 1);
     } catch (err) {
+      if (token !== summaryToken) return;
       console.error('Error loading favorites summary:', err);
       setSummaryError(true);
     } finally {
-      setSummaryLoading(false);
-      summaryInFlight = null;
+      if (token === summaryToken) {
+        setSummaryLoading(false);
+        summaryInFlight = null;
+      }
     }
   })();
 
@@ -351,6 +387,10 @@ export const appStore = {
 
   unitSystem,
   setUnits,
+
+  forecastModels,
+  forecastModel,
+  setForecastModel,
 
   buoys,
   spots,

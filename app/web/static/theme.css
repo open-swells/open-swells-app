@@ -565,7 +565,8 @@ body.embedded .page-close-button { display: inline-flex; }
     transition: border-color 120ms ease, background 120ms ease;
 }
 .forecastcard:hover { background: var(--hover); border-color: var(--line-strong); }
-/* on the favorites page each card is a link to that day on the full page */
+/* on the favorites page a card selects its day on the strip; its link
+   (for modified clicks) opens that day on the full page */
 a.forecastcard { display: block; color: #fff; }
 /* The selected day is the chart's subject; mark it with the accent on
    all four sides plus a top rule so it reads at a glance in a row of

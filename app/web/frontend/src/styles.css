@@ -356,8 +356,64 @@ input[type="range"] { accent-color: #2563eb; }
 .options-square { width: 32px; padding: 0; }
 .profile-button.is-user { width: 32px; padding: 0; border-color: transparent; background: transparent; box-shadow: none; }
 .profile-button.is-user:hover { border-color: transparent; background: var(--hover-tint); }
-.search-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; min-height: 64px; border-bottom: 1px solid #2f3137; }
-.search-row:last-child { border-bottom: 0; }
+.profile-guest-icon { display: none; }
+
+/* Favorites toolbar: count + filters on the left; filter menu (phones),
+   model picker and Add location on the right, always on one line. */
+.favorites-toolbar { margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.favorites-toolbar-left { min-width: 0; display: flex; align-items: center; gap: 12px; }
+.favorites-toolbar-right { flex: none; display: flex; align-items: center; gap: 8px; }
+.add-location-button { gap: 6px; white-space: nowrap; }
+.favorites-model-picker { height: 32px; }
+#favoritesGrid { transition: opacity 160ms ease; }
+#favoritesGrid.is-refreshing { opacity: .55; pointer-events: none; }
+
+/* Add location: one search field over a list of results */
+.location-search-backdrop {
+  position: fixed; inset: 0; z-index: 40;
+  display: flex; align-items: flex-start; justify-content: center;
+  padding: 14vh 12px 12px;
+  background: rgba(0, 0, 0, .6);
+  backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px);
+}
+.location-search {
+  width: 100%; max-width: 600px; max-height: 70vh;
+  display: flex; flex-direction: column; overflow: hidden;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .5);
+}
+.location-search-field {
+  flex: none; height: 52px; padding: 0 8px 0 16px;
+  display: flex; align-items: center; gap: 10px;
+  border-bottom: 1px solid #2f3137;
+}
+.location-search-field input {
+  flex: 1; min-width: 0; height: 100%;
+  background: transparent; outline: none; border: 0;
+  color: #fff; font-size: 15px;
+}
+.location-search-field input::placeholder { color: #8b9099; }
+.location-search-field input::-webkit-search-cancel-button { display: none; }
+.location-search-close {
+  flex: none; height: 30px; min-width: 30px; padding: 0 8px;
+  display: inline-grid; place-items: center;
+  color: #8b9099; border-radius: var(--radius-control);
+}
+.location-search-close:hover { color: #fff; background: var(--hover-tint); }
+.location-search-esc { font-size: 9px; letter-spacing: .04em; }
+.location-search-x { display: none; }
+.location-search-results { overflow-y: auto; overscroll-behavior: contain; padding: 4px 0; }
+.search-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px;
+  min-height: 56px; padding: 0 12px 0 16px;
+}
+.search-row:hover { background: var(--hover-tint); }
+.search-row-main { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.search-row-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #edeef1; font-size: 13px; font-weight: 500; }
+.search-row:hover .search-row-name { color: #fff; }
+.search-row-meta { min-width: 0; display: flex; align-items: center; gap: 6px; color: #8b9099; font: 10px/1.2 var(--font-mono); }
+.search-row-kind { flex: none; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+.search-row-kind.is-buoy { color: #60a5fa; }
+.search-row-kind.is-beach { color: #f4a967; }
 .location-badge { display: inline-flex; align-items: center; height: 18px; padding: 0 5px; border: 1px solid currentColor; font-size: 9px; line-height: 1; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
 .location-badge-buoy { color: #60a5fa; }
 .location-badge-beach { color: #f4a967; }
@@ -396,17 +452,18 @@ input[type="range"] { accent-color: #2563eb; }
   background: #1d4ed8; color: #fff; font: 600 9px/1 var(--font-mono);
 }
 .mobile-filter-trigger.has-filters .mobile-filter-count { display: grid; }
+/* A small dropdown anchored to the trigger's right edge, so it opens
+   inward and never widens the page. */
 .mobile-filter-menu {
-  position: absolute; top: calc(100% + 8px); left: 0; z-index: 35;
-  width: min(280px, calc(100vw - 32px)); padding: 5px;
+  position: absolute; top: calc(100% + 6px); right: 0; z-index: 35;
+  width: 208px; padding: 8px;
   background: #17181b; border: 1px solid var(--edge); border-radius: var(--radius-float);
   box-shadow: 0 18px 40px rgba(0, 0, 0, .45);
 }
 .mobile-filter-menu[hidden] { display: none; }
-.mobile-filter-menu-head { height: 36px; padding: 0 8px 0 9px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #2f3137; }
-.mobile-filter-section { padding: 10px 8px 8px; }
-.mobile-filter-section + .mobile-filter-section { border-top: 1px solid #2f3137; }
-.mobile-filter-label { display: block; margin-bottom: 7px; color: #9096a0; font-size: 9px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+.mobile-filter-menu-head { height: 18px; margin-bottom: 6px; display: flex; align-items: center; justify-content: space-between; }
+.mobile-filter-label { display: block; color: #9096a0; font-size: 9px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+.mobile-filter-label-gap { margin: 10px 0 6px; }
 .mobile-filter-options {
   display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; padding: 2px;
   background: var(--track); border: 1px solid transparent;
@@ -414,7 +471,7 @@ input[type="range"] { accent-color: #2563eb; }
 }
 .mobile-filter-options.sort-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .mobile-filter-option {
-  min-height: 30px;
+  min-height: 26px;
   display: inline-flex; align-items: center; justify-content: center; gap: 5px;
   border: 1px solid transparent; background: transparent; border-radius: var(--radius-inner);
   color: var(--text-2); font-size: 11px; font-weight: 500;
@@ -434,6 +491,24 @@ input[type="range"] { accent-color: #2563eb; }
   .brand-word { display: none; }
   .desktop-favorites-filter { display: none; }
   .mobile-favorites-filter { display: block; }
+  /* Signed out, the header's Sign in button collapses to an icon so it
+     clears the centered Map / Favorites switch. */
+  .profile-button.is-guest { width: 32px; padding: 0; }
+  .profile-guest-icon { display: block; }
+  .profile-guest-label { display: none; }
+  .favorites-model-picker .model-select-label { display: none; }
+  .favorite-count-noun { display: none; }
+}
+@media (max-width: 480px) {
+  .add-location-button { width: 32px; padding: 0; }
+  .add-location-label { display: none; }
+}
+@media (max-width: 640px) {
+  .location-search-backdrop { padding: 8px 8px 0; align-items: flex-start; }
+  .location-search { max-width: none; max-height: calc(100dvh - 16px); }
+  .location-search-esc { display: none; }
+  .location-search-x { display: block; }
+  .location-search-field input { font-size: 16px; }
 }
 @media (prefers-reduced-motion: reduce) { .skeleton { animation: none; } }
 
