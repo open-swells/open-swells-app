@@ -32,6 +32,10 @@ fi
 
 REMOTE="${DEPLOY_USER}@${SERVER_IP}"
 
+echo "Building and testing frontend locally..."
+npm --prefix web/frontend test
+npm --prefix web/frontend run build
+
 echo "Running local tests..."
 go test ./...
 
@@ -45,6 +49,7 @@ rsync -az --delete \
   --exclude '.codex/' \
   --exclude '.env' \
   --exclude '/static/' \
+  --exclude 'web/frontend/node_modules/' \
   --exclude 'data/forecast/' \
   --exclude '*.db' \
   --exclude '*.db-wal' \

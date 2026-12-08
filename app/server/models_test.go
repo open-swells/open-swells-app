@@ -155,22 +155,25 @@ func TestTemplatesRenderModelDropdownAndResearchPage(t *testing.T) {
 	tmpl := loadTemplates("../web/templates")
 	models := listForecastModels(t.TempDir())
 
-	// 1. Map page defaults to NOAA GFS-Wave selected in dropdown.
+	// 1. Map shell passes NOAA GFS-Wave & SFNO models and defaults to NOAA selected.
 	var mapBuf bytes.Buffer
-	if err := tmpl.ExecuteTemplate(&mapBuf, "map.html", MapPageData{
+	if err := tmpl.ExecuteTemplate(&mapBuf, "app_shell.html", AppShellPageData{
 		SEO:           SEOPage{Title: "Map"},
+		InitialView:   "map",
 		Models:        models,
 		SelectedModel: resolveModel(""),
 	}); err != nil {
-		t.Fatalf("map.html render failed: %v", err)
+		t.Fatalf("app_shell.html render failed: %v", err)
 	}
 	for _, want := range []string{
-		`id="modelSelect"`,
-		`<option value="noaa" selected>NOAA GFS-Wave</option>`,
-		`<option value="sfno">SFNO</option>`,
+		`selectedModel: "noaa"`,
+		`"id":"noaa"`,
+		`"name":"NOAA GFS-Wave"`,
+		`"id":"sfno"`,
+		`"name":"SFNO"`,
 	} {
 		if !bytes.Contains(mapBuf.Bytes(), []byte(want)) {
-			t.Errorf("map.html missing %q", want)
+			t.Errorf("app_shell.html missing %q", want)
 		}
 	}
 

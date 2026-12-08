@@ -1,0 +1,25 @@
+import type { BuoyItem, SpotItem } from '../types';
+
+export interface MapEngineMatch {
+  type: 'buoy' | 'spot';
+  id: string;
+  name?: string;
+  region?: string;
+  lat: number;
+  lon: number;
+}
+
+export interface MapEngineHandle {
+  setActive(active: boolean): void;
+  setPausedForModal(paused: boolean): void;
+  syncFavorites(buoys: string[], spots: string[]): void;
+  setCatalog(buoys: BuoyItem[], spots: SpotItem[]): void;
+  focusMatch(match: MapEngineMatch): void;
+  destroy(): void;
+}
+
+export function createMapEngine(opts: {
+  container: HTMLElement | string;
+  getUserBuoys?: () => string[];
+  getUserSpots?: () => string[];
+}): MapEngineHandle;

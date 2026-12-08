@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+        <title>{{.SEO.Title}}</title>
+        {{if .SEO.Description}}<meta name="description" content="{{.SEO.Description}}">{{end}}
+        {{if .SEO.Canonical}}<link rel="canonical" href="{{.SEO.Canonical}}">{{end}}
+        {{if .SEO.OpenGraphTitle}}<meta property="og:title" content="{{.SEO.OpenGraphTitle}}">{{end}}
+        {{if .SEO.Description}}<meta property="og:description" content="{{.SEO.Description}}">{{end}}
+        {{if .SEO.Canonical}}<meta property="og:url" content="{{.SEO.Canonical}}">{{end}}
+        <meta property="og:type" content="website">
+        {{template "analytics"}}
+        <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+        <link rel="stylesheet" href="{{themecss}}">
+        <link href="https://unpkg.com/maplibre-gl@3.3.1/dist/maplibre-gl.css" rel="stylesheet">
+        {{range .CSS}}<link rel="stylesheet" href="{{.}}">{{end}}
+        <script src="{{unitsjs}}"></script>
+        <script>
+            window.__OPENSWELLS_CONFIG__ = {
+                authEnabled: {{if .AuthEnabled}}true{{else}}false{{end}},
+                initialView: "{{.InitialView}}",
+                initialSearchView: {{if .SearchView}}true{{else}}false{{end}},
+                models: {{json .Models}},
+                selectedModel: "{{if .SelectedModel.ID}}{{.SelectedModel.ID}}{{else}}noaa{{end}}"
+            };
+        </script>
+    </head>
+    <body class="bg-[#0e0f12]">
+        <div id="app"></div>
+        <script src="https://unpkg.com/maplibre-gl@3.3.1/dist/maplibre-gl.js"></script>
+        <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+        <script src="https://www.gstatic.com/firebasejs/12.16.0/firebase-app-compat.js"></script>
+        <script src="https://www.gstatic.com/firebasejs/12.16.0/firebase-auth-compat.js"></script>
+        <script src="/assets/firebase-auth.js"></script>
+        {{if .JS}}<script type="module" src="{{.JS}}"></script>{{end}}
+    </body>
+</html>
