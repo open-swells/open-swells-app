@@ -1,4 +1,83 @@
-## Scheduled runs to parse and store grib files
+## OpenSwells forecast pipeline
+
+A Python job that turns each NOAA wave model run into the static forecast
+files the [web app](../app/README.md) serves. The shared config and data
+directories are described in the root README's
+[Data and config layout](../README.md#data-and-config-layout); deploying is
+covered in [DEPLOYING.md](../DEPLOYING.md).
+
+### Architecture
+
+`run.sh` empties the work directory, runs `scripts/grib_parse_runner.sh`
+(which runs `gfs_to_contours.py`), and publishes the results. If generation
+fails, nothing is published and the app keeps serving the previous run.
+
+- **Sources.** NOAA GFS-Wave from NOMADS (`global.0p16` and `global.0p25`
+  GRIB2, every forecast hour of the latest cycle), NOAA NWPS nearshore SWAN
+  grids for the configured forecast offices, NOAA CO-OPS tide predictions
+  and observations, and optionally the FES2022 tide atlas on disk.
+- **Processing.** `gfs_to_contours.py` finds the latest cycle, downloads and
+  composites the grids (`composite.py`, `gribio.py`), and processes forecast
+  hours in parallel workers: heatmap frames, contours, swell partitions and
+  wind. `nwps.py` builds the nearshore layers, `spot_forecasts.py` samples
+  every surf spot, and `tides.py` / `fes_tides.py` predict tides. After the
+  NOAA products, the [OpenSwells SFNO](#openswells-sfno-model) model runs if
+  it is installed.
+- **Artifacts.** Per-hour images (`heatmap_XXX.webp`, `nwps_<grid>_XXX.png`),
+  per-run bundles (`<product>_<run>.bin`, format in `bundle.py`),
+  `spot_forecasts.json.gz`, `spot_tides.json.gz`, `tides.json`, and
+  `metadata.json`, which announces the run and is written last. SFNO writes
+  the same layout under `models/sfno/`. See [Outputs](#outputs).
+- **Publishing.** `rsync` through `scripts/publish.rules` to the app server's
+  `/var/lib/open-swells/forecast` (`scripts/grib_copy_to_server.sh`), or to
+  this machine's with `--local`. Products go first and `metadata.json` last,
+  so the app never sees a run announced before its files exist. See
+  [Publishing](#publishing).
+- **Consumption.** The app serves the directory under `/static/`. The
+  browser map reads `metadata.json` and fetches images and bundle hours
+  (with HTTP Range requests). The Go server reads `spot_forecasts.json.gz`,
+  `spot_tides.json.gz` and the bundles to build spot pages and APIs. See the
+  app README's
+  [How forecast data reaches the browser](../app/README.md#how-forecast-data-reaches-the-browser).
+
+### OpenSwells SFNO model
+
+OpenSwells' own wave forecast is a Spherical Fourier Neural Operator
+(SFNO), trained on ERA5 in [`research/`](../research/README.md). It
+publishes as a second, optional model next to the NOAA GFS-Wave baseline,
+which remains the default and the only 16-day forecast. In the app, users
+can pick it with the model selector (`?model=sfno`). Training, evaluation and
+results live in research:
+[docs/colab-sfno.md](../research/docs/colab-sfno.md),
+[docs/approaches.md](../research/docs/approaches.md) and
+[results/comparison_report.md](../research/results/comparison_report.md).
+
+- **Code.** `sfno_model.py` is the inference model and feature encoding,
+  rewritten from `research/` because the pipeline never imports from there.
+  `sfno_forecast.py` runs it and exports products.
+- **Inputs.** GFS-Wave `global.0p25` analyses (f000) from the previous cycle
+  and the current one, fetched by `.idx` byte ranges from NOMADS (AWS NODD
+  as a fallback) and coarsened to 1°: combined sea, wind sea, and for
+  20-channel checkpoints the three swell partitions. GFS-Wave 10 m winds every
+  6 hours to f168 force the rollout.
+- **Outputs.** 1° fields every 6 hours out to 168 h (7 days), written to
+  `models/sfno/` in the NOAA layout: `heatmap_XXX.webp`, `swell_<run>.bin`,
+  `wind_<run>.bin` (the forcing winds), `spot_forecasts.json.gz` (nearest wet
+  cell within 150 km), and `metadata.json` with `"model": "sfno"`. SFNO has
+  no contours, nearshore layers or tides.
+- **Enabling.** It runs when the checkpoint files (`best.pt`, `static.npy`,
+  `ocean_mask.npy`, `lat.npy`, `lon.npy`) are in
+  `/var/lib/open-swells/reference/sfno/` (or `SFNO_MODEL_DIR`) and the `sfno`
+  extra is installed (`uv sync --extra sfno`; `scripts/deploy.sh` does this
+  and warns if the weights are missing). `SFNO_MODEL_DIR=` (empty) turns it
+  off, and `SFNO_DEVICE` picks the torch device (default `cpu`).
+- **Failure and fallback.** Missing weights or torch skip SFNO with a log
+  line. A failed SFNO run is logged and does not block the NOAA run's
+  publish. The app lists SFNO as available only when
+  `models/sfno/metadata.json` exists. Otherwise the map shows a "not
+  published" banner, and unknown or omitted `?model=` values use NOAA.
+
+### Scheduled runs
 
 Cron runs the pipeline on the forecast host four times a day, once per GFS
 cycle (times are in the host's local time zone):
@@ -9,13 +88,20 @@ Check it with `crontab -l`; `scripts/deploy.sh` warns if no entry runs
 `run.sh`. Follow a run with
 `tail -f /var/lib/open-swells/pipeline/logs/grib-run.log`.
 
+`run.sh --verbose` draws a live progress bar in the terminal (the log is
+unaffected); `--local` publishes to this machine's
+`/var/lib/open-swells/forecast` instead of the server: the same path the
+app reads by default, here and in production. Override it for a one-off run
+with `FORECAST_DIR=/path/to/forecast`.
+`--limit <n>` processes only the first n forecast hours for quick render checks
+(don't publish a limited run to the server; see [Publishing](#publishing)).
+
 **Where things live**: the pipeline keeps nothing in its checkout. Config
 is `/etc/open-swells/open-swells-pipeline.env`; the work directory, logs
 and tide cache are under `/var/lib/open-swells/pipeline/`, and `--local`
 publishes to `/var/lib/open-swells/forecast`, the directory the app reads.
-`scripts/paths.sh` defines the layout (the top-level README has the whole
-tree). Create it once with `sudo ops/setup-dirs.sh` from the repository
-root. Logs: `/var/lib/open-swells/pipeline/logs/grib-run.log`.
+`scripts/paths.sh` defines the layout. Create it once with
+`sudo ops/setup-dirs.sh` from the repository root.
 
 **`/etc/open-swells/open-swells-pipeline.env`** (needed to publish to the
 server; a `--local` run works without it):
@@ -49,15 +135,27 @@ beginning of a run and therefore must resolve to a child directory of
 `forecast/` directory, paths elsewhere, and symlinks that resolve outside
 it.
 
-**Source grids**: every layer is a composite of two NOAA GFS-Wave products —
+**Optional tuning env vars**:
+```
+CONTOUR_STRIDE=2               # grid downsampling for contours
+CONTOUR_SMOOTHING_SIGMA=1.0    # gaussian smoothing before contouring
+CONTOUR_SIMPLIFY_TOLERANCE=    # shapely simplify tolerance (off by default)
+ARROW_STRIDE=10                # arrow grid spacing (10 = one per 1.6 deg)
+```
+
+### Source grids
+
+Every layer is a composite of two NOAA GFS-Wave products:
 `global.0p16` (1/6°, but only 15S–52.5N) inside its band and `global.0p25`
 (1/4°, pole-to-pole) everywhere else, merged onto one 1/6° lattice clipped
 to ±85° (see `composite.py`; the other regional products add nothing beyond
 these two). Both files are downloaded per forecast hour; if one is missing
 the hour degrades to partial coverage instead of failing.
 
-**Outputs**: images stay one file per forecast hour (the map loads them
-directly); everything else is one bundle per product per run, named
+### Outputs
+
+Images stay one file per forecast hour (the map loads them directly);
+everything else is one bundle per product per run, named
 `<product>_<run>.bin` (e.g. `swell_20261028_12Z.bin`) and listed under
 `bundles` (and per domain under `nwps_points`) in `metadata.json`. A
 publish keeps the previous run's bundles alongside, so a map opened before
@@ -70,8 +168,10 @@ the work directory and the pipeline prunes all but the current and previous run'
   Corner coordinates are published as `heatmap_bounds` in `metadata.json`:
   the first and last samples, with longitude rolled to -180..180 (a global
   0..360 grid is shifted in the pipeline so browsers draw it as published).
-  Colors come from `HEATMAP_COLORS` in `gfs_to_contours.py`, matched by
-  `SWELL_BANDS` in the web app's `pages/today.html` — change them together.
+  Colors come from `HEATMAP_COLORS` in `gfs_to_contours.py` (copied in
+  `sfno_forecast.py`), matched by `SWELL_BANDS` in the app's
+  `web/frontend/src/lib/mapEngine.js` and `server/share_card.go`; change
+  them together.
 - `nwps_<grid>_XXX.png` (e.g. `nwps_cg1_012.png`) — nearshore combined
   wave height from NOAA NWPS (SWAN), all configured office domains
   mosaicked onto one lattice at the finest source resolution (finer
@@ -99,19 +199,6 @@ the work directory and the pipeline prunes all but the current and previous run'
   `p` (primary mean period s), `d` (primary direction from, deg true).
   Listed per domain, with its hours, under `nwps_points` in
   `metadata.json`.
-
-**Bundle format** (`bundle.py`; read by the app's `server/bundle.go` and
-`web/templates/components/forecastbundle.html`): `OSB1`, a little-endian
-uint32 header length, a JSON header, then gzip chunks back to back. The
-header has the `hours`, the `vars` (with `scale`), and `chunks`, the byte
-length of every (hour, var) chunk in hour-major order. Grid bundles also
-carry the lattice axes `lat`/`lon`; each chunk is a row-major int16 array,
-value = raw × scale, with `nodata` (-32768) on land or where a field is
-missing. An hour's vars are contiguous, so the browser fetches one hour
-with a single HTTP Range request. Each chunk names itself in its gzip
-header (FNAME `<run>/<hour>/<var>`), which the server's reader checks.
-Inspect a bundle with `bundle.read_bundle(path)`.
-
 - `spot_forecasts.json.gz` — one file per run (not per hour): every
   surf spot in the web app's `spots.json` sampled at its nearest wet cell
   of the full-resolution 1/6° composite (great-circle distance, within
@@ -129,26 +216,6 @@ Inspect a bundle with `bundle.read_bundle(path)`.
   spot missing here just falls back to the app's coarse sampling).
   `SPOTS_PATH` overrides the location; if the file is missing the run
   continues without spot forecasts.
-
-**Spot facing (one-time, offline)**: `spot_facing.py` adds each spot's
-beach `facing` and `open_water` arcs to `spots.json`, from the GSHHG
-full-resolution shoreline. The web app uses them to judge how squarely
-swell and wind hit each beach, and which swell land blocks. It is not part
-of the forecast run; re-run it when spots are added. Spots with a
-hand-tuned `swell_window` are left alone.
-
-```sh
-# gshhg-bin-2.3.7.zip from https://www.soest.hawaii.edu/pwessel/gshhg/
-unzip gshhg-bin-2.3.7.zip gshhs_f.b -d /var/lib/open-swells/reference/gshhg
-.venv/bin/python -I spot_facing.py --gshhg /var/lib/open-swells/reference/gshhg/gshhs_f.b \
-    --report facing_report.csv spots.json ../app/data/spots.json
-```
-
-It takes a few minutes on 8 cores. `--report` writes a CSV with each spot's
-status and review flags (`scale_disagreement`: the shoreline turns sharply
-near the spot; `facing_outside_window`: the beach faces into land, such as
-an island shadow or across a bay; `narrow_window`); `--only <ids>` prints
-results for a few spots without writing anything.
 - `tides.json` — NOAA CO-OPS hourly astronomical predictions and the latest
   48 hours of observed water levels, in meters relative to MLLW and UTC.
   Set `TIDE_STATIONS` to comma-separated CO-OPS station IDs to generate it,
@@ -167,6 +234,54 @@ results for a few spots without writing anything.
   the source wherever a station is in range. Each station in the file names
   its `source` (`NOAA CO-OPS` or `FES2022`) and `datum` (`MLLW` or
   `FES MLLW`), and the spot page's tide panel labels the datum.
+
+**Bundle format** (`bundle.py`; read by the app's `server/bundle.go` and
+`web/frontend/src/lib/forecastBundle.ts`): `OSB1`, a little-endian
+uint32 header length, a JSON header, then gzip chunks back to back. The
+header has the `hours`, the `vars` (with `scale`), and `chunks`, the byte
+length of every (hour, var) chunk in hour-major order. Grid bundles also
+carry the lattice axes `lat`/`lon`; each chunk is a row-major int16 array,
+value = raw × scale, with `nodata` (-32768) on land or where a field is
+missing. An hour's vars are contiguous, so the browser fetches one hour
+with a single HTTP Range request. Each chunk names itself in its gzip
+header (FNAME `<run>/<hour>/<var>`), which the server's reader checks.
+Inspect a bundle with `bundle.read_bundle(path)`.
+
+### Publishing
+
+Both the server copy and `--local` sync the files directory
+with `rsync --delete` through `scripts/publish.rules`. Forecast products the
+new run didn't produce (a failed hour) are deleted from the destination
+rather than left behind from the previous run; files outside those
+patterns, including `metadata.json`, are never touched. That also means a
+`--limit` run published to the server would delete every later hour.
+`metadata.json` (and each `models/<id>/metadata.json`) is copied separately,
+after the products. It lists the published forecast hours under `hours`; the
+map builds its timeline from it and requests each file as
+`?run=<forecast_start>` so caches never mix runs. If the server restricts the
+deploy key with `rrsync`, don't pass it `-no-del`.
+
+### Spot facing (one-time, offline)
+
+`spot_facing.py` adds each spot's
+beach `facing` and `open_water` arcs to `spots.json`, from the GSHHG
+full-resolution shoreline. The web app uses them to judge how squarely
+swell and wind hit each beach, and which swell land blocks. It is not part
+of the forecast run; re-run it when spots are added. Spots with a
+hand-tuned `swell_window` are left alone.
+
+```sh
+# gshhg-bin-2.3.7.zip from https://www.soest.hawaii.edu/pwessel/gshhg/
+unzip gshhg-bin-2.3.7.zip gshhs_f.b -d /var/lib/open-swells/reference/gshhg
+.venv/bin/python -I spot_facing.py --gshhg /var/lib/open-swells/reference/gshhg/gshhs_f.b \
+    --report facing_report.csv spots.json ../app/data/spots.json
+```
+
+It takes a few minutes on 8 cores. `--report` writes a CSV with each spot's
+status and review flags (`scale_disagreement`: the shoreline turns sharply
+near the spot; `facing_outside_window`: the beach faces into land, such as
+an island shadow or across a bay; `narrow_window`); `--only <ids>` prints
+results for a few spots without writing anything.
 
 ### FES2022 tide fallback
 
@@ -219,34 +334,3 @@ lagoons and reef passes its amplitude and timing can be off by tens of
 centimeters and tens of minutes. Before trusting a region, compare a few
 sites against local gauges (for example `fes_tides.fes_spot_tides` on spots
 next to UHSLC or national tide stations).
-  also drives the app's hover readout.
-
-See `webgl-swell-rendering.md` (kept outside this repository) for the
-possible next step (client-side WebGL rendering with temporal interpolation).
-
-`run.sh --verbose` draws a live progress bar in the terminal (the log is
-unaffected); `--local` publishes to this machine's
-`/var/lib/open-swells/forecast` instead of the server: the same path the
-app reads by default, here and in production. Override it for a one-off run
-with `FORECAST_DIR=/path/to/forecast`.
-`--limit <n>` processes only the first n forecast hours for quick render checks
-(don't publish a limited run to the server — see Publishing below).
-
-**Publishing**: both the server copy and `--local` sync the files directory
-with `rsync --delete` through `scripts/publish.rules`. Forecast products the
-new run didn't produce (a failed hour) are deleted from the destination
-rather than left behind from the previous run; files outside those
-patterns, including `metadata.json`, are never touched. That also means a
-`--limit` run published to the server would delete every later hour.
-`metadata.json` lists the published forecast hours under `hours`; the map
-builds its timeline from it and requests each file as `?run=<forecast_start>`
-so caches never mix runs. If the server restricts the deploy key with
-`rrsync`, don't pass it `-no-del`.
-
-**Optional tuning env vars**:
-```
-CONTOUR_STRIDE=2               # grid downsampling for contours
-CONTOUR_SMOOTHING_SIGMA=1.0    # gaussian smoothing before contouring
-CONTOUR_SIMPLIFY_TOLERANCE=    # shapely simplify tolerance (off by default)
-ARROW_STRIDE=10                # arrow grid spacing (10 = one per 1.6 deg)
-```
