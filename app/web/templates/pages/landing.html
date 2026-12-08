@@ -101,13 +101,19 @@
         .live-rule { height: 1px; margin: 16px 0; background: var(--line); }
         /* --- Recent rail -----------------------------------------------------
            A standing "Recent" panel for write-ups and trackers (Research,
-           El Niño). On wide screens it is a sidebar beside the spotlight and
-           sticks while the report scrolls; narrower, it stacks below it. */
+           El Niño). On wide screens the grid breaks out to the full viewport
+           with symmetric side columns, so the spotlight stays centred on the
+           page and the rail sits in the right margin, sticking while the
+           report scrolls. Narrower, it stacks below the spotlight. */
         .home-grid { margin-top: 48px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-items: start; }
         .home-grid > .live-card { margin-top: 0; }
-        @media (min-width: 1280px) {
-            .home-grid { grid-template-columns: minmax(0, 1fr) 280px; }
-            .recent-rail { position: sticky; top: 16px; }
+        @media (min-width: 1536px) {
+            .home-grid {
+                margin-inline: calc(50% - 50vw + 24px);
+                grid-template-columns: minmax(260px, 1fr) minmax(0, 1104px) minmax(260px, 1fr);
+            }
+            .home-grid > .live-card { grid-column: 2; }
+            .recent-rail { grid-column: 3; width: 100%; max-width: 280px; position: sticky; top: 16px; }
         }
         .recent-rail {
             text-align: left;
@@ -123,7 +129,7 @@
         .recent-title { margin: 0; font-size: 12px; font-weight: 600; color: var(--text-1); }
         .recent-list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
         .recent-list > li + li { border-top: 1px solid var(--line); }
-        @media (min-width: 640px) and (max-width: 1279px) {
+        @media (min-width: 640px) and (max-width: 1535px) {
             .recent-list { display: grid; grid-template-columns: 1fr 1fr; }
             .recent-list > li + li { border-top: 0; border-left: 1px solid var(--line); }
         }
@@ -151,7 +157,7 @@
         /* Header Recent menu: shown only below the sidebar breakpoint. A blue
            dot marks items the visitor hasn't opened yet. */
         .recent-menu { position: relative; display: none; }
-        @media (max-width: 1279px) { .recent-menu { display: block; } }
+        @media (max-width: 1535px) { .recent-menu { display: block; } }
         .recent-menu-btn { position: relative; }
         .recent-menu-dot {
             position: absolute; top: 6px; right: 6px; width: 7px; height: 7px; border-radius: 50%;
@@ -202,7 +208,7 @@
 <body class="min-h-screen flex flex-col">
     <!-- Header -->
     <header class="w-full relative z-20 bg-[#0e0f12]">
-        <div class="max-w-6xl xl:max-w-[1360px] mx-auto px-6 h-14 flex items-center justify-between">
+        <div class="max-w-6xl mx-auto px-6 h-14 flex items-center justify-between">
             <a href="/" class="flex items-center gap-2 text-sm font-semibold text-white">
                 <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 20c4 0 4-4 8-4s4 4 8 4 4-4 8-4" fill="none" stroke="#3b82f6" stroke-width="3.5" stroke-linecap="round"/></svg> OpenSwells
             </a>
@@ -247,7 +253,7 @@
             <canvas id="heatmapGlow"></canvas>
         </div>
 
-        <div class="relative z-10 max-w-6xl xl:max-w-[1360px] mx-auto px-4 sm:px-6 pt-12 md:pt-16 pb-16 text-center">
+        <div class="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 pt-12 md:pt-16 pb-16 text-center">
             <h1 class="text-4xl md:text-6xl font-semibold tracking-[-0.03em] text-white">
                 OpenSwells
             </h1>
@@ -346,7 +352,7 @@
 
     <!-- Footer -->
     <footer class="site-footer w-full border-t border-[#2f3137]/60 relative z-20 bg-[#0e0f12]">
-        <div class="max-w-6xl xl:max-w-[1360px] mx-auto px-6 py-6 flex flex-col sm:flex-row gap-3 sm:items-center justify-between text-[12px] text-[#8b9099]">
+        <div class="max-w-6xl mx-auto px-6 py-6 flex flex-col sm:flex-row gap-3 sm:items-center justify-between text-[12px] text-[#8b9099]">
             <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
                 <span class="w-full sm:w-auto flex items-center gap-1.5 text-[#d5d7dc] font-medium"><svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 20c4 0 4-4 8-4s4 4 8 4 4-4 8-4" fill="none" stroke="#3b82f6" stroke-width="3.5" stroke-linecap="round"/></svg> OpenSwells</span>
                 <a href="/surf-forecasts">Surf forecasts by country</a>
