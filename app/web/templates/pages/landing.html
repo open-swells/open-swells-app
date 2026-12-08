@@ -99,67 +99,74 @@
         .live-head h2 a:hover { text-decoration: underline; text-underline-offset: 3px; }
         .live-actions { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
         .live-rule { height: 1px; margin: 16px 0; background: var(--line); }
-        /* Latest side-panel popup: pinned to the left edge of the page, at the
-           top of the hero on wide screens and floating bottom left otherwise,
-           clear of the centred hero. Holds Research and El Niño links. */
-        .latest-pop {
-            position: fixed; z-index: 40; left: 20px; bottom: 20px; width: 276px;
-            background: color-mix(in srgb, var(--panel) 92%, transparent);
-            -webkit-backdrop-filter: blur(10px);
-            backdrop-filter: blur(10px);
+        /* --- Recent rail -----------------------------------------------------
+           A standing "Recent" panel for write-ups and trackers (Research,
+           El Niño). On wide screens it is a sidebar beside the spotlight and
+           sticks while the report scrolls; narrower, it stacks below it. */
+        .home-grid { margin-top: 48px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-items: start; }
+        .home-grid > .live-card { margin-top: 0; }
+        @media (min-width: 1280px) {
+            .home-grid { grid-template-columns: minmax(0, 1fr) 280px; }
+            .recent-rail { position: sticky; top: 16px; }
+        }
+        .recent-rail {
+            text-align: left;
+            background: var(--bg);
             border: 1px solid var(--line-strong);
             border-radius: var(--radius);
-            box-shadow: 0 12px 32px rgba(0, 0, 0, .45);
-            text-align: left;
-            opacity: 0; transform: translateX(-16px);
-            transition: opacity .25s ease, transform .25s ease;
+            box-shadow: var(--shadow-panel);
         }
-        .latest-pop.is-open { opacity: 1; transform: none; }
-        .latest-pop-head {
-            display: flex; align-items: center; justify-content: space-between;
-            padding: 9px 10px 8px 14px;
-            border-bottom: 1px solid var(--line);
+        .recent-head {
+            display: flex; align-items: baseline; justify-content: space-between;
+            padding: 12px 14px 10px; border-bottom: 1px solid var(--line);
         }
-        .latest-pop-title {
-            font-size: 11px; font-weight: 600; color: var(--text-2);
+        .recent-title { margin: 0; font-size: 12px; font-weight: 600; color: var(--text-1); }
+        .recent-list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+        .recent-list > li + li { border-top: 1px solid var(--line); }
+        @media (min-width: 640px) and (max-width: 1279px) {
+            .recent-list { display: grid; grid-template-columns: 1fr 1fr; }
+            .recent-list > li + li { border-top: 0; border-left: 1px solid var(--line); }
         }
-        .latest-pop-close {
-            width: 24px; height: 24px;
-            display: grid; place-items: center; border: 0; border-radius: 4px;
-            background: transparent; color: var(--text-3); cursor: pointer;
-        }
-        .latest-pop-close:hover { background: var(--hover); color: var(--text); }
-        .latest-pop-list { display: flex; flex-direction: column; }
-        .latest-pop-item {
-            display: flex; flex-direction: column; gap: 2px;
-            padding: 11px 14px; text-decoration: none; color: inherit;
+        .recent-item {
+            display: flex; flex-direction: column; gap: 2px; height: 100%;
+            padding: 12px 14px; text-decoration: none; color: inherit;
             transition: background 120ms ease;
         }
-        .latest-pop-item + .latest-pop-item { border-top: 1px solid var(--line); }
-        .latest-pop-item:hover { background: color-mix(in srgb, var(--hover) 70%, transparent); }
-        .latest-pop-kicker {
+        .recent-item:hover { background: color-mix(in srgb, var(--hover) 70%, transparent); }
+        .recent-kicker {
             display: flex; align-items: center; gap: 6px;
             font-family: var(--font-mono); font-size: 10px; color: var(--text-3);
         }
-        .latest-pop-dot { width: 6px; height: 6px; border-radius: 50%; flex: none; background: var(--accent-bright); }
-        .latest-pop-dot.enso { background: #eb6263; }
-        .latest-pop-dot.enso.cool { background: #338ced; }
-        .latest-pop-name { font-size: 13px; font-weight: 600; color: #fff; margin-top: 1px; }
-        .latest-pop-desc { font-size: 11.5px; line-height: 1.45; color: var(--text-2); }
-        .latest-pop-val { font-weight: 600; font-variant-numeric: tabular-nums; }
-        .latest-pop-val.warm { color: #eb6263; }
-        .latest-pop-val.cool { color: #338ced; }
-        .latest-pop-cta { margin-top: 3px; font-size: 11.5px; font-weight: 500; color: var(--accent-soft); }
-        .latest-pop-item:hover .latest-pop-cta { text-decoration: underline; text-underline-offset: 2px; }
-        @media (max-width: 480px) {
-            .latest-pop { left: 12px; right: 12px; bottom: 12px; width: auto; }
+        .recent-dot { width: 6px; height: 6px; border-radius: 50%; flex: none; background: var(--accent-bright); }
+        .recent-dot.enso { background: #eb6263; }
+        .recent-dot.enso.cool { background: #338ced; }
+        .recent-name { font-size: 13px; font-weight: 600; color: #fff; margin-top: 1px; }
+        .recent-desc { font-size: 12px; line-height: 1.45; color: var(--text-2); }
+        .recent-val { font-weight: 600; font-variant-numeric: tabular-nums; }
+        .recent-val.warm { color: #eb6263; }
+        .recent-val.cool { color: #338ced; }
+        .recent-cta { margin-top: 4px; font-size: 12px; font-weight: 500; color: var(--accent-soft); }
+        .recent-item:hover .recent-cta { text-decoration: underline; text-underline-offset: 2px; }
+
+        /* Header Recent menu: shown only below the sidebar breakpoint. A blue
+           dot marks items the visitor hasn't opened yet. */
+        .recent-menu { position: relative; display: none; }
+        @media (max-width: 1279px) { .recent-menu { display: block; } }
+        .recent-menu-btn { position: relative; }
+        .recent-menu-dot {
+            position: absolute; top: 6px; right: 6px; width: 7px; height: 7px; border-radius: 50%;
+            background: var(--accent-bright); box-shadow: 0 0 0 2px #0e0f12;
         }
-        @media (min-width: 1240px) {
-            .latest-pop { position: absolute; top: 68px; bottom: auto; left: 24px; }
+        .recent-menu-dot[hidden] { display: none; }
+        .recent-menu-panel {
+            position: absolute; z-index: 50; top: calc(100% + 8px); right: 0;
+            width: min(320px, calc(100vw - 24px));
+            text-align: left;
+            background: var(--panel); border: 1px solid var(--line-strong); border-radius: var(--radius);
+            box-shadow: var(--shadow-pop);
         }
-        @media (prefers-reduced-motion: reduce) {
-            .latest-pop { transition: none; transform: none; }
-        }
+        .recent-menu-panel .recent-list { display: flex; flex-direction: column; }
+        .recent-menu-panel .recent-list > li + li { border-top: 1px solid var(--line); border-left: 0; }
 
         /* --- Header and footer ----------------------------------------------
            No rules: the header is page black and the chart field fades in
@@ -206,7 +213,7 @@
 <body class="min-h-screen flex flex-col">
     <!-- Header -->
     <header class="w-full relative z-20 bg-[#0e0f12]">
-        <div class="max-w-6xl mx-auto px-6 h-14 flex items-center justify-between">
+        <div class="max-w-6xl xl:max-w-[1360px] mx-auto px-6 h-14 flex items-center justify-between">
             <a href="/" class="flex items-center gap-2 text-sm font-semibold text-white">
                 <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 20c4 0 4-4 8-4s4 4 8 4 4-4 8-4" fill="none" stroke="#3b82f6" stroke-width="3.5" stroke-linecap="round"/></svg> OpenSwells
             </a>
@@ -216,6 +223,21 @@
                 <a href="/favorites" class="nav-link hidden sm:inline-flex">Favorites</a>
                 <a href="/research" class="nav-link">Research</a>
                 <a href="/about" class="nav-link">About</a>
+                <!-- Recent menu: on screens without the sidebar, an icon in the header
+                     opens the Recent list as a dropdown instead of covering the page -->
+                <div class="recent-menu">
+                    <button type="button" class="icon-button recent-menu-btn" id="recentMenuBtn" data-key="2026-12-sfno-v2"
+                        aria-label="Recent from OpenSwells" aria-haspopup="true" aria-expanded="false" aria-controls="recentMenu" title="Recent">
+                        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+                        <span class="recent-menu-dot" aria-hidden="true" hidden></span>
+                    </button>
+                    <div class="recent-menu-panel" id="recentMenu" role="region" aria-label="Recent" hidden>
+                        <div class="recent-head"><span class="recent-title">Recent</span></div>
+                        <ul class="recent-list">
+                            {{template "landingrecentitems" .}}
+                        </ul>
+                    </div>
+                </div>
                 <a href="https://github.com/open-swells/open-swells-app" class="icon-button ml-1" title="OpenSwells on GitHub" aria-label="OpenSwells on GitHub">
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="17" height="17">
                         <path d="M12 0C5.374 0 0 5.373 0 12c0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23A11.487 11.487 0 0112 5.803c1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576C20.566 21.797 24 17.3 24 12c0-6.627-5.373-12-12-12z"/>
@@ -236,7 +258,7 @@
             <canvas id="heatmapGlow"></canvas>
         </div>
 
-        <div class="relative z-10 max-w-6xl mx-auto px-6 pt-12 md:pt-16 pb-16 text-center">
+        <div class="relative z-10 max-w-6xl xl:max-w-[1360px] mx-auto px-6 pt-12 md:pt-16 pb-16 text-center">
             <h1 class="text-4xl md:text-6xl font-semibold tracking-[-0.03em] text-white">
                 OpenSwells
             </h1>
@@ -259,6 +281,7 @@
                 </a>
             </div>
 
+            <div class="home-grid">
             {{if .Live.HasSpot}}
             {{$s := .Live.Spot}}
             <!-- Spot spotlight: the spot page's report and forecast for a break working now -->
@@ -303,61 +326,49 @@
                 {{end}}
             </section>
             {{end}}
+
+            <!-- Recent rail: write-ups and trackers, beside the spotlight on desktop -->
+            <aside class="recent-rail" aria-labelledby="recentTitle">
+                <div class="recent-head">
+                    <h2 id="recentTitle" class="recent-title">Recent</h2>
+                </div>
+                <ul class="recent-list">
+                    {{template "landingrecentitems" .}}
+                </ul>
+            </aside>
+            </div>
         </div>
     </section>
 
-    <!-- Latest side-panel popup: Research write-up & El Niño tracker -->
-    <aside class="latest-pop" id="latestPop" data-key="2026-12-sfno-v2" aria-label="Latest from OpenSwells" hidden>
-        <div class="latest-pop-head">
-            <span class="latest-pop-title">Latest</span>
-            <button type="button" class="latest-pop-close" aria-label="Dismiss latest panel">
-                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
-            </button>
-        </div>
-        <div class="latest-pop-list">
-            <a class="latest-pop-item" href="/research">
-                <span class="latest-pop-kicker"><span class="latest-pop-dot" aria-hidden="true"></span>Research</span>
-                <span class="latest-pop-name">SFNO Wave Model</span>
-                <span class="latest-pop-desc">Our 18.3M-parameter multi-swell model trained on 13 years of ERA5 and benchmarked against NOAA GFS-Wave.</span>
-                <span class="latest-pop-cta">Read the write-up <span aria-hidden="true">&rarr;</span></span>
-            </a>
-            <a class="latest-pop-item" href="/el-nino">
-                {{with .ENSO}}
-                <span class="latest-pop-kicker"><span class="latest-pop-dot enso {{.Tone}}" aria-hidden="true"></span>El Ni&ntilde;o watch</span>
-                <span class="latest-pop-name">{{.Phase}}</span>
-                <span class="latest-pop-desc"><span class="latest-pop-val {{.Tone}}">{{.Nino34}}&deg;C</span> in Ni&ntilde;o 3.4, week of {{.Week}}.</span>
-                {{else}}
-                <span class="latest-pop-kicker"><span class="latest-pop-dot enso" aria-hidden="true"></span>El Ni&ntilde;o watch</span>
-                <span class="latest-pop-name">El Ni&ntilde;o &amp; ENSO Tracker</span>
-                <span class="latest-pop-desc">Equatorial Pacific SST anomalies, ONI index, and seasonal swell outlook.</span>
-                {{end}}
-                <span class="latest-pop-cta">Open El Ni&ntilde;o tracker <span aria-hidden="true">&rarr;</span></span>
-            </a>
-        </div>
-    </aside>
     <script>
     (function () {
-        const pop = document.getElementById('latestPop');
-        if (!pop) return;
-        const KEY = 'openswells.latestPopDismissed';
-        let dismissed = null;
-        try { dismissed = localStorage.getItem(KEY); } catch (_) { /* storage blocked */ }
-        if (dismissed === pop.dataset.key) return;
-        setTimeout(() => {
-            pop.hidden = false;
-            requestAnimationFrame(() => pop.classList.add('is-open'));
-        }, 700);
-        pop.querySelector('.latest-pop-close').addEventListener('click', () => {
-            pop.classList.remove('is-open');
-            setTimeout(() => { pop.hidden = true; }, 250);
-            try { localStorage.setItem(KEY, pop.dataset.key); } catch (_) { /* storage blocked */ }
+        const btn = document.getElementById('recentMenuBtn');
+        const panel = document.getElementById('recentMenu');
+        if (!btn || !panel) return;
+        const dot = btn.querySelector('.recent-menu-dot');
+        const KEY = 'openswells.recentSeen';
+        let seen = null;
+        try { seen = localStorage.getItem(KEY); } catch (_) { /* storage blocked */ }
+        if (seen !== btn.dataset.key) dot.hidden = false;
+        const setOpen = (open) => {
+            panel.hidden = !open;
+            btn.setAttribute('aria-expanded', String(open));
+            if (open) {
+                dot.hidden = true;
+                try { localStorage.setItem(KEY, btn.dataset.key); } catch (_) { /* storage blocked */ }
+            }
+        };
+        btn.addEventListener('click', (e) => { e.stopPropagation(); setOpen(panel.hidden); });
+        document.addEventListener('click', (e) => { if (!panel.hidden && !panel.contains(e.target)) setOpen(false); });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && !panel.hidden) { setOpen(false); btn.focus(); }
         });
     })();
     </script>
 
     <!-- Footer -->
     <footer class="site-footer w-full border-t border-[#2f3137]/60 relative z-20 bg-[#0e0f12]">
-        <div class="max-w-6xl mx-auto px-6 py-6 flex flex-col sm:flex-row gap-3 sm:items-center justify-between text-[12px] text-[#8b9099]">
+        <div class="max-w-6xl xl:max-w-[1360px] mx-auto px-6 py-6 flex flex-col sm:flex-row gap-3 sm:items-center justify-between text-[12px] text-[#8b9099]">
             <div class="flex items-center gap-4">
                 <span class="flex items-center gap-1.5 text-[#d5d7dc] font-medium"><svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 20c4 0 4-4 8-4s4 4 8 4 4-4 8-4" fill="none" stroke="#3b82f6" stroke-width="3.5" stroke-linecap="round"/></svg> OpenSwells</span>
                 <a href="/surf-forecasts">Surf forecasts by country</a>
@@ -734,3 +745,27 @@
     </script>
 </body>
 </html>
+{{define "landingrecentitems"}}
+                    <li>
+                        <a class="recent-item" href="/research">
+                            <span class="recent-kicker"><span class="recent-dot" aria-hidden="true"></span>Research</span>
+                            <span class="recent-name">SFNO Wave Model</span>
+                            <span class="recent-desc">Our 18.3M-parameter multi-swell model trained on 13 years of ERA5 and benchmarked against NOAA GFS-Wave.</span>
+                            <span class="recent-cta">Read the write-up <span aria-hidden="true">&rarr;</span></span>
+                        </a>
+                    </li>
+                    <li>
+                        <a class="recent-item" href="/el-nino">
+                            {{with .ENSO}}
+                            <span class="recent-kicker"><span class="recent-dot enso {{.Tone}}" aria-hidden="true"></span>El Ni&ntilde;o watch</span>
+                            <span class="recent-name">{{.Phase}}</span>
+                            <span class="recent-desc"><span class="recent-val {{.Tone}}">{{.Nino34}}&deg;C</span> in Ni&ntilde;o 3.4, week of {{.Week}}.</span>
+                            {{else}}
+                            <span class="recent-kicker"><span class="recent-dot enso" aria-hidden="true"></span>El Ni&ntilde;o watch</span>
+                            <span class="recent-name">El Ni&ntilde;o &amp; ENSO Tracker</span>
+                            <span class="recent-desc">Equatorial Pacific SST anomalies, ONI index, and seasonal swell outlook.</span>
+                            {{end}}
+                            <span class="recent-cta">Open El Ni&ntilde;o tracker <span aria-hidden="true">&rarr;</span></span>
+                        </a>
+                    </li>
+{{end}}
