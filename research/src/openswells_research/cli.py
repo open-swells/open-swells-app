@@ -77,8 +77,15 @@ def cmd_inventory(args) -> int:
 
 
 def cmd_fetch_era5(args) -> int:
-    """Write one zarr per month so a long pull can be resumed and parallelized."""
+    """Write one zarr per month so a long pull can be resumed and parallelized.
+
+    Coarsens each month in small time batches so raw 0.25 deg chunks are freed
+    immediately after coarsening, keeping peak RAM under ~1 GB on 12 GB Colab VMs.
+    """
+    import shutil
+
     import pandas as pd
+    import xarray as xr
 
     from .sources import era5
     from .variables import STATIC, WAVE_STATE, WIND_FORCING
@@ -86,26 +93,47 @@ def cmd_fetch_era5(args) -> int:
     names = args.vars.split(",") if args.vars else [*WAVE_STATE, *WIND_FORCING, "siconc"]
     out_dir = DATA_DIR / "era5" / f"{args.resolution:g}deg_{args.step}h"
     out_dir.mkdir(parents=True, exist_ok=True)
-    ds = era5.open_arco(chunks={})
+    # Open lazily without dask chunk graphs (chunks={} allocates graphs for all
+    # 273 vars x 1.3M hourly steps and OOMs on 12 GB Colab VMs).
+    ds = era5.open_arco(chunks=None)
 
     static_path = out_dir / "static.zarr"
     if not static_path.exists():
         static = era5.select(ds, STATIC, "2020-01-01T00", "2020-01-01T00", 1, args.resolution)
-        static.isel(time=0, drop=True).to_zarr(static_path, mode="w")
-        print(f"wrote {static_path}")
+        static.isel(time=0, drop=True).compute().to_zarr(static_path, mode="w")
+        print(f"wrote {static_path}", flush=True)
 
+    batch_steps = max(1, args.batch_steps)
     for month in pd.period_range(args.start, args.end, freq="M"):
         path = out_dir / f"{month}.zarr"
         if path.exists():
             continue
         start, end = month.start_time, month.end_time
-        sub = era5.select(ds, names, f"{start:%Y-%m-%dT%H}", f"{end:%Y-%m-%dT%H}",
-                          args.step, args.resolution)
-        sub = sub.chunk({"time": 1, "latitude": -1, "longitude": -1})
+        # Slice raw 0.25 deg lazily BEFORE coarsening: with chunks=None, calling
+        # era5.select(..., resolution=1.0) on a full month eagerly loads all
+        # circular variables (~5+ GB) inside np.deg2rad before batching.
+        raw_month = era5.select(
+            ds, names, f"{start:%Y-%m-%dT%H}", f"{end:%Y-%m-%dT%H}", args.step, 0.25
+        )
+        n_steps = raw_month.sizes["time"]
+        factor = round(args.resolution / 0.25)
+        batches = []
+        for i in range(0, n_steps, batch_steps):
+            chunk = raw_month.isel(time=slice(i, i + batch_steps)).compute()
+            if factor > 1:
+                chunk = era5.coarsen(chunk, factor)
+            batches.append(chunk)
+        month_ds = xr.concat(batches, dim="time").chunk(
+            {"time": 1, "latitude": -1, "longitude": -1}
+        )
+        for da in month_ds.variables.values():
+            da.encoding = {}
         tmp = path.with_suffix(".partial")
-        sub.to_zarr(tmp, mode="w")
+        if tmp.exists():
+            shutil.rmtree(tmp)
+        month_ds.to_zarr(tmp, mode="w")
         tmp.rename(path)
-        print(f"wrote {path} ({sub.sizes['time']} steps, {len(names)} vars)")
+        print(f"wrote {path} ({n_steps} steps, {len(names)} vars)", flush=True)
     return 0
 
 
@@ -161,6 +189,138 @@ def cmd_fetch_gfswave(args) -> int:
     return 0
 
 
+def cmd_pack_era5(args) -> int:
+    from .sfno.dataset import pack_era5_split
+
+    era5_dir = Path(args.era5_dir) if args.era5_dir else (
+        DATA_DIR / "era5" / f"{args.resolution:g}deg_{args.step}h"
+    )
+    out_dir = Path(args.out_dir) if args.out_dir else (
+        DATA_DIR / "packed" / f"{args.resolution:g}deg_{args.step}h"
+    )
+    pack_era5_split(
+        era5_dir=era5_dir,
+        out_dir=out_dir,
+        start=args.start,
+        end=args.end,
+        split_name=args.split,
+        land_fill_iters=args.land_fill_iters,
+        fit_stats=args.fit_stats,
+        save_sufficient_stats=args.save_stats,
+        dtype=args.dtype,
+        include_partitions=args.partitions,
+    )
+    print(f"packed {args.split} ({args.start}..{args.end}) -> {out_dir}")
+    return 0
+
+
+def cmd_train_sfno(args) -> int:
+    from .sfno.train import TrainConfig, train
+
+    cfg = TrainConfig(
+        packed_dir=args.packed_dir,
+        checkpoint_dir=args.checkpoint_dir,
+        train_split=args.train_split,
+        val_split=args.val_split,
+        embed_dim=args.embed_dim,
+        num_layers=args.num_layers,
+        lmax=args.lmax,
+        rollout_steps=args.rollout_steps,
+        train_stride=args.train_stride,
+        val_rollout_steps=args.val_rollout_steps,
+        epochs=args.epochs,
+        batch_size=args.batch_size,
+        lr=args.lr,
+        coastal_weight=args.coastal_weight,
+        partition_loss_weight=args.partition_loss_weight,
+        init_noise_std=args.init_noise_std,
+        wind_noise_std=args.wind_noise_std,
+        grad_checkpoint=args.grad_checkpoint,
+        num_workers=args.num_workers,
+        init_from=args.init_from,
+        max_minutes=args.max_minutes,
+        device=args.device,
+    )
+    train(cfg)
+    return 0
+
+
+def cmd_eval_sfno(args) -> int:
+    import json
+
+    from .eval import evaluate_sfno_rollout
+
+    report = evaluate_sfno_rollout(
+        checkpoint_path=args.checkpoint,
+        packed_dir=args.packed_dir,
+        split_name=args.split,
+        max_lead_hours=args.max_lead_hours,
+        stride=args.stride,
+        device=args.device,
+    )
+    text = json.dumps(report, indent=2)
+    if args.out:
+        Path(args.out).write_text(text)
+        print(f"wrote {args.out}")
+    else:
+        print(text)
+    return 0
+
+
+def cmd_benchmark_gfs(args) -> int:
+    import json
+
+    from .benchmark import benchmark_vs_gfswave_at_buoys
+
+    cycles = [datetime.fromisoformat(c.strip()) for c in args.cycles.split(",") if c.strip()]
+    report = benchmark_vs_gfswave_at_buoys(
+        checkpoint_path=args.checkpoint,
+        static_dir=args.static_dir,
+        cycles=cycles,
+        cache_dir=Path(args.cache_dir) if args.cache_dir else DATA_DIR / "bench_cache",
+        max_lead_hours=args.max_lead_hours,
+        max_buoys=args.max_buoys,
+        device=args.device,
+    )
+    text = json.dumps(report, indent=2)
+    if args.out:
+        Path(args.out).write_text(text)
+        print(f"wrote {args.out}")
+    else:
+        print(text)
+    return 0
+
+
+def cmd_export_forecast(args) -> int:
+    import numpy as np
+    import torch
+
+    from .benchmark import (
+        export_sfno_to_app_forecast,
+        fetch_gfs_cycle_1deg,
+        rollout_sfno_with_gfs_winds,
+    )
+
+    ckpt_meta = torch.load(args.checkpoint, map_location="cpu", weights_only=True)
+    include_parts = int(ckpt_meta["model_config"].get("out_chans", 8)) >= 20
+    del ckpt_meta
+
+    cache_dir = Path(args.cache_dir) if args.cache_dir else DATA_DIR / "bench_cache" / "gfswave_live"
+    prev_1deg, gfs_1deg = fetch_gfs_cycle_1deg(
+        args.cycle,
+        max_lead_hours=args.max_lead_hours,
+        cache_dir=cache_dir,
+        include_partitions=include_parts,
+    )
+    sfno_1deg = rollout_sfno_with_gfs_winds(
+        args.checkpoint, args.static_dir, prev_1deg, gfs_1deg, device=args.device
+    )
+    ocean_mask = np.load(Path(args.static_dir) / "ocean_mask.npy")
+    out_dir = export_sfno_to_app_forecast(sfno_1deg, ocean_mask, args.cycle, args.out_dir)
+    print(f"exported SFNO forecast ({args.cycle:%Y%m%d_%HZ}) -> {out_dir}")
+    return 0
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(prog="openswells-research", description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -177,6 +337,8 @@ def main(argv=None) -> int:
     s.add_argument("--resolution", type=float, default=1.0, help="degrees (multiple of 0.25)")
     s.add_argument("--step", type=int, default=6, help="hours between steps")
     s.add_argument("--vars", help="comma-separated canonical names (default: wave state, wind, ice)")
+    s.add_argument("--batch-steps", type=int, default=8,
+                   help="time steps to coarsen per memory batch (default: 8)")
     s.set_defaults(func=cmd_fetch_era5)
 
     s = sub.add_parser("fetch-ndbc", help="NDBC stdmet for buoys near spots")
@@ -190,6 +352,85 @@ def main(argv=None) -> int:
     s.add_argument("--hours", default="0-120:6")
     s.add_argument("--grid", default="global.0p25", choices=["global.0p25", "global.0p16"])
     s.set_defaults(func=cmd_fetch_gfswave)
+
+    s = sub.add_parser("pack-era5", help="pack monthly ERA5 zarrs into fast .npy arrays")
+    s.add_argument("--start", required=True, help="first month, e.g. 2020-01")
+    s.add_argument("--end", required=True, help="last month, inclusive")
+    s.add_argument("--split", required=True, help="split name: train, val, or test")
+    s.add_argument("--resolution", type=float, default=1.0)
+    s.add_argument("--step", type=int, default=6)
+    s.add_argument("--era5-dir", help="override input ERA5 zarr directory")
+    s.add_argument("--out-dir", help="override output packed directory")
+    s.add_argument("--land-fill-iters", type=int, default=8)
+    s.add_argument("--fit-stats", action="store_true", help="fit and save norm_stats.json")
+    s.add_argument("--save-stats", action="store_true",
+                   help="save per-shard sufficient stats (<split>_stats.json) for yearly combining")
+    s.add_argument("--dtype", default="float16", choices=["float16", "float32"])
+    s.add_argument("--partitions", action="store_true",
+                   help="include 3 swell partitions (h1..d3 -> 20 wave channels)")
+    s.set_defaults(func=cmd_pack_era5)
+
+    s = sub.add_parser("train-sfno", help="train or resume PyTorch SFNO wave model")
+    s.add_argument("--packed-dir", required=True)
+    s.add_argument("--checkpoint-dir", required=True)
+    s.add_argument("--train-split", default="train")
+    s.add_argument("--val-split", default="val")
+    s.add_argument("--embed-dim", type=int, default=128)
+    s.add_argument("--num-layers", type=int, default=6)
+    s.add_argument("--lmax", type=int, default=None)
+    s.add_argument("--rollout-steps", type=int, default=1)
+    s.add_argument("--train-stride", type=int, default=1,
+                   help="stride between training windows (e.g. 4 for non-overlapping 4-step rollouts)")
+    s.add_argument("--val-rollout-steps", type=int, default=4)
+    s.add_argument("--epochs", type=int, default=20)
+    s.add_argument("--batch-size", type=int, default=8)
+    s.add_argument("--lr", type=float, default=5e-4)
+    s.add_argument("--coastal-weight", type=float, default=2.5,
+                   help="loss multiplier for nearshore ocean cells (default: 2.5)")
+    s.add_argument("--partition-loss-weight", type=float, default=0.5,
+                   help="weight on Hungarian multi-swell partition loss when 20-ch")
+    s.add_argument("--init-noise-std", type=float, default=0.05,
+                   help="Gaussian init-state noise (normalized units) for GFS-init robustness")
+    s.add_argument("--wind-noise-std", type=float, default=0.05,
+                   help="Gaussian wind-forcing noise (normalized units) for forecast-wind robustness")
+    s.add_argument("--grad-checkpoint", action="store_true",
+                   help="enable gradient checkpointing across rollout steps (auto on for >=4 steps)")
+    s.add_argument("--num-workers", type=int, default=2)
+    s.add_argument("--init-from", default=None, help="pretrained checkpoint for rollout fine-tuning")
+    s.add_argument("--max-minutes", type=float, default=None, help="stop cleanly after N minutes")
+    s.add_argument("--device", default="auto")
+    s.set_defaults(func=cmd_train_sfno)
+
+    s = sub.add_parser("eval-sfno", help="evaluate an SFNO checkpoint via autoregressive rollouts")
+    s.add_argument("--checkpoint", required=True)
+    s.add_argument("--packed-dir", required=True)
+    s.add_argument("--split", default="test")
+    s.add_argument("--max-lead-hours", type=int, default=168)
+    s.add_argument("--stride", type=int, default=4)
+    s.add_argument("--device", default="auto")
+    s.add_argument("--out", default=None, help="write JSON report to path")
+    s.set_defaults(func=cmd_eval_sfno)
+
+    s = sub.add_parser("benchmark-gfs", help="benchmark GFS-wind SFNO vs GFS-Wave at NDBC buoys")
+    s.add_argument("--checkpoint", required=True)
+    s.add_argument("--static-dir", required=True)
+    s.add_argument("--cycles", required=True, help="comma-separated ISO cycles, e.g. 2024-03-15T00,2024-04-15T00")
+    s.add_argument("--max-lead-hours", type=int, default=168)
+    s.add_argument("--max-buoys", type=int, default=40)
+    s.add_argument("--cache-dir", default=None)
+    s.add_argument("--device", default="cpu")
+    s.add_argument("--out", default=None)
+    s.set_defaults(func=cmd_benchmark_gfs)
+
+    s = sub.add_parser("export-forecast", help="export a 7-day SFNO forecast for the OpenSwells map")
+    s.add_argument("--checkpoint", required=True)
+    s.add_argument("--static-dir", required=True)
+    s.add_argument("--cycle", type=datetime.fromisoformat, required=True)
+    s.add_argument("--out-dir", required=True)
+    s.add_argument("--max-lead-hours", type=int, default=168)
+    s.add_argument("--cache-dir", default=None)
+    s.add_argument("--device", default="cpu")
+    s.set_defaults(func=cmd_export_forecast)
 
     args = p.parse_args(argv)
     return args.func(args)

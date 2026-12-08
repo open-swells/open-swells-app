@@ -84,6 +84,10 @@
             // reserved with a loading pulse until the fetch settles, and
             // collapses only if the run has no wind files.
             const WIND_STATION = "{{.SwellReport.StationId}}";
+            const WIND_MODEL_QUERY = (() => {
+                const m = new URLSearchParams(window.location.search).get('model');
+                return m && m !== 'noaa' ? '?model=' + encodeURIComponent(m) : '';
+            })();
             let windSamples = []; // [{t: Date, s: m/s, d: from-degrees}]
             let windState = 'loading'; // 'loading' | 'ready' | 'none'
 
@@ -102,7 +106,7 @@
 
             async function loadWindForecast() {
                 try {
-                    const response = await fetch('/api/wind/' + encodeURIComponent(WIND_STATION));
+                    const response = await fetch('/api/wind/' + encodeURIComponent(WIND_STATION) + WIND_MODEL_QUERY);
                     if (!response.ok) return;
                     const payload = await response.json();
                     if (!payload.samples || !payload.samples.length) return;

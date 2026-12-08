@@ -37,7 +37,8 @@ for dir in \
   "$DATA_DIR/pipeline/tide-cache" \
   "$DATA_DIR/reference" \
   "$DATA_DIR/reference/fes2022" \
-  "$DATA_DIR/reference/gshhg"; do
+  "$DATA_DIR/reference/gshhg" \
+  "$DATA_DIR/reference/sfno"; do
   if [[ -d "$dir" ]]; then
     chown "$OWNER:$GROUP" "$dir" 2>/dev/null || true
   else

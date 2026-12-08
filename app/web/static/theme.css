@@ -223,6 +223,62 @@ a { color: inherit; text-decoration: none; }
 }
 .station-header-actions { display: flex; align-items: center; gap: 8px; flex: none; flex-wrap: wrap; }
 
+/* --- Forecast model selector dropdown --------------------------------- */
+.model-select-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    height: 36px;
+    background: var(--raised);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius);
+    color: var(--text-1);
+    transition: border-color 120ms ease, background 120ms ease;
+}
+.model-select-wrap:hover {
+    background: var(--hover);
+    border-color: #55575e;
+}
+.model-select-wrap:focus-within {
+    border-color: var(--accent-bright);
+}
+.model-select-label {
+    padding: 0 0 0 10px;
+    font-family: var(--font-mono);
+    font-size: 9px;
+    font-weight: 600;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: var(--text-3);
+    pointer-events: none;
+    user-select: none;
+}
+.model-select {
+    appearance: none;
+    -webkit-appearance: none;
+    height: 100%;
+    padding: 0 26px 0 8px;
+    border: 0;
+    background: transparent;
+    color: #fff;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    outline: none;
+}
+.model-select option {
+    background: #17181b;
+    color: #edeef1;
+}
+.model-select-chev {
+    position: absolute;
+    right: 8px;
+    width: 12px;
+    height: 12px;
+    color: var(--text-2);
+    pointer-events: none;
+}
+
 /* --- Menus and segmented controls ------------------------------------ */
 /* Settings live behind a trigger rather than on the page: units.js opens
    the [data-menu] inside a [data-menu-root] when its [data-menu-trigger]

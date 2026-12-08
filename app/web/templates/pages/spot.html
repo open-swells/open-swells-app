@@ -103,12 +103,24 @@
                     const date = new Date(Number(el.dataset.localTime));
                     if (!Number.isNaN(date.getTime())) el.textContent = formatter.format(date);
                 });
+                const modelSelect = document.getElementById('spotModelSelect');
+                if (modelSelect) {
+                    modelSelect.addEventListener('change', () => {
+                        const url = new URL(window.location.href);
+                        if (modelSelect.value && modelSelect.value !== 'noaa') {
+                            url.searchParams.set('model', modelSelect.value);
+                        } else {
+                            url.searchParams.delete('model');
+                        }
+                        window.location.assign(url.toString());
+                    });
+                }
             });
         </script>
     </head>
 
     <body>
-      {{template "stationnav" (printf "/map?spot=%s" .SwellReport.StationId)}}
+      {{template "stationnav" (printf "/map?spot=%s%s" .SwellReport.StationId .ModelAmpQuery)}}
       <main class="station-shell">
         <nav class="spot-breadcrumbs" aria-label="Breadcrumb">
             {{range .Crumbs}}<a href="{{.URL}}">{{.Name}}</a> <span aria-hidden="true">›</span> {{end}}<span aria-current="page">{{.SpotName}}</span>
@@ -119,14 +131,25 @@
                 <h1 class="station-title">{{.PageHeading}}</h1>
                 <div id="spot-information" class="spot-information">
                 <div class="station-meta" data-spot-timezone></div>
-                <div class="station-meta">{{if .Region}}{{.Region}} &middot; {{end}}{{.Coordinates}} &middot; GFS-WAVE MODEL FORECAST{{if .Facing}} &middot; FACES {{.Facing}}{{end}}</div>
+                <div class="station-meta">{{if .Region}}{{.Region}} &middot; {{end}}{{.Coordinates}} &middot; {{if .Model.MetaLabel}}{{.Model.MetaLabel}}{{else}}GFS-WAVE MODEL FORECAST{{end}}{{if .Facing}} &middot; FACES {{.Facing}}{{end}}{{if eq .Model.ID "sfno"}} &middot; <a href="/research" target="_top" class="underline underline-offset-2 text-[#bfdbfe]">About SFNO</a>{{end}}</div>
                 </div>
             </div>
 
             <div class="station-header-actions">
+                {{if .Models}}
+                <label class="model-select-wrap" title="Switch swell forecast model">
+                    <span class="model-select-label">Model</span>
+                    <select id="spotModelSelect" class="model-select" aria-label="Forecast model">
+                        {{range .Models}}
+                        <option value="{{.ID}}"{{if eq .ID $.Model.ID}} selected{{end}}>{{.Name}}</option>
+                        {{end}}
+                    </select>
+                    <svg class="model-select-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/></svg>
+                </label>
+                {{end}}
                 <div class="popup-only">{{template "optionsmenu" "page-header-action page-open-button"}}</div>
                 <button type="button" class="page-header-action page-open-button spot-info-button" aria-label="Forecast information" aria-expanded="false" aria-controls="spot-information">i</button>
-                <a class="page-header-action page-open-button popup-only" href="/surf-spots/{{.SwellReport.StationId}}" target="_top" aria-label="Open full forecast" title="Open full forecast">
+                <a class="page-header-action page-open-button popup-only" href="/surf-spots/{{.SwellReport.StationId}}{{.ModelQuery}}" target="_top" aria-label="Open full forecast" title="Open full forecast">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 3h7v7M10 14 21 3M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"/></svg><span>Full page</span>
                 </a>
                 {{template "sharebutton" .SEO.Canonical}}
@@ -196,8 +219,16 @@
             {{template "favoritecontrol" .}}
         {{else}}
             <div class="mt-8 border border-[#2f3137] bg-[#1f2026] p-6 text-sm leading-relaxed text-[#a6aab2]">
+                {{if eq .Model.ID "sfno"}}
+                No OpenSwells SFNO forecast is published for this spot right now — either the SFNO model run hasn't been generated on this server yet or this break is outside the 1° ocean mask.
+                <div class="mt-4 flex flex-wrap gap-2">
+                    <a href="/surf-spots/{{.SwellReport.StationId}}" class="cta-button">Switch to NOAA GFS-Wave</a>
+                    <a href="/research" target="_top" class="ghost-button">Read the SFNO research write-up</a>
+                </div>
+                {{else}}
                 No model forecast is available for this spot right now — the wave grid
                 has no data near it, or the forecast files are still being generated.
+                {{end}}
             </div>
         {{end}}
         <section class="spot-text" aria-labelledby="spot-text-heading">
@@ -209,7 +240,7 @@
         <section class="spot-location" aria-labelledby="spot-location-heading">
             <h2 id="spot-location-heading">{{.SpotName}} location</h2>
             <p>{{if .Region}}{{.Region}} &middot; {{end}}Latitude {{printf "%.6f" .Latitude}}, longitude {{printf "%.6f" .Longitude}}</p>
-            <p><a href="/map?spot={{.SwellReport.StationId}}" target="_top">View {{.SpotName}} on the interactive surf forecast map</a></p>
+            <p><a href="/map?spot={{.SwellReport.StationId}}{{.ModelAmpQuery}}" target="_top">View {{.SpotName}} on the interactive surf forecast map</a></p>
         </section>
         <details class="spot-embed" data-spot-embed data-embed-base="{{.SiteURL}}/embed/spot/{{.SwellReport.StationId}}" data-spot-name="{{.SpotName}}">
             <summary>

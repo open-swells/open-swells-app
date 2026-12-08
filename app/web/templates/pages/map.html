@@ -111,14 +111,29 @@
         @media (max-width: 640px) {
             .map-legend { bottom: calc(0.75rem + 52px + env(safe-area-inset-bottom, 0px)); }
         }
-        /* Timeline: centered on the bottom edge. The row itself lets
-           clicks through to the map; from lg up it narrows to clear the
-           legend panel on the left. */
+        .map-model-picker {
+            height: 36px;
+            border-color: rgba(255, 255, 255, .11);
+            background: rgba(22, 23, 27, .94);
+        }
+        .map-model-picker:hover { background: rgba(34, 36, 42, .96); border-color: rgba(255, 255, 255, .2); }
+        .model-banner {
+            display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
+            padding: 8px 12px; font-size: 12px; color: var(--text-1);
+            border-color: color-mix(in srgb, var(--warn) 55%, transparent);
+        }
+        .model-banner[hidden] { display: none; }
+        .model-banner a { color: var(--accent-soft); text-decoration: underline; text-underline-offset: 2px; }
+        .model-banner button { height: 26px; padding: 0 9px; font-size: 11px; }
+        /* Timeline & model selector: centered on the bottom edge. The wrappers
+           let clicks through to the map; from lg up the row narrows to clear
+           the legend panel on the left. */
         .bottom-controls { pointer-events: none; }
-        .bottom-controls > * { pointer-events: auto; }
-        .timeline-bar { width: 100%; max-width: 760px; padding: 5px 14px 5px 5px; gap: 10px; }
+        .bottom-controls-row { pointer-events: none; width: 100%; max-width: 940px; }
+        .bottom-controls-row > *, #modelUnavailableBanner { pointer-events: auto; }
+        .timeline-bar { flex: 1 1 auto; min-width: 0; width: 100%; max-width: 760px; padding: 5px 14px 5px 5px; gap: 10px; }
         @media (min-width: 1024px) {
-            .timeline-bar { max-width: min(760px, calc(100vw - 2 * 228px)); }
+            .bottom-controls-row { max-width: min(940px, calc(100vw - 2 * 228px)); }
         }
         .timeline-now {
             display: flex; flex-direction: column; flex: none; min-width: 92px; padding: 0 12px 0 0;
@@ -565,30 +580,52 @@
                 </div>
             </div>
 
-            <!-- Forecast timeline scrubber, bottom center -->
-            <div class="bottom-controls absolute bottom-3 left-3 right-3 flex justify-center z-10">
-                <div class="surface timeline-bar flex items-center text-white">
-                    <button id="playButton" class="icon-button shrink-0" title="Play forecast (Space)" aria-label="Play forecast">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
-                            <path d="M8 5v14l11-7z"/>
-                        </svg>
-                    </button>
-                    <button type="button" id="timeNow" class="timeline-now" title="Jump to now">
-                        <span id="timeDay">--</span>
-                        <span id="timeClock" class="mono">--:--</span>
-                    </button>
-                    <div id="timelineTrack" class="timeline-track">
-                        <div id="timelineTicks" class="absolute inset-0 pointer-events-none"></div>
-                        <div id="timelineProgress" class="timeline-progress" style="width: 0%"></div>
-                        <div id="timelinePlayhead" class="timeline-playhead" style="left: 0%"></div>
-                        <input type="range"
-                               id="timeSlider"
-                               min="0"
-                               max="0"
-                               value="0"
-                               step="1"
-                               class="timeline-input"
-                               aria-label="Forecast time">
+            <!-- Forecast model selector and timeline scrubber, bottom center -->
+            <div class="bottom-controls absolute bottom-3 left-3 right-3 flex flex-col items-center gap-2 z-10">
+                <div id="modelUnavailableBanner" class="surface model-banner" role="status" hidden>
+                    <span id="modelUnavailableText">OpenSwells SFNO forecast data is not published on this server yet.</span>
+                    <button type="button" id="switchToNoaaBtn" class="toolbar-button">Switch to NOAA GFS-Wave</button>
+                    <a href="/research">Read SFNO research &rarr;</a>
+                </div>
+                <div class="bottom-controls-row flex flex-col sm:flex-row items-end sm:items-center justify-center gap-2">
+                    <!-- Forecast model selector -->
+                    <label class="surface model-select-wrap map-model-picker min-w-fit" title="Switch swell forecast model">
+                        <span class="model-select-label">Model</span>
+                        <select id="modelSelect" class="model-select" aria-label="Forecast model">
+                            {{if .Models}}
+                            {{range .Models}}
+                            <option value="{{.ID}}"{{if eq .ID $.SelectedModel.ID}} selected{{end}}>{{.Name}}</option>
+                            {{end}}
+                            {{else}}
+                            <option value="noaa" selected>NOAA GFS-Wave</option>
+                            <option value="sfno">SFNO</option>
+                            {{end}}
+                        </select>
+                        <svg class="model-select-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/></svg>
+                    </label>
+                    <div class="surface timeline-bar flex items-center text-white">
+                        <button id="playButton" class="icon-button shrink-0" title="Play forecast (Space)" aria-label="Play forecast">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                                <path d="M8 5v14l11-7z"/>
+                            </svg>
+                        </button>
+                        <button type="button" id="timeNow" class="timeline-now" title="Jump to now">
+                            <span id="timeDay">--</span>
+                            <span id="timeClock" class="mono">--:--</span>
+                        </button>
+                        <div id="timelineTrack" class="timeline-track">
+                            <div id="timelineTicks" class="absolute inset-0 pointer-events-none"></div>
+                            <div id="timelineProgress" class="timeline-progress" style="width: 0%"></div>
+                            <div id="timelinePlayhead" class="timeline-playhead" style="left: 0%"></div>
+                            <input type="range"
+                                   id="timeSlider"
+                                   min="0"
+                                   max="0"
+                                   value="0"
+                                   step="1"
+                                   class="timeline-input"
+                                   aria-label="Forecast time">
+                        </div>
                     </div>
                 </div>
             </div>
@@ -650,7 +687,11 @@
 
                 function openSpot(spotId, spotName = '') {
                     if (!spotId) return;
-                    openModalFrame(`/surf-spots/${encodeURIComponent(spotId)}`,
+                    const baseUrl = `/surf-spots/${encodeURIComponent(spotId)}`;
+                    const q = (typeof activeModel !== 'undefined' && activeModel && activeModel.id !== 'noaa')
+                        ? `?model=${encodeURIComponent(activeModel.id)}`
+                        : '';
+                    openModalFrame(`${baseUrl}${q}`,
                         spotName || 'Spot forecast',
                         { type: 'spot', id: spotId });
                 }
@@ -893,13 +934,30 @@
             let isPlaying = false;
             let forecastStartTime;
 
+            // Available wave forecast models (NOAA GFS-Wave is the default).
+            const FORECAST_MODELS = ({{json .Models}} || []).length ? {{json .Models}} : [
+                { id: 'noaa', name: 'NOAA GFS-Wave', staticPrefix: '/static', default: true },
+                { id: 'sfno', name: 'SFNO', staticPrefix: '/static/models/sfno', default: false },
+            ];
+            const modelById = id => FORECAST_MODELS.find(m => m.id === id) || FORECAST_MODELS[0];
+            const initialModelId = new URLSearchParams(window.location.search).get('model') || '{{if .SelectedModel.ID}}{{.SelectedModel.ID}}{{else}}noaa{{end}}';
+            let activeModel = modelById(initialModelId);
+            const modelSelect = document.getElementById('modelSelect');
+            const modelUnavailableBanner = document.getElementById('modelUnavailableBanner');
+            const modelUnavailableText = document.getElementById('modelUnavailableText');
+            if (modelSelect) modelSelect.value = activeModel.id;
+
             // Every run reuses the same filenames, so per-run files carry the
             // run as a query string (set by fetchMetadata). A new run is then
             // new URLs: browsers and CDNs can cache frames for the whole run
             // without ever mixing one run's frames into the next's timeline.
             let runQuery = '';
+            let modelHasData = true;
             function runUrl(path) {
                 return runQuery ? `${path}?${runQuery}` : path;
+            }
+            function modelCacheKey(label) {
+                return `${activeModel.id}:${runUrl(label)}`;
             }
 
             // Each product is one bundle per run (see forecastbundle), named
@@ -908,12 +966,12 @@
             let bundleFiles = {};
             function openBundle(product) {
                 const file = bundleFiles[product];
-                return file ? forecastBundles.open(`/static/${file}`) : null;
+                return file ? forecastBundles.open(`${activeModel.staticPrefix}/${file}`) : null;
             }
             const SWELL_SYSTEM_VARS = ['h1', 'p1', 'd1', 'h2', 'p2', 'd2', 'h3', 'p3', 'd3'];
 
             function hourToHeatmapFilename(hour) {
-                return runUrl(`/static/heatmap_${String(hour).padStart(3, '0')}.webp`);
+                return runUrl(`${activeModel.staticPrefix}/heatmap_${String(hour).padStart(3, '0')}.webp`);
             }
 
             // Height bands in meters — must match FIXED_LEVELS and the
@@ -1718,7 +1776,7 @@
 
             function maybeAddHeatmapLayers() {
                 // Needs both the style (contour-fills exists) and the bounds.
-                if (heatmapReady || !heatmapBounds || !map.getLayer('contour-fills')) {
+                if (!heatmapBounds || !map.getLayer('contour-fills')) {
                     return;
                 }
                 const bounds = displayHeatmapBounds(heatmapBounds);
@@ -1728,6 +1786,13 @@
                     [bounds.east, bounds.south],
                     [bounds.west, bounds.south],
                 ];
+                if (heatmapReady) {
+                    for (const key of ['a', 'b']) {
+                        const src = map.getSource(`heatmap-${key}`);
+                        if (src && typeof src.setCoordinates === 'function') src.setCoordinates(coords);
+                    }
+                    return;
+                }
                 for (const key of ['a', 'b']) {
                     map.addSource(`heatmap-${key}`, {
                         type: 'image',
@@ -2180,24 +2245,40 @@
 
             // Whether this run published tides.json (metadata's tide_stations).
             let tideStationsAvailable = false;
+            let metadataToken = 0;
 
-            // Fetch metadata and initialize time display
-            async function fetchMetadata() {
+            function hideAllNwpsLayers() {
+                for (const layer of nwpsLayers) {
+                    if (map.getLayer(layer.id)) {
+                        map.setPaintProperty(layer.id, 'raster-opacity', 0);
+                    }
+                }
+            }
+
+            // Fetch metadata for the active forecast model and initialize time display.
+            async function fetchMetadata(preserveHour = null) {
+                const token = ++metadataToken;
+                const model = activeModel;
                 try {
-                    const response = await fetch('/static/metadata.json'); // Use local file
+                    const response = await fetch(`${model.staticPrefix}/metadata.json`);
                     if (!response.ok) {
-                        throw new Error('Failed to fetch metadata');
+                        throw new Error(`HTTP ${response.status} fetching ${model.staticPrefix}/metadata.json`);
                     }
                     const metadata = await response.json();
-                    tideStationsAvailable = metadata.tide_stations === true;
+                    if (token !== metadataToken) return;
+                    modelHasData = true;
+                    if (modelUnavailableBanner) modelUnavailableBanner.hidden = true;
+                    if (model.id === 'noaa') {
+                        tideStationsAvailable = metadata.tide_stations === true;
+                    }
                     const timestamp = new Date(metadata.timestamp);
-                    
+
                     const [datePart, timePart] = metadata.forecast_start.split('_');
                     const year = datePart.substring(0, 4);
                     const month = datePart.substring(4, 6);
                     const day = datePart.substring(6, 8);
                     const hour = timePart.substring(0, 2);
-                    
+
                     forecastStartTime = new Date(Date.UTC(year, month - 1, day, hour));
                     runQuery = `run=${encodeURIComponent(metadata.forecast_start)}`;
                     bundleFiles = metadata.bundles || {};
@@ -2209,13 +2290,23 @@
                         forecastHours.splice(0, forecastHours.length, ...metadata.hours);
                         lastForecastHour = forecastHours[forecastHours.length - 1];
                         timeSlider.max = forecastHours.length - 1;
-                        currentIndex = Math.min(currentIndex, forecastHours.length - 1);
+                        if (preserveHour !== null) {
+                            let bestIdx = 0;
+                            let bestDiff = Infinity;
+                            for (let i = 0; i < forecastHours.length; i++) {
+                                const diff = Math.abs(forecastHours[i] - preserveHour);
+                                if (diff < bestDiff) { bestDiff = diff; bestIdx = i; }
+                            }
+                            currentIndex = bestIdx;
+                        } else {
+                            currentIndex = Math.min(currentIndex, forecastHours.length - 1);
+                        }
                         timeSlider.value = currentIndex;
                     }
 
                     // Open on the present rather than the start of the run,
                     // which is several hours old by the time it publishes.
-                    if (currentIndex === 0) {
+                    if (preserveHour === null && currentIndex === 0) {
                         const nowIndex = currentTimeIndex();
                         if (nowIndex > 0) {
                             currentIndex = nowIndex;
@@ -2228,16 +2319,19 @@
                         maybeAddHeatmapLayers();
                     }
 
-                    if (Array.isArray(metadata.nwps_layers)) {
+                    hideAllNwpsLayers();
+                    if (Array.isArray(metadata.nwps_layers) && metadata.nwps_layers.length) {
                         // One layer per grid tier; frames merge every office's
                         // domain (l.domains lists the contributing WFOs/cycles).
                         nwpsLayers = metadata.nwps_layers.map(l => ({
                             id: `nwps-${l.grid}`,
-                            prefix: `/static/nwps_${l.grid}_`,
+                            prefix: `${model.staticPrefix}/nwps_${l.grid}_`,
                             bounds: normalizeNwpsBounds(l.bounds),
                             hours: new Set(l.hours),
                         }));
                         maybeAddNwpsLayers();
+                    } else {
+                        nwpsLayers = [];
                     }
 
                     document.getElementById('metadataTimestamp').textContent = Number.isNaN(timestamp.getTime()) ? '' :
@@ -2245,10 +2339,26 @@
                     buildTimelineTicks(); // labels need forecastStartTime
                     updateTimeDisplay(forecastHours[currentIndex]);
                 } catch (error) {
+                    if (token !== metadataToken) return;
                     console.error('Error fetching metadata:', error);
+                    modelHasData = false;
+                    bundleFiles = {};
+                    hideAllNwpsLayers();
+                    nwpsLayers = [];
+                    hideHeatmapLayers();
+                    swellFlow.setGrid(null);
+                    currentArrows = EMPTY_FC;
+                    const contourSource = map.getSource('contours');
+                    if (contourSource) contourSource.setData(EMPTY_FC);
                     document.getElementById('metadataTimestamp').textContent = '';
+                    if (modelUnavailableBanner && modelUnavailableText) {
+                        modelUnavailableText.textContent = model.id === 'sfno'
+                            ? 'OpenSwells SFNO forecast data is not published on this server yet.'
+                            : 'Forecast metadata is currently unavailable.';
+                        modelUnavailableBanner.hidden = false;
+                    }
                 } finally {
-                    metadataLoaded = true;
+                    if (token === metadataToken) metadataLoaded = true;
                 }
             }
 
@@ -2268,7 +2378,40 @@
                 return best;
             }
             let metadataLoaded = false;
-            const metadataReady = fetchMetadata();
+            let metadataReady = fetchMetadata();
+
+            function selectForecastModel(nextId) {
+                const next = modelById(nextId);
+                if (modelSelect && modelSelect.value !== next.id) modelSelect.value = next.id;
+                if (next.id === activeModel.id) return;
+                const prevHour = forecastHours[currentIndex] || 0;
+                activeModel = next;
+
+                const url = new URL(window.location.href);
+                if (next.id !== 'noaa') url.searchParams.set('model', next.id);
+                else url.searchParams.delete('model');
+                history.replaceState(null, '', url.toString());
+
+                stopPlayback();
+                prefetchQueue = [];
+                trimDecodedFrames();
+                hideHeatmapLayers();
+                hideAllNwpsLayers();
+                legendReadout.textContent = '';
+
+                metadataReady = fetchMetadata(prevHour);
+                metadataReady.then(() => {
+                    if (modelHasData) updateMap(currentIndex);
+                });
+            }
+
+            if (modelSelect) {
+                modelSelect.addEventListener('change', () => selectForecastModel(modelSelect.value));
+            }
+            const switchToNoaaBtn = document.getElementById('switchToNoaaBtn');
+            if (switchToNoaaBtn) {
+                switchToNoaaBtn.addEventListener('click', () => selectForecastModel('noaa'));
+            }
 
             const dayFormatter = new Intl.DateTimeFormat(undefined, {
                 weekday: 'short',
@@ -2374,14 +2517,14 @@
             // built from it on demand (a few ms) and only the last few kept.
             const arrowFeatureCache = new Map();
             function loadArrowGrid(hour) {
-                return cachedFrame(runUrl(`arrowgrid#${hour}`), async () => {
+                return cachedFrame(modelCacheKey(`arrowgrid#${hour}`), async () => {
                     const bundle = await openBundle('swell');
                     return bundle ? forecastBundles.grid(bundle, hour, ['h1', 'p1', 'd1']) : null;
                 }, null, arrowGridCache, FRAME_CACHE_MAX);
             }
 
             function loadArrows(hour) {
-                return cachedFrame(runUrl(`arrows#${hour}`), async () => {
+                return cachedFrame(modelCacheKey(`arrows#${hour}`), async () => {
                     const grid = await loadArrowGrid(hour);
                     if (!grid) return null;
                     return forecastBundles.gridFeatures(grid, { h1: 'h', p1: 'p', d1: 'd' });
@@ -2389,7 +2532,7 @@
             }
 
             function loadContours(hour) {
-                return cachedFrame(runUrl(`contours#${hour}`), async () => {
+                return cachedFrame(modelCacheKey(`contours#${hour}`), async () => {
                     const bundle = await openBundle('contours');
                     return bundle ? forecastBundles.documentAt(bundle, hour) : null;
                 });
@@ -2460,6 +2603,7 @@
                 // wherever fetchMetadata opened it (the present).
                 const early = !metadataLoaded;
                 await metadataReady;
+                if (!modelHasData) return;
                 if (early && index === 0) index = currentIndex;
                 index = Math.min(index, forecastHours.length - 1);
                 currentIndex = index;

@@ -50,6 +50,9 @@ echo "Cleaning files directory: $FILES_DIR"
 # keeps the previous run's for maps opened before it, and the pipeline
 # prunes older ones (bundle.prune_bundles).
 find "$FILES_DIR" -maxdepth 1 -type f ! -name '*_[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]_[0-9][0-9]Z.bin' -delete
+if [ -d "$FILES_DIR/models" ]; then
+    find "$FILES_DIR/models" -mindepth 2 -maxdepth 2 -type f ! -name '*_[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]_[0-9][0-9]Z.bin' -delete
+fi
 
 PYTHON_BIN="${PYTHON_BIN:-$PROJECT_ROOT/.venv/bin/python}"
 

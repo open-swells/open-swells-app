@@ -1050,6 +1050,11 @@ type SpotPageData struct {
 	Crumbs  []Crumb
 	Text    SpotText
 	SiteURL string
+	// Forecast model metadata for the model switcher dropdown.
+	Model         ForecastModel
+	Models        []ForecastModel
+	ModelQuery    string
+	ModelAmpQuery string
 }
 
 // facingLabel renders a facing bearing as "SW 225°" for the page header.
@@ -1076,13 +1081,22 @@ func spotPageHandler(tmpl *template.Template, staticDir string, zones *SurfZoneS
 			c.JSON(http.StatusNotFound, gin.H{"error": "Unknown spot"})
 			return
 		}
-		renderTemplate(c, tmpl, "spot.html", spotPageData(staticDir, zones, siteURL, spot))
+		renderTemplate(c, tmpl, "spot.html", spotPageDataForModel(staticDir, zones, siteURL, spot, c.Query("model")))
 	}
 }
 
 // spotPageData gathers everything the spot page (and the spotreport
-// component it shares with the landing page) renders for one spot.
+// component it shares with the landing page) renders for one spot, using the
+// default NOAA GFS-Wave model.
 func spotPageData(staticDir string, zones *SurfZoneStore, siteURL string, spot Spot) SpotPageData {
+	return spotPageDataForModel(staticDir, zones, siteURL, spot, defaultModelID)
+}
+
+// spotPageDataForModel gathers spot page data for the requested forecast model.
+// Astronomical tides and share cards always come from the base forecast dir.
+func spotPageDataForModel(baseForecastDir string, zones *SurfZoneStore, siteURL string, spot Spot, modelID string) SpotPageData {
+	model := resolveModel(modelID)
+	staticDir := modelForecastDir(baseForecastDir, model.ID)
 	forecastData, hours := spotForecast(staticDir, spot)
 	report, hasReport := spotReport(staticDir, spot, forecastData)
 	conditions := spotConditions(staticDir, spot, hours)
@@ -1099,7 +1113,7 @@ func spotPageData(staticDir string, zones *SurfZoneStore, siteURL string, spot S
 	}
 	summary := generateForecastSummary(forecastData, loc)
 	applyConditionSummary(summary, conditionsFromRun(conditions, forecastData), loc)
-	b := spotBeach(staticDir, spot)
+	b := spotBeach(baseForecastDir, spot)
 	facing := ""
 	if b.HasFacing {
 		facing = facingLabel(b.Facing)
@@ -1112,13 +1126,13 @@ func spotPageData(staticDir string, zones *SurfZoneStore, siteURL string, spot S
 	hasTide := false
 	if rows := forecastData.Forecast; len(rows) > 0 {
 		// a day either side covers local midnight in every time zone
-		tide, hasTide = spotTide(staticDir, spot.ID,
+		tide, hasTide = spotTide(baseForecastDir, spot.ID,
 			rows[0].Time.Add(-24*time.Hour), rows[len(rows)-1].Time.Add(24*time.Hour))
 	}
 	seo := spotSEOPage(siteURL, spotStore, spot)
 	nearby := spotStore.Nearby(spot, 6)
 	region, _ := regionTree.ForSpot(spot.ID)
-	crumbs := []Crumb{{Name: "Map", URL: "/map?spot=" + spot.ID}}
+	crumbs := []Crumb{{Name: "Map", URL: "/map?spot=" + spot.ID + modelAmpQuery(model.ID)}}
 	if region != nil {
 		crumbs = append(regionCrumbs(region), Crumb{Name: region.Name, URL: region.URL()})
 	}
@@ -1130,7 +1144,7 @@ func spotPageData(staticDir string, zones *SurfZoneStore, siteURL string, spot S
 		Nearby: nearby, HasTide: hasTide, Loc: loc,
 	})
 	seo.OGDescription = text.Summary
-	seo.ImageURL = siteURL + SpotCardPath(staticDir, spot.ID)
+	seo.ImageURL = siteURL + SpotCardPath(baseForecastDir, spot.ID)
 	seo.ImageAlt = fmt.Sprintf("Swell height map around %s with the swells arriving there now", spotStore.SEOName(spot))
 	return SpotPageData{
 		TimeZone:        loc.String(),
@@ -1161,5 +1175,9 @@ func spotPageData(staticDir string, zones *SurfZoneStore, siteURL string, spot S
 		Crumbs:          crumbs,
 		Text:            text,
 		SiteURL:         siteURL,
+		Model:           model,
+		Models:          listForecastModels(baseForecastDir),
+		ModelQuery:      modelQuery(model.ID),
+		ModelAmpQuery:   modelAmpQuery(model.ID),
 	}
 }

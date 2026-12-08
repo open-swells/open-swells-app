@@ -44,16 +44,20 @@ type heatmapMeta struct {
 	} `json:"nwps_layers"`
 }
 
+type heatmapMetaEntry struct {
+	modTime int64
+	value   heatmapMeta
+}
+
 var (
-	heatmapMetaMu      sync.Mutex
-	heatmapMetaDir     string
-	heatmapMetaModTime int64
-	heatmapMetaValue   heatmapMeta
+	heatmapMetaMu    sync.Mutex
+	heatmapMetaCache = map[string]heatmapMetaEntry{}
 )
 
 // currentHeatmapMeta parses metadata.json, again only when it changes.
 func currentHeatmapMeta(staticDir string) heatmapMeta {
-	path := filepath.Join(staticDir, "metadata.json")
+	cleanDir := filepath.Clean(staticDir)
+	path := filepath.Join(cleanDir, "metadata.json")
 	info, err := os.Stat(path)
 	if err != nil {
 		return heatmapMeta{}
@@ -61,14 +65,14 @@ func currentHeatmapMeta(staticDir string) heatmapMeta {
 	heatmapMetaMu.Lock()
 	defer heatmapMetaMu.Unlock()
 	settled := time.Since(info.ModTime()) > metadataSettle
-	if settled && heatmapMetaDir == staticDir && heatmapMetaModTime == info.ModTime().UnixNano() {
-		return heatmapMetaValue
+	if entry, ok := heatmapMetaCache[cleanDir]; settled && ok && entry.modTime == info.ModTime().UnixNano() {
+		return entry.value
 	}
 	var value heatmapMeta
 	if raw, err := os.ReadFile(path); err == nil {
 		json.Unmarshal(raw, &value)
 	}
-	heatmapMetaDir, heatmapMetaModTime, heatmapMetaValue = staticDir, info.ModTime().UnixNano(), value
+	heatmapMetaCache[cleanDir] = heatmapMetaEntry{modTime: info.ModTime().UnixNano(), value: value}
 	return value
 }
 

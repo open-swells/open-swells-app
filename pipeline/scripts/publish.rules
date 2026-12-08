@@ -8,6 +8,11 @@
 # Tide predictions are astronomical, so a run whose tide fetch failed keeps
 # the previous spot_tides file rather than deleting it (P: never delete).
 P spot_tides.json.gz
++ /models/
++ /models/*/
++ /models/*/*.bin
++ /models/*/*.webp
++ /models/*/spot_forecasts.json.gz
 + *.bin
 + *.png
 + *.webp

@@ -84,11 +84,14 @@ type runBundles struct {
 // copy is trusted.
 const metadataSettle = 2 * time.Second
 
+type runBundlesEntry struct {
+	modTime int64
+	value   runBundles
+}
+
 var (
-	runBundlesMu      sync.Mutex
-	runBundlesDir     string
-	runBundlesModTime int64
-	runBundlesValue   runBundles
+	runBundlesMu    sync.Mutex
+	runBundlesCache = map[string]runBundlesEntry{}
 )
 
 // currentRunBundles reads metadata.json's run and bundle names, re-parsing
@@ -97,7 +100,8 @@ var (
 // run's files stay on disk for maps opened before it, but the server reads
 // only the current run.
 func currentRunBundles(staticDir string) runBundles {
-	path := filepath.Join(staticDir, "metadata.json")
+	cleanDir := filepath.Clean(staticDir)
+	path := filepath.Join(cleanDir, "metadata.json")
 	info, err := os.Stat(path)
 	if err != nil {
 		return runBundles{}
@@ -107,25 +111,25 @@ func currentRunBundles(staticDir string) runBundles {
 	// A file modified in the last moments is read again: its mtime may not
 	// tell two quick writes apart (timestamps can be milliseconds coarse).
 	settled := time.Since(info.ModTime()) > metadataSettle
-	if settled && runBundlesDir == staticDir && runBundlesModTime == info.ModTime().UnixNano() {
-		return runBundlesValue
+	if entry, ok := runBundlesCache[cleanDir]; settled && ok && entry.modTime == info.ModTime().UnixNano() {
+		return entry.value
 	}
 	var value runBundles
 	if raw, err := os.ReadFile(path); err == nil {
 		json.Unmarshal(raw, &value)
 	}
-	runBundlesDir, runBundlesModTime, runBundlesValue = staticDir, info.ModTime().UnixNano(), value
+	runBundlesCache[cleanDir] = runBundlesEntry{modTime: info.ModTime().UnixNano(), value: value}
 
 	listed := map[string]bool{}
 	for _, name := range value.Bundles {
-		listed[filepath.Join(staticDir, name)] = true
+		listed[filepath.Join(cleanDir, name)] = true
 	}
 	for _, d := range value.NwpsPoints {
-		listed[filepath.Join(staticDir, d.File)] = true
+		listed[filepath.Join(cleanDir, d.File)] = true
 	}
 	gridBundleMu.Lock()
 	for cached := range gridBundleCache {
-		if filepath.Dir(cached) == filepath.Clean(staticDir) && !listed[cached] {
+		if filepath.Dir(cached) == cleanDir && !listed[cached] {
 			delete(gridBundleCache, cached)
 		}
 	}
