@@ -16,12 +16,12 @@
     .offline-flag { font-family: var(--font-mono); font-size: 9px; text-transform: uppercase; color: var(--warn); white-space: nowrap; }
     .location-meta { margin-top: 3px; display: flex; align-items: center; gap: 6px; font-family: var(--font-mono); font-size: 10px; text-transform: uppercase; letter-spacing: .03em; color: var(--text-3); }
     .favorite-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
-    .link-button { min-height: 36px; padding: 0 10px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; font-size: 12px; font-weight: 500; color: var(--text-1); background: var(--raised); border: 1px solid var(--line-strong); cursor: pointer; }
-    .link-button:hover { color: #fff; background: var(--hover); }
-    .link-button:focus-visible { outline: 2px solid var(--accent-bright); outline-offset: 3px; }
-    .full-forecast-link { width: 36px; padding: 0; }
+    .link-button { height: var(--control-h); padding: 0 10px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 12px; font-weight: 500; color: var(--text-1); background: var(--btn-bg); border: 1px solid var(--btn-border); border-radius: var(--radius-control); box-shadow: var(--btn-shadow); cursor: pointer; transition: background 120ms ease, color 120ms ease, border-color 120ms ease; }
+    .link-button:hover { color: #fff; background: var(--btn-bg-hover); border-color: var(--btn-border-hover); }
+    .link-button:focus-visible { outline: 2px solid var(--accent-bright); outline-offset: 2px; }
+    .full-forecast-link { width: var(--control-h); padding: 0; }
     .action-icon { width: 13px; height: 13px; flex: none; }
-    .remove-button { width: 36px; min-height: 36px; }
+    .remove-button { width: var(--control-h); }
     .stat-label { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--text-2); }
     .location-badge { display: inline-flex; align-items: center; height: 16px; padding: 0 5px; border: 1px solid currentColor; font-size: 9px; line-height: 1; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
     .location-badge-buoy { color: var(--kind-buoy); }

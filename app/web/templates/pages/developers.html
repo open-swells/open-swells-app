@@ -142,8 +142,8 @@
             }
             .field input, .field select {
                 height: 34px; padding: 0 10px;
-                background: #0e0f12; color: #edeef1;
-                border: 1px solid #43454c; border-radius: 2px; font-size: 13px;
+                background: var(--btn-bg); color: #edeef1;
+                border: 1px solid var(--edge); border-radius: var(--radius-control); font-size: 13px;
             }
             .spot-results {
                 position: absolute; top: 100%; left: 0; right: 0; z-index: 30;
@@ -173,12 +173,13 @@
             }
             .btn-row { display: flex; align-items: center; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
             .btn {
-                height: 32px; padding: 0 12px; border: 1px solid #43454c;
-                background: #1f2026; color: #edeef1; font-size: 12px; font-weight: 500;
-                border-radius: 2px; cursor: pointer;
+                height: var(--control-h); padding: 0 11px; border: 1px solid var(--btn-border);
+                background: var(--btn-bg); color: var(--text-1); font-size: 12px; font-weight: 500;
+                border-radius: var(--radius-control); box-shadow: var(--btn-shadow); cursor: pointer;
+                transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
             }
-            .btn:hover { background: #292a30; color: #fff; }
-            .btn.copied { border-color: #47725a; background: #192a22; color: #6fcf97; }
+            .btn:hover { background: var(--btn-bg-hover); border-color: var(--btn-border-hover); color: #fff; }
+            .btn.copied { color: var(--positive); }
             table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 12px; }
             th, td { padding: 8px 10px; border-bottom: 1px solid #2f3137; text-align: left; vertical-align: top; }
             th {

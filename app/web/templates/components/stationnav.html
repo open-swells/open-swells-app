@@ -4,10 +4,16 @@
      in the map's forecast dialog, which has its own chrome. Pass the map
      link to return to (centered on this station). Styles live in theme.css
      under "Station nav". */}}
-{{define "stationnav"}}
+{{define "stationnav"}}{{template "stationnavbar" (dict "Back" .)}}{{end}}
+{{/* "stationnavbar" is the same bar with named values: Back (the map link)
+     and, on a spot page, Spot (the page's data). With a Spot, the options
+     menu also carries the model picker and forecast info, and NWS notices
+     get a button beside it; both only show on phones (see "Spot page on
+     phones" in theme.css), where the header has no room for them. */}}
+{{define "stationnavbar"}}
 <header class="station-nav" data-station-nav>
     <div class="station-nav-inner">
-        <a class="station-nav-back" href="{{.}}" target="_top" title="Back to map">
+        <a class="station-nav-back" href="{{.Back}}" target="_top" title="Back to map">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
             <span>Map</span>
         </a>
@@ -17,7 +23,10 @@
             <kbd class="mono" aria-hidden="true">/</kbd>
             <div class="station-nav-results" role="listbox" data-nav-search-results hidden></div>
         </div>
-        {{template "optionsmenu" "page-header-action page-open-button"}}
+        <div class="station-nav-end">
+            {{with .Spot}}{{if .HasZone}}{{if .Zone.Headlines}}{{template "noticebutton" .Zone.Headlines}}{{end}}{{end}}{{end}}
+            {{if .Spot}}{{template "spotoptionsmenu" .Spot}}{{else}}{{template "optionsmenu" "page-header-action page-open-button"}}{{end}}
+        </div>
     </div>
 </header>
 <script>
@@ -30,6 +39,9 @@
     if (!root) return;
     const input = root.querySelector('[data-nav-search-input]');
     const results = root.querySelector('[data-nav-search-results]');
+    // Phones share the bar with the notice and options buttons; the full
+    // placeholder would be cut off mid-word.
+    if (window.matchMedia('(max-width: 767px)').matches) input.placeholder = 'Search spots…';
     let stations = null;
     let loading = null;
     let active = -1;

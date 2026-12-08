@@ -24,7 +24,7 @@ export function SignInModal() {
           if (e.target === e.currentTarget) appStore.setSignInModalOpen(false);
         }}
       >
-        <div class="surface w-full max-w-[320px]">
+        <div class="surface surface-float w-full max-w-[320px] overflow-hidden">
           <div class="h-11 px-4 border-b border-[#2f3137] flex items-center justify-between">
             <h2 id="signInTitle" class="text-sm font-semibold text-white">
               Sign in

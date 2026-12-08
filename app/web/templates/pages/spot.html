@@ -77,25 +77,6 @@
         <script>
             if (window.self !== window.top) document.addEventListener('DOMContentLoaded', () => document.body.classList.add('embedded'));
             document.addEventListener('DOMContentLoaded', () => {
-                const infoButton = document.querySelector('.spot-info-button');
-                const header = document.querySelector('.spot-header');
-                const closeInfo = () => {
-                    header.classList.remove('show-information');
-                    infoButton.setAttribute('aria-expanded', 'false');
-                };
-                infoButton.addEventListener('click', () => {
-                    const open = header.classList.toggle('show-information');
-                    infoButton.setAttribute('aria-expanded', String(open));
-                });
-                document.addEventListener('click', event => {
-                    if (!infoButton.contains(event.target) && !document.getElementById('spot-information').contains(event.target)) closeInfo();
-                });
-                document.addEventListener('keydown', event => {
-                    if (event.key === 'Escape' && header.classList.contains('show-information')) {
-                        closeInfo();
-                        infoButton.focus();
-                    }
-                });
                 const formatter = window.FORECAST_CLOCK.formatter({
                     month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short'
                 });
@@ -120,7 +101,7 @@
     </head>
 
     <body>
-      {{template "stationnav" (printf "/map?spot=%s%s" .SwellReport.StationId .ModelAmpQuery)}}
+      {{template "stationnavbar" (dict "Back" (printf "/map?spot=%s%s" .SwellReport.StationId .ModelAmpQuery) "Spot" .)}}
       <main class="station-shell">
         <nav class="spot-breadcrumbs" aria-label="Breadcrumb">
             {{range .Crumbs}}<a href="{{.URL}}">{{.Name}}</a> <span aria-hidden="true">›</span> {{end}}<span aria-current="page">{{.SpotName}}</span>
@@ -147,8 +128,7 @@
                     <svg class="model-select-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/></svg>
                 </label>
                 {{end}}
-                <div class="popup-only">{{template "optionsmenu" "page-header-action page-open-button"}}</div>
-                <button type="button" class="page-header-action page-open-button spot-info-button" aria-label="Forecast information" aria-expanded="false" aria-controls="spot-information">i</button>
+                <div class="popup-only">{{template "spotoptionsmenu" .}}</div>
                 <a class="page-header-action page-open-button popup-only" href="/surf-spots/{{.SwellReport.StationId}}{{.ModelQuery}}" target="_top" aria-label="Open full forecast" title="Open full forecast">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 3h7v7M10 14 21 3M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"/></svg><span>Full page</span>
                 </a>

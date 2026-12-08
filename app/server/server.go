@@ -873,6 +873,11 @@ func loadTemplates(templateDir string) *template.Template {
 		"themecss": func() string { return themeCSSURL },
 		// unitsjs is the display-units script's URL, versioned likewise
 		"unitsjs": func() string { return unitsJSURL },
+		// modelquery is "?model=<id>", or "" for the default model
+		"modelquery": modelQuery,
+		// dict builds a map from key/value pairs, to hand a component
+		// template several named values
+		"dict": templateDict,
 		// NWS remark fields are often a literal "None." — not worth a row
 		"notnone": func(s string) bool {
 			t := strings.ToLower(strings.TrimRight(strings.TrimSpace(s), "."))
@@ -907,6 +912,22 @@ func ripRiskColor(risk string) template.CSS {
 		}
 	}
 	return "#a6aab2"
+}
+
+// templateDict turns "key", value, ... pairs into a map for a template.
+func templateDict(pairs ...interface{}) (map[string]interface{}, error) {
+	if len(pairs)%2 != 0 {
+		return nil, fmt.Errorf("dict: odd number of arguments")
+	}
+	m := make(map[string]interface{}, len(pairs)/2)
+	for i := 0; i < len(pairs); i += 2 {
+		key, ok := pairs[i].(string)
+		if !ok {
+			return nil, fmt.Errorf("dict: key %v is not a string", pairs[i])
+		}
+		m[key] = pairs[i+1]
+	}
+	return m, nil
 }
 
 func jsonForTemplate(v interface{}) (template.JS, error) {

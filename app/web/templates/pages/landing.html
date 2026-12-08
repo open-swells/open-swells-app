@@ -27,7 +27,7 @@
     <script src="{{unitsjs}}"></script>
     <style>
         /* Hero buttons are a size up from the app-wide 32px control height. */
-        .cta-button, .ghost-button { height: 36px; padding: 0 16px; font-size: 13px; }
+        .cta-button, .ghost-button { height: 34px; padding: 0 14px; font-size: 13px; }
 
         /* --- Model raster background ---------------------------------------
            A quantized swell-height heatmap: a fine grid of cells coloured by
@@ -58,7 +58,7 @@
         .spot-search { position: relative; flex: 1; min-width: 0; text-align: left; }
         .spot-search-field {
             height: 42px; display: flex; align-items: center; gap: 10px; padding: 0 12px;
-            background: var(--panel); border: 1px solid var(--line-strong); border-radius: var(--radius);
+            background: var(--btn-bg); border: 1px solid var(--edge); border-radius: var(--radius-control);
             transition: border-color 120ms ease;
         }
         .spot-search-field:focus-within { border-color: var(--accent-bright); }
@@ -66,11 +66,11 @@
         .spot-search input { flex: 1; min-width: 0; height: 100%; background: transparent; border: 0; outline: none; color: #fff; font-size: 14px; }
         .spot-search input::placeholder { color: var(--text-3); }
         .spot-search input::-webkit-search-cancel-button { display: none; }
-        .spot-search kbd { flex: none; padding: 1px 6px; border: 1px solid var(--line-strong); font-family: var(--font-mono); font-size: 10px; color: var(--text-3); }
+        .spot-search kbd { flex: none; padding: 1px 6px; border: 1px solid var(--line-strong); border-radius: var(--radius-inner); font-family: var(--font-mono); font-size: 10px; color: var(--text-3); }
         .spot-search-results {
             position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; right: 0;
             margin: 0; padding: 4px 0; list-style: none;
-            background: var(--panel); border: 1px solid var(--line-strong); border-radius: var(--radius); box-shadow: var(--shadow-pop);
+            background: var(--panel); border: 1px solid var(--edge); border-radius: var(--radius-float); box-shadow: var(--shadow-pop);
             max-height: 340px; overflow-y: auto;
         }
         .spot-search-results a { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 8px 12px; }
@@ -168,7 +168,7 @@
             position: absolute; z-index: 50; top: calc(100% + 8px); right: 0;
             width: min(320px, calc(100vw - 24px));
             text-align: left;
-            background: var(--panel); border: 1px solid var(--line-strong); border-radius: var(--radius);
+            background: var(--panel); border: 1px solid var(--edge); border-radius: var(--radius-float);
             box-shadow: var(--shadow-pop);
         }
         .recent-menu-panel .recent-list { display: flex; flex-direction: column; }
