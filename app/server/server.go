@@ -547,7 +547,33 @@ func viewerLocation(name string) *time.Location {
 	return loc
 }
 
-func renderForecastSummary(w http.ResponseWriter, tmpl *template.Template, cache *Cache, uid string, db *sql.DB, staticDir string, detailed bool, loc *time.Location) {
+// ForecastSummaryPage is the data for the "forecastsummary" template.
+type ForecastSummaryPage struct {
+	Buoys    []BuoyWithSummary
+	Spots    []SpotFavorite
+	Detailed bool
+	// ModelQuery is "?model=<id>" for spot links, or "" for the default model.
+	ModelQuery string
+	// SpotDayQuery prefixes a date in a spot day link: "?day=" or
+	// "?model=<id>&day=" (built here, as html/template rejects a
+	// conditional "?" / "&" inside a URL).
+	SpotDayQuery string
+}
+
+func newForecastSummaryPage(buoys []BuoyWithSummary, spots []SpotFavorite, detailed bool, modelID string) ForecastSummaryPage {
+	page := ForecastSummaryPage{Buoys: buoys, Spots: spots, Detailed: detailed, ModelQuery: modelQuery(modelID), SpotDayQuery: "?day="}
+	if page.ModelQuery != "" {
+		page.SpotDayQuery = page.ModelQuery + "&day="
+	}
+	return page
+}
+
+// renderForecastSummary renders the user's favorites. modelID picks the wave
+// model behind spot forecasts; buoy outlooks always come from the NOAA
+// bulletins, which have no per-model equivalent.
+func renderForecastSummary(w http.ResponseWriter, tmpl *template.Template, cache *Cache, uid string, db *sql.DB, forecastDir string, modelID string, detailed bool, loc *time.Location) {
+	model := resolveModel(modelID)
+	staticDir := modelForecastDir(forecastDir, model.ID)
 	buoyIDs, err := getBuoysForUser(db, uid)
 	if err != nil {
 		log.Printf("Failed to get buoys for user: %v", err)
@@ -618,11 +644,7 @@ func renderForecastSummary(w http.ResponseWriter, tmpl *template.Template, cache
 	}
 	wg.Wait()
 
-	err = tmpl.ExecuteTemplate(w, "forecastsummary", struct {
-		Buoys    []BuoyWithSummary
-		Spots    []SpotFavorite
-		Detailed bool
-	}{Buoys: buoys, Spots: spots, Detailed: detailed})
+	err = tmpl.ExecuteTemplate(w, "forecastsummary", newForecastSummaryPage(buoys, spots, detailed, model.ID))
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
@@ -1514,7 +1536,7 @@ func run() {
 
 	router.GET("/forecast-summary", requireAuth(), summaryIPLimiter.middleware(clientIPKey), userLimiter.middleware(authenticatedUserKey), summaryConcurrency, func(c *gin.Context) {
 		c.Header("Content-Type", "text/html; charset=utf-8")
-		renderForecastSummary(c.Writer, tmpl, cache, c.GetString("uid"), db, forecastDir, c.Query("detailed") == "1", viewerLocation(c.Query("tz")))
+		renderForecastSummary(c.Writer, tmpl, cache, c.GetString("uid"), db, forecastDir, c.Query("model"), c.Query("detailed") == "1", viewerLocation(c.Query("tz")))
 	})
 
 	realtimeHandler := func(c *gin.Context, extension string) {

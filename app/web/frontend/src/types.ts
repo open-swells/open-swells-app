@@ -185,8 +185,10 @@ export interface UnitsGlobal {
 export interface ForecastModelInfo {
   id: string;
   name: string;
+  shortName?: string;
   staticPrefix?: string;
   default?: boolean;
+  available?: boolean;
 }
 
 export interface AppShellConfig {

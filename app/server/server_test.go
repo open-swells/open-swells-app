@@ -257,11 +257,8 @@ func TestLoadTemplates(t *testing.T) {
 	if bytes.Contains(spotPage.Bytes(), []byte("PrimaryDegrees - 135")) {
 		t.Error("hourly forecast still applies the incorrect swell-arrow rotation offset")
 	}
-	summaryData := struct {
-		Buoys    []BuoyWithSummary
-		Spots    []SpotFavorite
-		Detailed bool
-	}{
+	summaryData := ForecastSummaryPage{
+		SpotDayQuery: "?day=",
 		Buoys: []BuoyWithSummary{{
 			Buoy: Buoy{ID: "46221", Name: "Santa Monica Bay", Forecast: ForecastData{Forecast: []ForecastRow{{
 				Time: time.Date(2026, 7, 20, 6, 0, 0, 0, time.UTC), PrimaryWaveHeight: "1.25",
@@ -295,6 +292,19 @@ func TestLoadTemplates(t *testing.T) {
 	for _, want := range []string{"data-hour-strip", "data-buoy-outlook", "data-spot-outlook", "data-hourly-heights=\"1.25 ", "data-hourly-heights=\"0.98 ", "data-outlook=\"buoy\"", "data-outlook=\"spot\"", "swell-strip", "data-strip-readout", "href=\"/surf-spots/el-porto?day=", "href=\"/forecast/46221?day=", "fc-height\" data-u=\"surf\">3.2ft", "fc-cond", "Mon 7/20", "data-outlook-hours>[{\"t\":1753000000000,\"ft\":3,\"surf\":\"2–3ft\",\"score\":40,\"rating\":\"fair\",\"light\":false}]", "data-favorite-type=\"buoy\"", "data-favorite-type=\"spot\"", "12 mph", "W 270°", "WSW 250°", "SSW 195°", "rotate(250deg)", "rp-swell", "data-favorite-condition-card", "Current conditions", "fair", "3.2ft"} {
 		if !bytes.Contains(detailed.Bytes(), []byte(want)) {
 			t.Errorf("detailed forecast summary is missing %q", want)
+		}
+	}
+	if !bytes.Contains(detailed.Bytes(), []byte(`href="/surf-spots/el-porto" target="_top" class="link-button open-button"`)) {
+		t.Error("detailed forecast summary should link Open to the full spot page")
+	}
+	sfnoData := newForecastSummaryPage(summaryData.Buoys, summaryData.Spots, true, "sfno")
+	var sfno bytes.Buffer
+	if err := tmpl.ExecuteTemplate(&sfno, "forecastsummary", sfnoData); err != nil {
+		t.Fatalf("forecast summary template failed to render for sfno: %v", err)
+	}
+	for _, want := range []string{`href="/surf-spots/el-porto?model=sfno"`, `href="/surf-spots/el-porto?model=sfno&amp;day=`} {
+		if !bytes.Contains(sfno.Bytes(), []byte(want)) {
+			t.Errorf("sfno forecast summary is missing %q", want)
 		}
 	}
 	summaryData.Detailed = false
