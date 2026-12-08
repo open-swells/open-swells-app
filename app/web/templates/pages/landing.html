@@ -99,10 +99,11 @@
         .live-head h2 a:hover { text-decoration: underline; text-underline-offset: 3px; }
         .live-actions { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
         .live-rule { height: 1px; margin: 16px 0; background: var(--line); }
-        /* Latest side-panel popup: top right of the hero on wide screens,
-           floating bottom right otherwise. Holds Research and El Niño links. */
+        /* Latest side-panel popup: pinned to the left edge of the page, at the
+           top of the hero on wide screens and floating bottom left otherwise,
+           clear of the centred hero. Holds Research and El Niño links. */
         .latest-pop {
-            position: fixed; z-index: 40; right: 20px; bottom: 20px; width: 276px;
+            position: fixed; z-index: 40; left: 20px; bottom: 20px; width: 276px;
             background: color-mix(in srgb, var(--panel) 92%, transparent);
             -webkit-backdrop-filter: blur(10px);
             backdrop-filter: blur(10px);
@@ -110,7 +111,7 @@
             border-radius: var(--radius);
             box-shadow: 0 12px 32px rgba(0, 0, 0, .45);
             text-align: left;
-            opacity: 0; transform: translateX(16px);
+            opacity: 0; transform: translateX(-16px);
             transition: opacity .25s ease, transform .25s ease;
         }
         .latest-pop.is-open { opacity: 1; transform: none; }
@@ -154,7 +155,7 @@
             .latest-pop { left: 12px; right: 12px; bottom: 12px; width: auto; }
         }
         @media (min-width: 1240px) {
-            .latest-pop { position: absolute; top: 84px; bottom: auto; right: calc((100% - 1152px) / 2 + 24px); }
+            .latest-pop { position: absolute; top: 68px; bottom: auto; left: 24px; }
         }
         @media (prefers-reduced-motion: reduce) {
             .latest-pop { transition: none; transform: none; }
@@ -239,8 +240,8 @@
             <h1 class="text-4xl md:text-6xl font-semibold tracking-[-0.03em] text-white">
                 OpenSwells
             </h1>
-            <p class="hero-pitch mt-4 max-w-lg mx-auto text-[15px] md:text-base leading-relaxed text-[#b7bac1] [text-wrap:balance]">
-                <strong>Free</strong> surf reports and <strong>16-day swell forecasts</strong> for <strong>{{formatcount .SpotCount}} spots</strong>, built on NOAA wave models. <strong>Open source</strong>, no subscription.
+            <p class="hero-pitch mt-4 max-w-xl mx-auto text-[15px] md:text-base leading-relaxed text-[#b7bac1] [text-wrap:balance]">
+                <strong>Free, open-source</strong> surf forecasts: <strong>16-day swell outlooks</strong> for <strong>{{formatcount .SpotCount}} surf spots</strong>{{if .BuoyCount}} and <strong>live readings</strong> from {{formatcount .BuoyCount}} buoys{{end}}, with no subscription.
             </p>
             <div class="hero-actions mt-6 max-w-xl mx-auto flex items-center gap-2">
                 <div class="spot-search" data-spot-search>
