@@ -76,6 +76,38 @@
        the UI is square-cut, this only takes the pixel off the corners. */
     --radius: 2px;
 
+    /* Controls (buttons, inputs, selects, switchers). Flat and defined by
+       fill alone: neutral greys a step or two above the page, no border,
+       no highlight or bevel, so they sit back from the forecast. Every
+       control and every piece of floating chrome takes its corners, fills
+       and edges from these tokens, so they stay one family.
+         --radius-control  buttons, inputs, selects, switcher tracks
+         --radius-inner    a segment, menu row or kbd inside a control
+         --radius-float    floating chrome: menus, popups, map panels
+         --track           a switcher's track; --seg-active its chosen
+                           segment, a step lighter, like a chip in a tray
+         --edge            the one hairline, kept for floating chrome only */
+    --radius-control: 4px;
+    --radius-inner: 3px;
+    --radius-float: 6px;
+    --control-h: 30px;
+    --btn-bg: #222225;
+    --btn-bg-hover: #2c2c30;
+    --btn-text: #e3e3e5;
+    --btn-icon: #8e8e93;
+    --btn-border: transparent;
+    --btn-border-hover: transparent;
+    --btn-shadow: none;
+    --btn-primary: #2557d6;
+    --btn-primary-hover: #2f63e6;
+    --edge: rgba(255, 255, 255, .05);
+    --edge-hover: rgba(255, 255, 255, .09);
+    --hover-tint: rgba(255, 255, 255, .06);
+    /* translucent, so a switcher reads the same on the page, in a menu
+       or over the map */
+    --track: rgba(255, 255, 255, .05);
+    --seg-active: rgba(255, 255, 255, .09);
+
     --shadow-panel: 0 12px 30px rgba(0, 0, 0, .35);
     --shadow-pop: 0 16px 36px rgba(0, 0, 0, .5);
 }
@@ -129,6 +161,9 @@ a { color: inherit; text-decoration: none; }
     border: 1px solid var(--line);
     border-radius: var(--radius);
 }
+/* A surface that floats over the page (menus, dialogs) is chrome, not
+   data: it takes the floating radius and the faint edge. */
+.surface-float { border-color: var(--edge); border-radius: var(--radius-float); }
 
 .icon-button {
     width: 32px; height: 32px;
@@ -136,34 +171,36 @@ a { color: inherit; text-decoration: none; }
     border: 1px solid transparent;
     background: transparent;
     color: var(--text-2);
-    border-radius: var(--radius);
+    border-radius: var(--radius-control);
     cursor: pointer;
     transition: background 120ms ease, color 120ms ease;
 }
-.icon-button:hover, .icon-button[aria-expanded="true"] { color: #fff; background: var(--hover); }
+.icon-button:hover, .icon-button[aria-expanded="true"] { color: #fff; background: var(--hover-tint); }
 
 /* One button shape. .cta-button and .ghost-button are the landing page's
    names for the primary and default variants — they must stay in this
    selector, not just in the color rule below, or they lose their layout. */
 .button, .toolbar-button, .cta-button, .ghost-button {
-    height: 32px;
-    display: inline-flex; align-items: center; justify-content: center; gap: 7px;
-    padding: 0 11px;
-    border: 1px solid var(--line-strong);
-    background: var(--raised);
-    color: var(--text-1);
+    height: var(--control-h);
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    padding: 0 10px;
+    border: 1px solid var(--btn-border);
+    background: var(--btn-bg);
+    color: var(--btn-text);
     font-size: 12px; font-weight: 500;
-    border-radius: var(--radius);
+    border-radius: var(--radius-control);
+    box-shadow: var(--btn-shadow);
     cursor: pointer;
     transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
 }
 .button:hover, .toolbar-button:hover, .ghost-button:hover, .toolbar-button[aria-expanded="true"] {
-    background: var(--hover); color: #fff; border-color: #55575e;
+    background: var(--btn-bg-hover); color: #fff; border-color: var(--btn-border-hover);
 }
 .button-primary, .cta-button {
-    background: var(--accent); border-color: var(--accent-hover); color: #fff;
+    background: var(--btn-primary); border-color: transparent; color: #fff;
+    box-shadow: none;
 }
-.button-primary:hover, .cta-button:hover { background: var(--accent-hover); border-color: var(--accent-bright); }
+.button-primary:hover, .cta-button:hover { background: var(--btn-primary-hover); border-color: transparent; }
 
 /* --- Station pages (spot / buoy / beach) ------------------------------ */
 /* These three pages render standalone and inside the map's forecast modal,
@@ -185,59 +222,69 @@ a { color: inherit; text-decoration: none; }
 }
 
 .station-action {
-    height: 30px;
+    height: 28px;
     display: inline-flex; align-items: center;
     padding: 0 9px;
-    border: 1px solid var(--line-strong);
-    background: var(--raised);
+    border: 1px solid var(--btn-border);
+    background: var(--btn-bg);
+    box-shadow: var(--btn-shadow);
     color: var(--text-1);
-    font-size: 11px;
-    border-radius: var(--radius);
+    font-size: 11px; font-weight: 500;
+    border-radius: var(--radius-control);
+    transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
 }
-.station-action:hover { background: var(--hover); color: #fff; }
+.station-action:hover { background: var(--btn-bg-hover); border-color: var(--btn-border-hover); color: #fff; }
 
+/* Header actions on the spot, buoy and beach pages. Quiet by default:
+   the forecast is the page's subject, these are tools around it. */
 .page-header-action {
-    min-height: 36px; padding: 0 10px; gap: 7px;
+    height: var(--control-h); padding: 0 10px; gap: 6px;
     display: inline-flex; flex: none; align-items: center; justify-content: center;
     font-size: 12px; font-weight: 500; white-space: nowrap;
-    background: var(--raised);
-    border-radius: var(--radius);
+    background: var(--btn-bg);
+    border-radius: var(--radius-control);
     cursor: pointer;
+    transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
 }
-.page-open-button { border: 1px solid var(--line-strong); color: var(--text-1); }
-.page-open-button:hover, .page-open-button[aria-expanded="true"] { background: var(--hover); color: #fff; }
-.page-open-button svg { width: 15px; height: 15px; }
-.page-share-button.is-copied { border-color: #47725a; background: #192a22; color: var(--positive); }
+.page-open-button { border: 1px solid var(--btn-border); color: var(--btn-text); box-shadow: var(--btn-shadow); }
+.page-open-button:hover, .page-open-button[aria-expanded="true"] { background: var(--btn-bg-hover); border-color: var(--btn-border-hover); color: #fff; }
+.page-open-button svg { width: 14px; height: 14px; color: var(--btn-icon); }
+.page-open-button:hover svg { color: var(--text-1); }
+.page-share-button.is-copied, .page-share-button.is-copied svg { color: var(--positive); }
+/* Neutral like its neighbours until a spot is saved; then only the star
+   turns green, so a saved spot is clear without a loud green box. */
 .page-favorite-button {
-    width: 36px; padding: 0;
-    border: 1px solid #47725a; background: var(--raised); color: var(--positive);
+    width: var(--control-h); padding: 0;
+    border: 1px solid var(--btn-border); background: var(--btn-bg); color: var(--btn-icon);
+    box-shadow: var(--btn-shadow);
     cursor: pointer;
 }
-.page-favorite-button:hover { background: var(--hover); }
-.page-favorite-button.is-favorite { color: var(--positive); border-color: #47725a; background: #192a22; }
-.page-favorite-button::before, .favorite-btn::before { content: '☆'; font-size: 17px; line-height: 1; }
+.page-favorite-button:hover { background: var(--btn-bg-hover); border-color: var(--btn-border-hover); color: #fff; }
+.page-favorite-button.is-favorite { color: var(--positive); }
+.page-favorite-button::before, .favorite-btn::before { content: '☆'; font-size: 15px; line-height: 1; }
 .page-favorite-button.is-favorite::before, .favorite-btn.is-favorite::before { content: '★'; }
 .page-header-action:focus-visible, .favorite-btn:focus-visible, .buoy-popup-actions .toolbar-button:focus-visible,
 .maplibregl-popup-close-button:focus-visible {
-    outline: 2px solid var(--accent-bright); outline-offset: 3px;
+    outline: 2px solid var(--accent-bright); outline-offset: 2px;
 }
-.station-header-actions { display: flex; align-items: center; gap: 8px; flex: none; flex-wrap: wrap; }
+.station-header-actions { display: flex; align-items: center; gap: 6px; flex: none; flex-wrap: wrap; }
 
 /* --- Forecast model selector dropdown --------------------------------- */
 .model-select-wrap {
     position: relative;
     display: inline-flex;
     align-items: center;
-    height: 36px;
-    background: var(--raised);
-    border: 1px solid var(--line-strong);
-    border-radius: var(--radius);
+    height: var(--control-h);
+    background: var(--btn-bg);
+    border: 1px solid var(--btn-border);
+    border-radius: var(--radius-control);
+    box-shadow: var(--btn-shadow);
     color: var(--text-1);
     transition: border-color 120ms ease, background 120ms ease;
 }
 .model-select-wrap:hover {
-    background: var(--hover);
-    border-color: #55575e;
+    background: var(--btn-bg-hover);
+    border-color: var(--btn-border-hover);
 }
 .model-select-wrap:focus-within {
     border-color: var(--accent-bright);
@@ -284,12 +331,12 @@ a { color: inherit; text-decoration: none; }
    the [data-menu] inside a [data-menu-root] when its [data-menu-trigger]
    is pressed, and closes it on Escape or a click elsewhere. */
 .options { position: relative; display: inline-flex; flex: none; }
-.options-trigger.page-header-action { width: 36px; padding: 0; }
-.options-trigger svg { width: 16px; height: 16px; }
+.options-trigger.page-header-action { width: var(--control-h); padding: 0; }
+.options-trigger svg { width: 15px; height: 15px; }
 .menu {
     position: absolute; z-index: 60; top: calc(100% + 6px); right: 0;
     width: 236px; padding: 4px;
-    background: #1b1c20; border: 1px solid var(--line-strong); border-radius: var(--radius);
+    background: #1c1c1f; border: 1px solid var(--edge); border-radius: var(--radius-float);
     box-shadow: var(--shadow-pop);
     color: var(--text-1); font-family: var(--font-sans); font-size: 13px; font-weight: 400;
     text-align: left; letter-spacing: 0; text-transform: none;
@@ -301,7 +348,7 @@ a { color: inherit; text-decoration: none; }
 .menu-row, .menu-item {
     display: flex; align-items: center; gap: 8px;
     width: 100%; min-height: 32px; padding: 0 8px;
-    border-radius: var(--radius);
+    border-radius: var(--radius-inner);
 }
 .menu-row { justify-content: space-between; padding-right: 4px; }
 .menu-item {
@@ -313,6 +360,30 @@ a { color: inherit; text-decoration: none; }
 .menu-item > svg { flex: none; width: 15px; height: 15px; color: var(--text-3); }
 .menu-item:hover > svg { color: var(--text-1); }
 .menu-item .menu-hint { margin-left: auto; font-size: 11px; color: var(--text-3); }
+.menu-item[aria-current="true"] { color: #fff; }
+.menu-item > .menu-check { margin-left: auto; width: 14px; height: 14px; color: var(--text-1); }
+.menu-info { padding: 0 8px 6px; }
+.menu-info .station-meta { margin-top: 2px; line-height: 1.6; overflow-wrap: anywhere; }
+.menu-info-link { display: inline-block; margin-top: 4px; font-size: 11px; color: var(--accent-soft); text-decoration: underline; text-underline-offset: 2px; }
+/* sections only phones need: the header carries them on wider screens */
+.menu-phone-only { display: none; }
+
+/* NWS notices as one yellow button and popover (phones; wider screens
+   show the headlines as banners) */
+.notice { display: none; }
+.notice-trigger {
+    gap: 5px; padding: 0 9px;
+    background: color-mix(in srgb, var(--warn) 14%, var(--btn-bg)); color: var(--warn);
+    font-family: var(--font-mono); font-size: 11px; font-weight: 600;
+}
+.notice-trigger:hover, .notice-trigger[aria-expanded="true"] { background: color-mix(in srgb, var(--warn) 22%, var(--btn-bg)); }
+.notice-trigger svg { width: 14px; height: 14px; }
+.notice-menu { width: min(300px, calc(100vw - 24px)); }
+.notice-item {
+    padding: 8px; color: var(--warn);
+    font-size: 11px; font-weight: 600; line-height: 1.4; letter-spacing: .03em; text-transform: uppercase;
+}
+.notice-item + .notice-item { border-top: 1px solid var(--line); }
 /* a checkbox item draws its box as a small switch at the row's end;
    .switch is the same control outside a menu (the map's layer panel) */
 .menu-item input[type="checkbox"], input[type="checkbox"].switch {
@@ -329,40 +400,45 @@ a { color: inherit; text-decoration: none; }
 .menu-item input[type="checkbox"]:checked, input[type="checkbox"].switch:checked { background: var(--accent-bright); }
 .menu-item input[type="checkbox"]:checked::after, input[type="checkbox"].switch:checked::after { transform: translateX(10px); }
 
-/* Segmented control: the chosen segment is a lighter neutral, not the
-   brand colour, so it reads as a setting rather than a call to action. */
+/* Segmented control: a frosted track with the chosen segment set into it
+   as a darker, hairline-bordered pill. Neutral, not the brand colour, so
+   it reads as a setting rather than a call to action. */
 .segmented {
     display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px;
-    padding: 2px; background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 2px;
+    background: var(--track);
+    border: 1px solid transparent;
+    border-radius: var(--radius-control);
 }
 .segmented > * {
-    height: 24px; padding: 0 9px;
+    height: 22px; padding: 0 9px;
     display: inline-flex; align-items: center; justify-content: center;
-    border: 0; background: transparent; color: var(--text-2);
+    border: 1px solid transparent; background: transparent; color: var(--text-2);
     font-size: 12px; font-weight: 500; white-space: nowrap;
-    border-radius: 1px; cursor: pointer;
-    transition: background 100ms ease, color 100ms ease;
+    border-radius: var(--radius-inner); cursor: pointer;
+    transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
 }
-.segmented > *:hover { color: #fff; }
+.segmented > *:hover { color: var(--text); }
 .segmented > [aria-checked="true"], .segmented > [aria-current="page"] {
-    background: var(--hover); color: #fff; box-shadow: inset 0 0 0 1px var(--line-strong);
+    background: var(--seg-active); color: #fff;
 }
 
-/* Map / Favorites switch in the header of both views. */
-.view-switch { height: 36px; padding: 3px; background: var(--panel); border-color: var(--line-strong); }
-.view-switch > * { height: 28px; min-width: 76px; }
-@media (max-width: 1399px) { .view-switch > * { min-width: 64px; } }
+/* Map / Favorites switch in the header of both views: the same control a
+   size up, since it is the app's primary navigation. */
+.view-switch { height: 36px; padding: 3px; gap: 3px; }
+.view-switch > * { height: 28px; min-width: 80px; padding: 0 14px; font-size: 13px; }
+@media (max-width: 1399px) { .view-switch > * { min-width: 66px; padding: 0 10px; } }
 
 body.embedded .standalone-only { display: none !important; }
 /* Keep popup content evenly padded; the close button lives in the header. */
 body.embedded .station-shell { max-width: none; padding-top: 14px; }
 .close-button, .close-button:hover {
-    width: 36px; min-height: 36px; padding: 0; border: 0;
+    width: var(--control-h); min-height: var(--control-h); padding: 0; border: 0;
     background: transparent; color: var(--text-2); box-shadow: none;
 }
 .close-button:hover { color: #fff; }
 .close-button svg { width: 18px; height: 18px; }
-.close-button:focus-visible { outline: 2px solid var(--accent-bright); outline-offset: 3px; }
+.close-button:focus-visible { outline: 2px solid var(--accent-bright); outline-offset: 2px; }
 .page-close-button { display: none; }
 body.embedded .page-close-button { display: inline-flex; }
 
@@ -419,27 +495,29 @@ body.embedded .page-close-button { display: inline-flex; }
     .station-shell { padding: 12px 12px 32px; }
     .station-header { flex-wrap: wrap; padding-bottom: 12px; }
     .station-header-actions { width: 100%; }
-    .page-header-action { padding-inline: 8px; font-size: 11px; }
+    .page-header-action { padding-inline: 9px; }
     .station-header-actions .page-close-button { margin-left: auto; }
 }
 
-/* Spot actions stay beside the heading, including in map popups. */
+/* Spot actions stay beside the heading on wider screens, including in
+   map popups; phones stack them (below). */
 .spot-header { position: relative; padding-bottom: 12px; }
 .spot-heading { flex: 1; }
-.spot-info-button { display: none; }
 @media (max-width: 767px) {
-    .spot-header { flex-wrap: nowrap; gap: 12px; }
-    .spot-header .station-header-actions { width: auto; flex-wrap: nowrap; gap: 6px; }
-    .spot-header .page-close-button { margin-left: 0; }
+    /* Spot page on phones: the name keeps the left of the header (wrapping
+       as needed) with copy link and favorite to its right. The model
+       picker and the spot details move into the options menu, and the NWS
+       headlines into the notice button, both in the top bar (or, embedded,
+       in the header's own menu). */
+    .spot-header { flex-wrap: nowrap; align-items: flex-start; gap: 12px; }
+    .spot-heading { flex: 1 1 auto; min-width: 0; }
+    .spot-header .station-header-actions { width: auto; flex: none; flex-wrap: nowrap; gap: 6px; }
+    .spot-header .model-select-wrap { display: none; }
     .spot-header .popup-only span { display: none; }
-    .spot-info-button { display: inline-flex; width: 36px; padding: 0; font-family: Georgia, serif; font-size: 18px; font-weight: 600; }
+    .menu-phone-only { display: block; }
+    .notice { display: inline-flex; }
+    html:not(.embedded) .zone-headlines { display: none; }
     .spot-information { display: none; }
-    .spot-header.show-information .spot-information {
-        display: block; position: absolute; top: calc(100% + 6px); right: 0; left: 0;
-        z-index: 40; padding: 12px 14px; background: var(--panel);
-        border: 1px solid var(--line-strong); box-shadow: 0 8px 24px #0006;
-    }
-    .spot-information .station-meta { line-height: 1.7; overflow-wrap: anywhere; }
 }
 
 /* --- 16-day outlook --------------------------------------------------- */
@@ -481,7 +559,7 @@ body.embedded .page-close-button { display: inline-flex; }
     padding: 7px 2px;
     background: var(--raised);
     border: 1px solid var(--line);
-    border-radius: var(--radius);
+    border-radius: var(--radius-inner);
     cursor: pointer;
     text-align: center;
     transition: border-color 120ms ease, background 120ms ease;
@@ -539,6 +617,11 @@ a.forecastcard { display: block; color: #fff; }
     .forecastcard .fc-cond { font-size: 9px; margin-top: 3px; }
 }
 
+/* Phones: controls grow a little for thumbs. */
+@media (pointer: coarse), (max-width: 767px) {
+    :root { --control-h: 32px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {
         animation-duration: .001ms !important;
@@ -556,30 +639,30 @@ a.forecastcard { display: block; color: #fff; }
    z-index keeps the search results and menu above the page below. */
 .station-nav { position: relative; z-index: 50; }
 .station-nav-back, .station-nav-search input, .station-nav .options-trigger {
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .04), 0 1px 2px rgba(0, 0, 0, .5), 0 8px 24px rgba(0, 0, 0, .38);
+    box-shadow: none;
 }
-.station-nav .options-trigger { background: var(--raised); }
+.station-nav .options-trigger { width: 32px; height: 32px; background: var(--btn-bg); }
 html.embedded .station-nav, body.embedded .station-nav { display: none; }
 .station-nav-inner {
     max-width: 1120px; margin: 0 auto; padding: 8px 24px;
     display: grid; grid-template-columns: 1fr minmax(0, 440px) 1fr; align-items: center; gap: 12px;
 }
-.station-nav-inner > .options { justify-self: end; }
+.station-nav-end { justify-self: end; display: flex; align-items: center; gap: 6px; }
 .station-nav-back {
     justify-self: start;
-    height: 36px; padding: 0 12px 0 8px; gap: 4px;
+    height: 32px; padding: 0 11px 0 7px; gap: 4px;
     display: inline-flex; align-items: center;
-    border: 1px solid var(--line-strong); border-radius: var(--radius);
-    background: var(--raised); color: var(--text-1);
+    border: 1px solid var(--btn-border); border-radius: var(--radius-control);
+    background: var(--btn-bg); color: var(--text-1);
     font-size: 12px; font-weight: 500; white-space: nowrap;
 }
-.station-nav-back:hover { background: var(--hover); color: #fff; }
-.station-nav-back svg { width: 16px; height: 16px; }
+.station-nav-back:hover { background: var(--btn-bg-hover); border-color: var(--btn-border-hover); color: #fff; }
+.station-nav-back svg { width: 15px; height: 15px; }
 .station-nav-search { position: relative; width: 100%; }
 .station-nav-search input {
-    width: 100%; height: 36px; padding: 0 34px 0 34px;
-    border: 1px solid var(--line-strong); border-radius: var(--radius);
-    background: var(--raised); color: #fff; font-size: 13px; outline: none;
+    width: 100%; height: 32px; padding: 0 34px 0 32px;
+    border: 1px solid var(--btn-border); border-radius: var(--radius-control);
+    background: var(--btn-bg); color: #fff; font-size: 13px; outline: none;
     -webkit-appearance: none; appearance: none;
 }
 .station-nav-search input::-webkit-search-cancel-button { display: none; }
@@ -593,13 +676,13 @@ html.embedded .station-nav, body.embedded .station-nav { display: none; }
     position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
     width: 20px; height: 20px; display: flex; align-items: center; justify-content: center;
     font-size: 10px; color: var(--text-3);
-    border: 1px solid var(--line-strong); border-radius: 2px; pointer-events: none;
+    border: 1px solid var(--line-strong); border-radius: var(--radius-inner); pointer-events: none;
 }
 .station-nav-search input:focus ~ kbd { display: none; }
 .station-nav-results {
     position: absolute; z-index: 60; top: calc(100% + 4px); left: 0; right: 0;
     max-height: min(60dvh, 340px); overflow-y: auto;
-    background: #1b1c20; border: 1px solid var(--line-strong); border-radius: var(--radius);
+    background: #1c1c1f; border: 1px solid var(--edge); border-radius: var(--radius-float);
     box-shadow: var(--shadow-pop);
 }
 .station-nav-results[hidden] { display: none; }
@@ -626,6 +709,6 @@ html.embedded .station-nav, body.embedded .station-nav { display: none; }
     .station-nav-search input { font-size: 16px; }
 }
 @media (max-width: 420px) {
-    .station-nav-back { width: 36px; padding: 0; justify-content: center; }
+    .station-nav-back { width: 32px; padding: 0; justify-content: center; }
     .station-nav-back span { display: none; }
 }

@@ -41,7 +41,7 @@ export function ForecastModal(props: { onOpenChange?: (open: boolean) => void })
     >
       <div
         id="forecastDialog"
-        class="surface relative w-full max-w-[1180px] h-[88vh] max-h-[900px] flex flex-col overflow-hidden"
+        class="surface surface-float relative w-full max-w-[1180px] h-[88vh] max-h-[900px] flex flex-col overflow-hidden"
       >
         <Show when={appStore.modalForecast()}>
           {(modal) => (

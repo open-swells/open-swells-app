@@ -263,7 +263,7 @@ export function MapView(props: { active: boolean; onEngineReady?: (engine: MapEn
               class="w-full h-full bg-transparent pl-9 pr-10 text-[13px] text-white placeholder-[#8b9099] outline-none border-0"
               placeholder="Search stations..."
             />
-            <kbd class="mono absolute right-2 hidden md:flex items-center justify-center w-5 h-5 text-[10px] text-[#8b9099] border border-[#43454c] rounded-[2px] pointer-events-none">
+            <kbd class="mono absolute right-2 hidden md:flex items-center justify-center w-5 h-5 text-[10px] text-[#8b9099] border border-[#43454c] rounded-[3px] pointer-events-none">
               /
             </kbd>
           </div>

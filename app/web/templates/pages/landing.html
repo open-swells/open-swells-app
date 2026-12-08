@@ -27,7 +27,7 @@
     <script src="{{unitsjs}}"></script>
     <style>
         /* Hero buttons are a size up from the app-wide 32px control height. */
-        .cta-button, .ghost-button { height: 36px; padding: 0 16px; font-size: 13px; }
+        .cta-button, .ghost-button { height: 34px; padding: 0 14px; font-size: 13px; }
 
         /* --- Model raster background ---------------------------------------
            A quantized swell-height heatmap: a fine grid of cells coloured by
@@ -58,7 +58,7 @@
         .spot-search { position: relative; flex: 1; min-width: 0; text-align: left; }
         .spot-search-field {
             height: 42px; display: flex; align-items: center; gap: 10px; padding: 0 12px;
-            background: var(--panel); border: 1px solid var(--line-strong); border-radius: var(--radius);
+            background: var(--btn-bg); border: 1px solid var(--edge); border-radius: var(--radius-control);
             transition: border-color 120ms ease;
         }
         .spot-search-field:focus-within { border-color: var(--accent-bright); }
@@ -66,11 +66,11 @@
         .spot-search input { flex: 1; min-width: 0; height: 100%; background: transparent; border: 0; outline: none; color: #fff; font-size: 14px; }
         .spot-search input::placeholder { color: var(--text-3); }
         .spot-search input::-webkit-search-cancel-button { display: none; }
-        .spot-search kbd { flex: none; padding: 1px 6px; border: 1px solid var(--line-strong); font-family: var(--font-mono); font-size: 10px; color: var(--text-3); }
+        .spot-search kbd { flex: none; padding: 1px 6px; border: 1px solid var(--line-strong); border-radius: var(--radius-inner); font-family: var(--font-mono); font-size: 10px; color: var(--text-3); }
         .spot-search-results {
             position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; right: 0;
             margin: 0; padding: 4px 0; list-style: none;
-            background: var(--panel); border: 1px solid var(--line-strong); border-radius: var(--radius); box-shadow: var(--shadow-pop);
+            background: var(--panel); border: 1px solid var(--edge); border-radius: var(--radius-float); box-shadow: var(--shadow-pop);
             max-height: 340px; overflow-y: auto;
         }
         .spot-search-results a { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 8px 12px; }
@@ -168,7 +168,7 @@
             position: absolute; z-index: 50; top: calc(100% + 8px); right: 0;
             width: min(320px, calc(100vw - 24px));
             text-align: left;
-            background: var(--panel); border: 1px solid var(--line-strong); border-radius: var(--radius);
+            background: var(--panel); border: 1px solid var(--edge); border-radius: var(--radius-float);
             box-shadow: var(--shadow-pop);
         }
         .recent-menu-panel .recent-list { display: flex; flex-direction: column; }
@@ -182,7 +182,14 @@
         .nav-link:hover { color: #fff; }
         .site-footer a { color: var(--text-2); transition: color 120ms ease; }
         .site-footer a:hover { color: #fff; }
+        .site-nav-github { margin-left: 4px; }
         @media (max-width: 640px) {
+            /* Phones: the header keeps the brand, Map, Research and the two
+               icons (About and Developers are in the footer), on the same
+               16px gutter as the page below, so nothing runs off the edge. */
+            .site-nav { gap: 0; }
+            .site-nav .nav-link { padding: 0 8px; }
+            .site-nav-github { margin-left: 0; }
             .spot-search kbd { display: none; }
             .hero-actions { flex-direction: column; align-items: stretch; }
             .hero-actions > * { width: 100%; }
@@ -208,16 +215,16 @@
 <body class="min-h-screen flex flex-col">
     <!-- Header -->
     <header class="w-full relative z-20 bg-[#0e0f12]">
-        <div class="max-w-6xl mx-auto px-6 h-14 flex items-center justify-between">
+        <div class="site-header-inner max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between">
             <a href="/" class="flex items-center gap-2 text-sm font-semibold text-white">
                 <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 20c4 0 4-4 8-4s4 4 8 4 4-4 8-4" fill="none" stroke="#3b82f6" stroke-width="3.5" stroke-linecap="round"/></svg> OpenSwells
             </a>
-            <nav class="flex items-center gap-1">
+            <nav class="site-nav flex items-center gap-1">
                 <a href="/map" class="nav-link">Map</a>
                 <a href="/developers" class="nav-link hidden sm:inline-flex">Developers</a>
                 <a href="/favorites" class="nav-link hidden sm:inline-flex">Favorites</a>
                 <a href="/research" class="nav-link">Research</a>
-                <a href="/about" class="nav-link">About</a>
+                <a href="/about" class="nav-link hidden sm:inline-flex">About</a>
                 <!-- Recent menu: on screens without the sidebar, an icon in the header
                      opens the Recent list as a dropdown instead of covering the page -->
                 <div class="recent-menu">
@@ -233,7 +240,7 @@
                         </ul>
                     </div>
                 </div>
-                <a href="https://github.com/open-swells/open-swells-app" class="icon-button ml-1" title="OpenSwells on GitHub" aria-label="OpenSwells on GitHub">
+                <a href="https://github.com/open-swells/open-swells-app" class="icon-button site-nav-github" title="OpenSwells on GitHub" aria-label="OpenSwells on GitHub">
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="17" height="17">
                         <path d="M12 0C5.374 0 0 5.373 0 12c0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23A11.487 11.487 0 0112 5.803c1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576C20.566 21.797 24 17.3 24 12c0-6.627-5.373-12-12-12z"/>
                     </svg>

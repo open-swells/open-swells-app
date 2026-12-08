@@ -222,7 +222,7 @@ export function FavoritesView(props: { active: boolean }) {
                   </Show>
                 </button>
                 <Show when={userMenuOpen() && appStore.user()}>
-                  <div class="surface absolute top-full right-0 mt-2 w-60 overflow-hidden z-20">
+                  <div class="surface surface-float absolute top-full right-0 mt-2 w-60 overflow-hidden z-20">
                     <div class="px-3 py-3 border-b border-[#2f3137]">
                       <div class="text-xs font-medium text-white truncate">{appStore.user()?.displayName || 'OpenSwells user'}</div>
                       <div class="mt-0.5 text-[10px] text-[#a6aab2] truncate">{appStore.user()?.email || ''}</div>
@@ -452,7 +452,7 @@ export function FavoritesView(props: { active: boolean }) {
               if (e.target === e.currentTarget) closeSearch();
             }}
           >
-            <div class="surface w-full max-w-2xl max-h-[76vh] flex flex-col shadow-2xl">
+            <div class="surface surface-float w-full max-w-2xl max-h-[76vh] flex flex-col overflow-hidden shadow-2xl">
               <div class="h-12 px-4 border-b border-[#2f3137] flex items-center justify-between shrink-0">
                 <div>
                   <h2 id="searchTitle" class="text-sm font-semibold text-white">
