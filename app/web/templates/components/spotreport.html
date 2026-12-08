@@ -532,6 +532,6 @@
      page. */}}
 {{define "spotreport"}}
 {{template "spotnow" .}}
-<div class="section-label mt-6 mb-2 min-w-0">16 day forecast</div>
+<div class="section-label mt-6 mb-2 min-w-0">{{if .Model.HorizonLabel}}{{.Model.HorizonLabel}}{{else}}16 day forecast{{end}}</div>
 {{template "forecast" .}}
 {{end}}

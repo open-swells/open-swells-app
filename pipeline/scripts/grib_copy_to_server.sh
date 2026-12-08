@@ -69,3 +69,12 @@ if [ -f "$SOURCE_PATH/metadata.json" ]; then
 elif [ ${#contour_files[@]} -eq 0 ]; then
     echo "No metadata.json to copy from $SOURCE_PATH"
 fi
+
+shopt -s nullglob
+for model_meta in "$SOURCE_PATH"/models/*/metadata.json; do
+    rel_dir="${model_meta#"$SOURCE_PATH/"}"
+    rel_dir="$(dirname "$rel_dir")"
+    echo "Copying $rel_dir/metadata.json"
+    rsync -t -e "ssh -i $SSH_KEY_PATH" "$model_meta" "${DEST_PATH%/}/$rel_dir/"
+done
+shopt -u nullglob

@@ -138,6 +138,14 @@ var landing landingCache
 // report returns the live report for the requested candidate, or for the
 // best-ranked one when id is empty or not a candidate.
 func (lc *landingCache) report(staticDir string, store *SpotStore, zones *SurfZoneStore, siteURL, id string) LandingReport {
+	return lc.reportForModel(staticDir, store, zones, siteURL, id, defaultModelID)
+}
+
+// reportForModel returns the live report rendered with the selected forecast
+// model while keeping the featured spot selection anchored to the default
+// NOAA ranking so switching models compares the same break.
+func (lc *landingCache) reportForModel(staticDir string, store *SpotStore, zones *SurfZoneStore, siteURL, id, modelID string) LandingReport {
+	model := resolveModel(modelID)
 	ranked := lc.ranking(staticDir, store)
 	if len(ranked) == 0 {
 		return LandingReport{}
@@ -153,8 +161,11 @@ func (lc *landingCache) report(staticDir string, store *SpotStore, zones *SurfZo
 	if !ok {
 		return LandingReport{}
 	}
-	page := lc.page(staticDir, zones, siteURL, spot)
-	return LandingReport{Spot: page, ID: pick.ID, HasSpot: page.HasForecast}
+	page := lc.pageForModel(staticDir, zones, siteURL, spot, model.ID)
+	// For non-default models (e.g. SFNO when not yet published), keep the live
+	// card visible so the user can see the status and switch back.
+	hasSpot := page.HasForecast || !model.Default
+	return LandingReport{Spot: page, ID: pick.ID, HasSpot: hasSpot}
 }
 
 // ranking returns the candidates best first, rebuilt when the forecast run
@@ -189,19 +200,23 @@ func (lc *landingCache) ranking(staticDir string, store *SpotStore) []LandingSpo
 	return v.([]LandingSpot)
 }
 
-// page is the candidate's spot page data, cached alongside the ranking.
-func (lc *landingCache) page(staticDir string, zones *SurfZoneStore, siteURL string, spot Spot) SpotPageData {
+// pageForModel is the candidate's spot page data for modelID, cached alongside
+// the ranking and keyed by model + model run ID.
+func (lc *landingCache) pageForModel(staticDir string, zones *SurfZoneStore, siteURL string, spot Spot, modelID string) SpotPageData {
+	model := resolveModel(modelID)
+	modelRun := currentRunID(modelForecastDir(staticDir, model.ID))
+	cacheKey := spot.ID + "|" + model.ID + "|" + modelRun
 	lc.mu.Lock()
-	page, ok := lc.pages[spot.ID]
+	page, ok := lc.pages[cacheKey]
 	lc.mu.Unlock()
 	if ok {
 		return page
 	}
-	v, _, _ := lc.group.Do("page:"+spot.ID, func() (interface{}, error) {
-		page := spotPageData(staticDir, zones, siteURL, spot)
+	v, _, _ := lc.group.Do("page:"+cacheKey, func() (interface{}, error) {
+		page := spotPageDataForModel(staticDir, zones, siteURL, spot, model.ID)
 		lc.mu.Lock()
 		if lc.pages != nil {
-			lc.pages[spot.ID] = page
+			lc.pages[cacheKey] = page
 		}
 		lc.mu.Unlock()
 		return page, nil
