@@ -182,10 +182,19 @@ export interface UnitsGlobal {
   reloadOnChange(): void;
 }
 
+export interface ForecastModelInfo {
+  id: string;
+  name: string;
+  staticPrefix?: string;
+  default?: boolean;
+}
+
 export interface AppShellConfig {
   authEnabled: boolean;
   initialView: AppView;
   initialSearchView: boolean;
+  models?: ForecastModelInfo[];
+  selectedModel?: string;
 }
 
 declare global {

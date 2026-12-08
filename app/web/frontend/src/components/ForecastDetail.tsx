@@ -50,7 +50,9 @@ export function ForecastDetail(props: {
   createEffect(() => {
     const kind = props.kind;
     const id = props.id;
-    const key = `${kind}:${id}`;
+    const modelParam = new URLSearchParams(window.location.search).get('model');
+    const modelQuery = modelParam && modelParam !== 'noaa' ? `?model=${encodeURIComponent(modelParam)}` : '';
+    const key = `${kind}:${id}:${modelParam || 'noaa'}`;
     const cached = detailCache.get(key);
     if (cached && Date.now() - cached.at < DETAIL_TTL_MS) {
       setData(cached.data);
@@ -67,7 +69,7 @@ export function ForecastDetail(props: {
     const url =
       kind === 'buoy'
         ? `/api/detail/buoy/${encodeURIComponent(id)}`
-        : `/api/detail/spot/${encodeURIComponent(id)}`;
+        : `/api/detail/spot/${encodeURIComponent(id)}${modelQuery}`;
 
     fetch(url)
       .then(async (res) => {

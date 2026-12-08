@@ -3,18 +3,21 @@ import { createSunHelper } from "./sun";
 
 const windPayloadCache = new Map();
 function fetchWindCached(station) {
-  if (!windPayloadCache.has(station)) {
-    const p = fetch(`/api/wind/${encodeURIComponent(station)}`).then(async (res) => {
+  const m = new URLSearchParams(window.location.search).get("model");
+  const modelQuery = m && m !== "noaa" ? `?model=${encodeURIComponent(m)}` : "";
+  const cacheKey = `${station}${modelQuery}`;
+  if (!windPayloadCache.has(cacheKey)) {
+    const p = fetch(`/api/wind/${encodeURIComponent(station)}${modelQuery}`).then(async (res) => {
       if (!res.ok) return { ok: false, json: async () => ({}) };
       const data = await res.json();
       return { ok: true, json: async () => data };
     }).catch((err) => {
-      windPayloadCache.delete(station);
+      windPayloadCache.delete(cacheKey);
       throw err;
     });
-    windPayloadCache.set(station, p);
+    windPayloadCache.set(cacheKey, p);
   }
-  return windPayloadCache.get(station);
+  return windPayloadCache.get(cacheKey);
 }
 
 export function mountForecastChart(root, opts) {

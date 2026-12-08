@@ -75,12 +75,21 @@ type ReportData struct {
 }
 
 type AppShellPageData struct {
-	SEO         SEOPage
-	JS          string
-	CSS         []string
-	AuthEnabled bool
-	InitialView string
-	SearchView  bool
+	SEO           SEOPage
+	JS            string
+	CSS           []string
+	AuthEnabled   bool
+	InitialView   string
+	SearchView    bool
+	Models        []ForecastModel
+	SelectedModel ForecastModel
+}
+
+type ResearchPageData struct {
+	SEO       SEOPage
+	SpotCount int
+	BuoyCount int
+	Models    []ForecastModel
 }
 
 type LandingPageData struct {
@@ -1017,7 +1026,8 @@ func staticHandler(staticDir string) gin.HandlerFunc {
 		clean := path.Clean("/" + c.Param("filepath"))
 		full := filepath.Join(staticDir, filepath.FromSlash(clean))
 
-		c.Header("Cache-Control", staticCacheControl(clean, c.Query("run"), currentRunID(staticDir)))
+		runDir := modelDirForStaticPath(staticDir, clean)
+		c.Header("Cache-Control", staticCacheControl(clean, c.Query("run"), currentRunID(runDir)))
 
 		if strings.HasSuffix(clean, "tides.json") && strings.Contains(c.GetHeader("Accept-Encoding"), "gzip") {
 			if gzPath, err := ensureGzipSibling(full); err == nil {
@@ -1303,6 +1313,7 @@ func run() {
 	router.GET("/__/firebase/init.json", firebaseAuthProxy())
 	router.GET("/healthz", healthHandler(db, forecastDir, surfZoneStore))
 	router.GET("/api/buoys", publicCORS(), stationStore.handleList)
+	router.GET("/api/models", publicCORS(), modelsHandler(forecastDir))
 	router.GET("/api/wind/:stationId", publicCORS(), expensiveLimiter.middleware(clientIPKey), expensiveConcurrency, windForecastHandler(forecastDir))
 	router.GET("/api/beaches", publicCORS(), surfZoneStore.handleList)
 	router.GET("/api/beach/:zoneId", publicCORS(), surfZoneStore.handleZone)
@@ -1332,13 +1343,27 @@ func run() {
 			},
 			SpotCount: spotStore.Count(),
 			BuoyCount: stationStore.ActiveCount(),
-			Live:      landing.report(forecastDir, spotStore, surfZoneStore, siteURL, c.Query("spot")),
+			Live:      landing.reportForModel(forecastDir, spotStore, surfZoneStore, siteURL, c.Query("spot"), c.Query("model")),
 			ENSO:      newENSOTeaser(ensoTracker.Current()),
 		})
 	})
 
 	router.GET("/about", func(c *gin.Context) {
 		renderTemplate(c, tmpl, "about.html", nil)
+	})
+
+	router.GET("/research", func(c *gin.Context) {
+		renderTemplate(c, tmpl, "research.html", ResearchPageData{
+			SEO: SEOPage{
+				Title:          "OpenSwells SFNO Wave Model Research & Results | OpenSwells",
+				Description:    "How we trained an 18.3M-parameter multi-swell Spherical Fourier Neural Operator (SFNO) on 13 years of ERA5 ocean waves and benchmarked it against NOAA GFS-Wave at NDBC buoys.",
+				Canonical:      siteURL + "/research",
+				OpenGraphTitle: "OpenSwells SFNO Wave Model Research & Results",
+			},
+			SpotCount: spotStore.Count(),
+			BuoyCount: stationStore.ActiveCount(),
+			Models:    listForecastModels(forecastDir),
+		})
 	})
 
 	router.GET("/map", func(c *gin.Context) {
@@ -1349,10 +1374,12 @@ func run() {
 				Canonical:      siteURL + "/map",
 				OpenGraphTitle: "OpenSwells Interactive Surf Forecast Map",
 			},
-			JS:          frontendAssets.JS,
-			CSS:         frontendAssets.CSS,
-			AuthEnabled: authClient != nil,
-			InitialView: "map",
+			JS:            frontendAssets.JS,
+			CSS:           frontendAssets.CSS,
+			AuthEnabled:   authClient != nil,
+			InitialView:   "map",
+			Models:        listForecastModels(forecastDir),
+			SelectedModel: resolveModel(c.Query("model")),
 		})
 	})
 
@@ -1365,11 +1392,13 @@ func run() {
 			SEO: SEOPage{
 				Title: "Favorites · OpenSwells",
 			},
-			JS:          frontendAssets.JS,
-			CSS:         frontendAssets.CSS,
-			AuthEnabled: true,
-			InitialView: "favorites",
-			SearchView:  c.Request.URL.Path == "/favorites/search",
+			JS:            frontendAssets.JS,
+			CSS:           frontendAssets.CSS,
+			AuthEnabled:   true,
+			InitialView:   "favorites",
+			SearchView:    c.Request.URL.Path == "/favorites/search",
+			Models:        listForecastModels(forecastDir),
+			SelectedModel: resolveModel(c.Query("model")),
 		})
 	}
 	router.GET("/favorites", renderFavoritesPage)

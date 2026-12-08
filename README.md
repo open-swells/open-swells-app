@@ -43,11 +43,14 @@ and tracked reference data like `spots.json`.
   spot_forecast_history.json.gz       app: recent spot forecasts for day views
   forecast/                           published forecast products: the app serves them,
                                       the pipeline publishes into them
+  forecast/models/sfno/               OpenSwells SFNO published forecast products
   pipeline/work/                      pipeline: GRIBs and products before publish (emptied each run)
   pipeline/logs/                      pipeline: grib-run.log, gfs_wave_contours.log
   pipeline/tide-cache/                pipeline: same-day NOAA/FES tide predictions
   reference/fes2022/                  FES2022 tide atlas (licensed; never published)
   reference/gshhg/                    GSHHG shoreline for spot_facing.py
+  reference/sfno/                     SFNO checkpoint + static tensors (best.pt, static.npy,
+                                      ocean_mask.npy, lat.npy, lon.npy; never published)
 ```
 
 The app reads `/var/lib/open-swells/forecast` without any configuration.

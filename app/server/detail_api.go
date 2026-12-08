@@ -53,6 +53,8 @@ type SpotDetailResponse struct {
 	HasZone         bool              `json:"hasZone"`
 	Zone            SurfZoneForecast  `json:"zone"`
 	ForecastSummary []ForecastSummary `json:"forecastSummary"`
+	Model           ForecastModel     `json:"model"`
+	Models          []ForecastModel   `json:"models"`
 }
 
 func buoyDetailHandler(cache *Cache, siteURL string) gin.HandlerFunc {
@@ -113,8 +115,8 @@ func spotDetailHandler(staticDir string, zones *SurfZoneStore, siteURL string) g
 			c.JSON(http.StatusNotFound, gin.H{"error": "Unknown spot"})
 			return
 		}
-		data := spotPageData(staticDir, zones, siteURL, spot)
-		fullPage := "/surf-spots/" + url.PathEscape(spot.ID)
+		data := spotPageDataForModel(staticDir, zones, siteURL, spot, c.Query("model"))
+		fullPage := "/surf-spots/" + url.PathEscape(spot.ID) + data.ModelQuery
 		c.Header("Cache-Control", "public, max-age=120")
 		c.JSON(http.StatusOK, SpotDetailResponse{
 			Kind:            "spot",
@@ -140,6 +142,8 @@ func spotDetailHandler(staticDir string, zones *SurfZoneStore, siteURL string) g
 			HasZone:         data.HasZone,
 			Zone:            data.Zone,
 			ForecastSummary: data.ForecastSummary,
+			Model:           data.Model,
+			Models:          data.Models,
 		})
 	}
 }

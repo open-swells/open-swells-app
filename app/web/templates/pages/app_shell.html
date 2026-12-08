@@ -20,7 +20,9 @@
             window.__OPENSWELLS_CONFIG__ = {
                 authEnabled: {{if .AuthEnabled}}true{{else}}false{{end}},
                 initialView: "{{.InitialView}}",
-                initialSearchView: {{if .SearchView}}true{{else}}false{{end}}
+                initialSearchView: {{if .SearchView}}true{{else}}false{{end}},
+                models: {{json .Models}},
+                selectedModel: "{{if .SelectedModel.ID}}{{.SelectedModel.ID}}{{else}}noaa{{end}}"
             };
         </script>
     </head>

@@ -20,3 +20,18 @@ dependencies = [
 fes = [
     "pyfes>=2026.10.0",
 ]
+# OpenSwells SFNO wave forecast inference (sfno_forecast.py).
+sfno = [
+    "torch>=2.3.0",
+    "torch-harmonics>=0.7.3",
+]
+
+# Pipeline host (rochester-remote-evan) is CPU-only; use PyTorch's CPU wheel
+# index so deploys don't pull ~3 GB of unused CUDA runtime packages.
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }

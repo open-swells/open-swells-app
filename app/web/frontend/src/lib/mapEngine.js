@@ -25,9 +25,6 @@ export function createMapEngine(opts) {
     }
   }
 
-  // Hourly to f120 (5 days), then 3-hourly to f384 — the timeline
-  // until fetchMetadata swaps in the run's "hours" (the hours
-  // that were actually published).
   const forecastHours = [
       ...Array.from({ length: 121 }, (_, i) => i),
       ...Array.from({ length: 88 }, (_, i) => 123 + i * 3),
@@ -57,13 +54,30 @@ export function createMapEngine(opts) {
   let isPlaying = false;
   let forecastStartTime;
 
+  // Available wave forecast models (NOAA GFS-Wave is the default).
+  const FORECAST_MODELS = (window.__OPENSWELLS_CONFIG__?.models || []).length ? window.__OPENSWELLS_CONFIG__.models : [
+      { id: 'noaa', name: 'NOAA GFS-Wave', staticPrefix: '/static', default: true },
+      { id: 'sfno', name: 'SFNO', staticPrefix: '/static/models/sfno', default: false },
+  ];
+  const modelById = id => FORECAST_MODELS.find(m => m.id === id) || FORECAST_MODELS[0];
+  const initialModelId = new URLSearchParams(window.location.search).get('model') || window.__OPENSWELLS_CONFIG__?.selectedModel || 'noaa';
+  let activeModel = modelById(initialModelId);
+  const modelSelect = document.getElementById('modelSelect');
+  const modelUnavailableBanner = document.getElementById('modelUnavailableBanner');
+  const modelUnavailableText = document.getElementById('modelUnavailableText');
+  if (modelSelect) modelSelect.value = activeModel.id;
+
   // Every run reuses the same filenames, so per-run files carry the
   // run as a query string (set by fetchMetadata). A new run is then
   // new URLs: browsers and CDNs can cache frames for the whole run
   // without ever mixing one run's frames into the next's timeline.
   let runQuery = '';
+  let modelHasData = true;
   function runUrl(path) {
       return runQuery ? `${path}?${runQuery}` : path;
+  }
+  function modelCacheKey(label) {
+      return `${activeModel.id}:${runUrl(label)}`;
   }
 
   // Each product is one bundle per run (see forecastbundle), named
@@ -72,12 +86,12 @@ export function createMapEngine(opts) {
   let bundleFiles = {};
   function openBundle(product) {
       const file = bundleFiles[product];
-      return file ? forecastBundles.open(`/static/${file}`) : null;
+      return file ? forecastBundles.open(`${activeModel.staticPrefix}/${file}`) : null;
   }
   const SWELL_SYSTEM_VARS = ['h1', 'p1', 'd1', 'h2', 'p2', 'd2', 'h3', 'p3', 'd3'];
 
   function hourToHeatmapFilename(hour) {
-      return runUrl(`/static/heatmap_${String(hour).padStart(3, '0')}.webp`);
+      return runUrl(`${activeModel.staticPrefix}/heatmap_${String(hour).padStart(3, '0')}.webp`);
   }
 
   // Height bands in meters — must match FIXED_LEVELS and the
@@ -206,7 +220,7 @@ export function createMapEngine(opts) {
   function createSwellFlow(map) {
       const TRAIL = 10;             // history points per particle
       const TRAIL_STEP_MS = 120;    // time between history points
-      const BLEND_MS = 700;         // field crossfade between hours
+      const BLEND_MS = 450;         // field crossfade between hours
       const MAX_PARTICLES = 5000;
       const PX_PER_PARTICLE = 700;  // density: one per this many px²
       const TRAIL_WIDTH_PX = 2;     // constant along the trail
@@ -673,7 +687,7 @@ export function createMapEngine(opts) {
   const HEATMAP_FADE_MS = 550;
   // Frame-to-frame crossfade; shorter than a playback step so one
   // finishes before the next starts.
-  const HEATMAP_CROSSFADE_MS = 400;
+  const HEATMAP_CROSSFADE_MS = 240;
   // Longest wait for a new frame's image before fading anyway.
   const HEATMAP_LOAD_WAIT_MS = 600;
   const TRANSPARENT_PX =
@@ -689,7 +703,16 @@ export function createMapEngine(opts) {
   // The running crossfade: { next, raf }.
   let heatCrossfade = null;
   let heatmapTransitionToken = 0;
-  let swellRenderMode = 'heatmap';
+  // The viewer's layer choices (legend panel) persist across visits.
+  const SHADING_KEY = 'openswells.map.shading';
+  const FLOW_KEY = 'openswells.map.flow';
+  function storedChoice(key) {
+      try { return localStorage.getItem(key); } catch (_) { return null; }
+  }
+  function storeChoice(key, value) {
+      try { localStorage.setItem(key, value); } catch (_) { /* session-only */ }
+  }
+  let swellRenderMode = storedChoice(SHADING_KEY) === 'contours' ? 'contours' : 'heatmap';
 
   function wantsHeatmap() {
       return swellRenderMode === 'heatmap' && heatmapReady;
@@ -873,7 +896,7 @@ export function createMapEngine(opts) {
 
   function maybeAddHeatmapLayers() {
       // Needs both the style (contour-fills exists) and the bounds.
-      if (heatmapReady || !heatmapBounds || !map.getLayer('contour-fills')) {
+      if (!heatmapBounds || !map.getLayer('contour-fills')) {
           return;
       }
       const bounds = displayHeatmapBounds(heatmapBounds);
@@ -883,6 +906,13 @@ export function createMapEngine(opts) {
           [bounds.east, bounds.south],
           [bounds.west, bounds.south],
       ];
+      if (heatmapReady) {
+          for (const key of ['a', 'b']) {
+              const src = map.getSource(`heatmap-${key}`);
+              if (src && typeof src.setCoordinates === 'function') src.setCoordinates(coords);
+          }
+          return;
+      }
       for (const key of ['a', 'b']) {
           map.addSource(`heatmap-${key}`, {
               type: 'image',
@@ -1225,11 +1255,13 @@ export function createMapEngine(opts) {
   // there; the individual swell systems stream in once that hour
   // of the swell bundle is cached. A short dwell keeps the popup
   // from chasing the cursor across the map.
-  const SWELL_POPUP_DWELL_MS = 450;
+  const SWELL_POPUP_DWELL_MS = 350;
   const arrowPopup = new maplibregl.Popup({
       closeButton: false,
       closeOnClick: false,
-      offset: 12,
+      offset: 14,
+      maxWidth: 'none',
+      className: 'swell-tip-popup',
   });
   let swellPopupTimer = null;
   function hideSwellPopup() {
@@ -1237,28 +1269,55 @@ export function createMapEngine(opts) {
       swellPopupTimer = null;
       arrowPopup.remove();
   }
+
+  const COMPASS = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
+  // "WNW 290°": where the swell comes from.
+  function bearingLabel(deg) {
+      const d = ((Math.round(deg) % 360) + 360) % 360;
+      return `${COMPASS[Math.round(d / 22.5) % 16]} ${d}&deg;`;
+  }
+  // The report's direction arrow (see .rp-arrow): points the way
+  // the swell is travelling.
+  function swellArrow(deg, tone) {
+      return `<svg class="rp-arrow ${tone}" viewBox="0 0 16 16" aria-hidden="true" style="transform: rotate(${Math.round(deg)}deg);"><path d="M7 2 H9 V9 H12 L8 14 L4 9 H7 Z"/></svg>`;
+  }
+  const SYSTEM_TONES = ['primary', 'secondary', 'tertiary'];
+
+  // Same shape as the charts' hover readout: the time, the headline
+  // height, a key/value block, then the swell systems as rows.
+  function swellTipHTML(p, systems) {
+      let html =
+          `<div class="readout-time">${timeDayLabel.textContent} &middot; ${timeClockLabel.textContent}</div>` +
+          `<div class="readout-head">${swellArrow(p.d, 'primary')}<span class="readout-surf">${Units.heightM(p.h)}</span></div>` +
+          `<div class="readout-sub"><span class="k">Period</span><span class="v">${Math.round(p.p)} s</span>` +
+          `<span class="k">From</span><span class="v">${bearingLabel(p.d)}</span></div>`;
+      if (systems && systems.length > 1) {
+          html += `<div class="swell-tip-systems"><div class="rp-cap">Swell systems</div>` +
+              systems.map((s, i) =>
+                  `<div class="swell-tip-row">${swellArrow(s.d, SYSTEM_TONES[i] || 'tertiary')}` +
+                  `<span>${Units.heightM(s.h)}</span><span>${Math.round(s.p)} s</span>` +
+                  `<span class="dir">${bearingLabel(s.d)}</span></div>`).join('') +
+              `</div>`;
+      }
+      return html;
+  }
+
   function showSwellPopup(lngLat) {
       const best = nearestSwellPoint(lngLat, 1.5);
       if (!best) return;
       const p = best.properties;
-      const base = `<div class="text-xs">${Units.heightM(p.h)} @ ${p.p} s from ${p.d}&deg;</div>`;
-      arrowPopup.setLngLat(lngLat).setHTML(base).addTo(map);
+      arrowPopup.setLngLat(lngLat).setHTML(swellTipHTML(p, null)).addTo(map);
 
       swellSystemsAt(forecastHours[currentIndex], lngLat).catch(() => null).then(systems => {
           if (!arrowPopup.isOpen() || !systems) return;
-          const rows = systems.map(s =>
-              `<div class="text-xs" style="color: #d5d7dc;">${Units.heightM(s.h)} @ ${s.p} s from ${s.d}&deg;</div>`);
-          if (rows.length > 1) {
-              arrowPopup.setHTML(base +
-                  `<div class="mono" style="margin: 6px 0 2px; font-size: 9px; color: #a6aab2; text-transform: uppercase;">Swell systems</div>` +
-                  rows.join(''));
-          }
+          if (systems.length > 1) arrowPopup.setHTML(swellTipHTML(p, systems));
       });
   }
   map.on('mousemove', (e) => {
       hideSwellPopup();
-      if (!swellFlow.enabled) return;
-      // Not over markers, popups or the clickable spot layers.
+      // Not while dragging, nor over markers, popups or the
+      // clickable spot layers.
+      if (e.originalEvent.buttons) return;
       if (e.originalEvent.target !== map.getCanvas()) return;
       const interactive = ['spot-clusters', 'spot-points'].filter(id => map.getLayer(id));
       if (interactive.length && map.queryRenderedFeatures(e.point, { layers: interactive }).length) return;
@@ -1268,37 +1327,78 @@ export function createMapEngine(opts) {
   map.getCanvas().addEventListener('mouseleave', hideSwellPopup);
   map.on('movestart', hideSwellPopup);
 
-  document.getElementById('arrowsToggle').addEventListener('change', (e) => {
+  // --- Legend panel: layer choices ------------------------------
+  const arrowsToggle = document.getElementById('arrowsToggle');
+  if (storedChoice(FLOW_KEY) === 'off') {
+      arrowsToggle.checked = false;
+      swellFlow.setEnabled(false);
+  }
+  arrowsToggle.addEventListener('change', (e) => {
       swellFlow.setEnabled(e.target.checked);
-      if (!e.target.checked) hideSwellPopup();
+      storeChoice(FLOW_KEY, e.target.checked ? 'on' : 'off');
   });
 
-  document.getElementById('heatmapToggle').addEventListener('change', (e) => {
-      swellRenderMode = e.target.checked ? 'heatmap' : 'contours';
+  const shadingButtons = document.querySelectorAll('[data-shading]');
+  function syncShadingButtons() {
+      shadingButtons.forEach(btn => btn.setAttribute('aria-checked', String(btn.dataset.shading === swellRenderMode)));
+  }
+  syncShadingButtons();
+  shadingButtons.forEach(btn => btn.addEventListener('click', () => {
+      if (btn.dataset.shading === swellRenderMode) return;
+      swellRenderMode = btn.dataset.shading;
+      storeChoice(SHADING_KEY, swellRenderMode);
+      syncShadingButtons();
       legendReadout.textContent = '';
       updateMap(currentIndex);
-  });
+  }));
+
+  // Below lg the panel folds behind the Layers button.
+  const mapLegend = document.getElementById('mapLegend');
+  const legendToggle = document.getElementById('legendToggle');
+  function setLegendOpen(open) {
+      mapLegend.classList.toggle('is-open', open);
+      legendToggle.setAttribute('aria-expanded', String(open));
+  }
+  legendToggle.addEventListener('click', () => setLegendOpen(!mapLegend.classList.contains('is-open')));
+  map.on('click', () => setLegendOpen(false));
+  map.on('dragstart', () => setLegendOpen(false));
 
   // Whether this run published tides.json (metadata's tide_stations).
   let tideStationsAvailable = false;
+  let metadataToken = 0;
 
-  // Fetch metadata and initialize time display
-  async function fetchMetadata() {
+  function hideAllNwpsLayers() {
+      for (const layer of nwpsLayers) {
+          if (map.getLayer(layer.id)) {
+              map.setPaintProperty(layer.id, 'raster-opacity', 0);
+          }
+      }
+  }
+
+  // Fetch metadata for the active forecast model and initialize time display.
+  async function fetchMetadata(preserveHour = null) {
+      const token = ++metadataToken;
+      const model = activeModel;
       try {
-          const response = await fetch('/static/metadata.json'); // Use local file
+          const response = await fetch(`${model.staticPrefix}/metadata.json`);
           if (!response.ok) {
-              throw new Error('Failed to fetch metadata');
+              throw new Error(`HTTP ${response.status} fetching ${model.staticPrefix}/metadata.json`);
           }
           const metadata = await response.json();
-          tideStationsAvailable = metadata.tide_stations === true;
+          if (token !== metadataToken) return;
+          modelHasData = true;
+          if (modelUnavailableBanner) modelUnavailableBanner.hidden = true;
+          if (model.id === 'noaa') {
+              tideStationsAvailable = metadata.tide_stations === true;
+          }
           const timestamp = new Date(metadata.timestamp);
-          
+
           const [datePart, timePart] = metadata.forecast_start.split('_');
           const year = datePart.substring(0, 4);
           const month = datePart.substring(4, 6);
           const day = datePart.substring(6, 8);
           const hour = timePart.substring(0, 2);
-          
+
           forecastStartTime = new Date(Date.UTC(year, month - 1, day, hour));
           runQuery = `run=${encodeURIComponent(metadata.forecast_start)}`;
           bundleFiles = metadata.bundles || {};
@@ -1310,8 +1410,28 @@ export function createMapEngine(opts) {
               forecastHours.splice(0, forecastHours.length, ...metadata.hours);
               lastForecastHour = forecastHours[forecastHours.length - 1];
               timeSlider.max = forecastHours.length - 1;
-              currentIndex = Math.min(currentIndex, forecastHours.length - 1);
+              if (preserveHour !== null) {
+                  let bestIdx = 0;
+                  let bestDiff = Infinity;
+                  for (let i = 0; i < forecastHours.length; i++) {
+                      const diff = Math.abs(forecastHours[i] - preserveHour);
+                      if (diff < bestDiff) { bestDiff = diff; bestIdx = i; }
+                  }
+                  currentIndex = bestIdx;
+              } else {
+                  currentIndex = Math.min(currentIndex, forecastHours.length - 1);
+              }
               timeSlider.value = currentIndex;
+          }
+
+          // Open on the present rather than the start of the run,
+          // which is several hours old by the time it publishes.
+          if (preserveHour === null && currentIndex === 0) {
+              const nowIndex = currentTimeIndex();
+              if (nowIndex > 0) {
+                  currentIndex = nowIndex;
+                  timeSlider.value = nowIndex;
+              }
           }
 
           if (metadata.heatmap_bounds) {
@@ -1319,27 +1439,99 @@ export function createMapEngine(opts) {
               maybeAddHeatmapLayers();
           }
 
-          if (Array.isArray(metadata.nwps_layers)) {
+          hideAllNwpsLayers();
+          if (Array.isArray(metadata.nwps_layers) && metadata.nwps_layers.length) {
               // One layer per grid tier; frames merge every office's
               // domain (l.domains lists the contributing WFOs/cycles).
               nwpsLayers = metadata.nwps_layers.map(l => ({
                   id: `nwps-${l.grid}`,
-                  prefix: `/static/nwps_${l.grid}_`,
+                  prefix: `${model.staticPrefix}/nwps_${l.grid}_`,
                   bounds: normalizeNwpsBounds(l.bounds),
                   hours: new Set(l.hours),
               }));
               maybeAddNwpsLayers();
+          } else {
+              nwpsLayers = [];
           }
 
-          document.getElementById('metadataTimestamp').textContent = timestamp.toLocaleString();
+          document.getElementById('metadataTimestamp').textContent = Number.isNaN(timestamp.getTime()) ? '' :
+              new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(timestamp);
           buildTimelineTicks(); // labels need forecastStartTime
           updateTimeDisplay(forecastHours[currentIndex]);
       } catch (error) {
+          if (token !== metadataToken) return;
           console.error('Error fetching metadata:', error);
-          document.getElementById('metadataTimestamp').textContent = 'Unable to load timestamp';
+          modelHasData = false;
+          bundleFiles = {};
+          hideAllNwpsLayers();
+          nwpsLayers = [];
+          hideHeatmapLayers();
+          swellFlow.setGrid(null);
+          currentArrows = EMPTY_FC;
+          const contourSource = map.getSource('contours');
+          if (contourSource) contourSource.setData(EMPTY_FC);
+          document.getElementById('metadataTimestamp').textContent = '';
+          if (modelUnavailableBanner && modelUnavailableText) {
+              modelUnavailableText.textContent = model.id === 'sfno'
+                  ? 'OpenSwells SFNO forecast data is not published on this server yet.'
+                  : 'Forecast metadata is currently unavailable.';
+              modelUnavailableBanner.hidden = false;
+          }
+      } finally {
+          if (token === metadataToken) metadataLoaded = true;
       }
   }
-  const metadataReady = fetchMetadata();
+
+  // Hours from the start of the run to the present, and the
+  // published hour nearest to it (-1 before metadata loads or once
+  // the run no longer covers the present).
+  function hoursSinceRunStart() {
+      return forecastStartTime ? (Date.now() - forecastStartTime.getTime()) / 3600e3 : NaN;
+  }
+  function currentTimeIndex() {
+      const elapsed = hoursSinceRunStart();
+      if (!(elapsed >= 0) || elapsed > lastForecastHour) return -1;
+      let best = 0;
+      for (let i = 1; i < forecastHours.length; i++) {
+          if (Math.abs(forecastHours[i] - elapsed) < Math.abs(forecastHours[best] - elapsed)) best = i;
+      }
+      return best;
+  }
+  let metadataLoaded = false;
+  let metadataReady = fetchMetadata();
+
+  function selectForecastModel(nextId) {
+      const next = modelById(nextId);
+      if (modelSelect && modelSelect.value !== next.id) modelSelect.value = next.id;
+      if (next.id === activeModel.id) return;
+      const prevHour = forecastHours[currentIndex] || 0;
+      activeModel = next;
+
+      const url = new URL(window.location.href);
+      if (next.id !== 'noaa') url.searchParams.set('model', next.id);
+      else url.searchParams.delete('model');
+      history.replaceState(null, '', url.toString());
+
+      stopPlayback();
+      prefetchQueue = [];
+      trimDecodedFrames();
+      hideHeatmapLayers();
+      hideAllNwpsLayers();
+      legendReadout.textContent = '';
+
+      metadataReady = fetchMetadata(prevHour);
+      metadataReady.then(() => {
+          if (modelHasData) updateMap(currentIndex);
+      });
+  }
+
+  if (modelSelect) {
+      modelSelect.addEventListener('change', () => selectForecastModel(modelSelect.value));
+  }
+  const switchToNoaaBtn = document.getElementById('switchToNoaaBtn');
+  if (switchToNoaaBtn) {
+      switchToNoaaBtn.addEventListener('click', () => selectForecastModel('noaa'));
+  }
 
   const dayFormatter = new Intl.DateTimeFormat(undefined, {
       weekday: 'short',
@@ -1395,6 +1587,13 @@ export function createMapEngine(opts) {
               timelineTicks.appendChild(label);
           }
       }
+      const elapsed = hoursSinceRunStart();
+      if (elapsed > 0 && elapsed < lastForecastHour) {
+          const tick = document.createElement('div');
+          tick.className = 'timeline-tick timeline-tick-current';
+          tick.style.left = `${(elapsed / lastForecastHour) * 100}%`;
+          timelineTicks.appendChild(tick);
+      }
   }
   buildTimelineTicks();
 
@@ -1438,14 +1637,14 @@ export function createMapEngine(opts) {
   // built from it on demand (a few ms) and only the last few kept.
   const arrowFeatureCache = new Map();
   function loadArrowGrid(hour) {
-      return cachedFrame(runUrl(`arrowgrid#${hour}`), async () => {
+      return cachedFrame(modelCacheKey(`arrowgrid#${hour}`), async () => {
           const bundle = await openBundle('swell');
           return bundle ? forecastBundles.grid(bundle, hour, ['h1', 'p1', 'd1']) : null;
       }, null, arrowGridCache, FRAME_CACHE_MAX);
   }
 
   function loadArrows(hour) {
-      return cachedFrame(runUrl(`arrows#${hour}`), async () => {
+      return cachedFrame(modelCacheKey(`arrows#${hour}`), async () => {
           const grid = await loadArrowGrid(hour);
           if (!grid) return null;
           return forecastBundles.gridFeatures(grid, { h1: 'h', p1: 'p', d1: 'd' });
@@ -1453,7 +1652,7 @@ export function createMapEngine(opts) {
   }
 
   function loadContours(hour) {
-      return cachedFrame(runUrl(`contours#${hour}`), async () => {
+      return cachedFrame(modelCacheKey(`contours#${hour}`), async () => {
           const bundle = await openBundle('contours');
           return bundle ? forecastBundles.documentAt(bundle, hour) : null;
       });
@@ -1520,7 +1719,13 @@ export function createMapEngine(opts) {
   let updateToken = 0;
   async function updateMap(index) {
       // Frame URLs carry the run (runUrl), so wait until it's known.
+      // A frame-0 request made before then follows the timeline to
+      // wherever fetchMetadata opened it (the present).
+      const early = !metadataLoaded;
       await metadataReady;
+      if (!modelHasData) return;
+      if (early && index === 0) index = currentIndex;
+      index = Math.min(index, forecastHours.length - 1);
       currentIndex = index;
       const hours = forecastHours[index];
       updateTimeDisplay(hours);
@@ -1585,7 +1790,7 @@ export function createMapEngine(opts) {
   // the previous frame has started to show. A fixed interval kept
   // replacing frames that were still loading, so playback stuttered
   // whenever a frame took longer than a step to decode.
-  const PLAYBACK_STEP_MS = 500;
+  const PLAYBACK_STEP_MS = 300;
   let playbackToken = 0;
   async function runPlayback() {
       const token = ++playbackToken;
@@ -1604,8 +1809,13 @@ export function createMapEngine(opts) {
       playbackToken++;
       isPlaying = false;
       trimDecodedFrames();
-      playButton.innerHTML = PLAY_ICON;
-      playButton.title = 'Play forecast';
+      syncPlayButton();
+  }
+
+  function syncPlayButton() {
+      playButton.innerHTML = isPlaying ? PAUSE_ICON : PLAY_ICON;
+      playButton.title = isPlaying ? 'Pause forecast (Space)' : 'Play forecast (Space)';
+      playButton.setAttribute('aria-label', isPlaying ? 'Pause forecast' : 'Play forecast');
   }
 
   const PLAY_ICON = '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
@@ -1613,8 +1823,7 @@ export function createMapEngine(opts) {
 
   playButton.addEventListener('click', () => {
       isPlaying = !isPlaying;
-      playButton.innerHTML = isPlaying ? PAUSE_ICON : PLAY_ICON;
-      playButton.title = isPlaying ? 'Pause forecast' : 'Play forecast';
+      syncPlayButton();
 
       if (isPlaying) {
           runPlayback();
@@ -1622,6 +1831,26 @@ export function createMapEngine(opts) {
           playbackToken++;
           trimDecodedFrames();
       }
+  });
+
+  // Space plays and pauses from anywhere that isn't a control of
+  // its own (a focused button or field keeps its Space).
+  document.addEventListener('keydown', (event) => {
+      if (event.key !== ' ' || event.repeat || event.metaKey || event.ctrlKey || event.altKey) return;
+      const el = document.activeElement;
+      if (el && el !== timeSlider && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON', 'A', 'IFRAME'].includes(el.tagName))) return;
+      if (document.getElementById('forecastModal').classList.contains('is-open')) return;
+      event.preventDefault();
+      playButton.click();
+  });
+
+  // The time readout jumps back to the present.
+  document.getElementById('timeNow').addEventListener('click', () => {
+      const index = currentTimeIndex();
+      if (index < 0) return;
+      stopPlayback();
+      timeSlider.value = index;
+      updateMap(index);
   });
 
   // Keyboard (arrow keys step one published hour).
@@ -1702,10 +1931,7 @@ export function createMapEngine(opts) {
   } else {
       map.once('load', initializeSwellMap);
   }
-  // --- Tide stations (NOAA CO-OPS, from tides.json) ------------
-  // tides.json: { stations: [{ id, name, lat, lon, predictions:
-  // [{t, v}], observations: [{t, v}] }], errors: [...] }. Heights
-  // are meters MLLW, timestamps UTC. Absent file = no tide layer.
+
   function tideDate(t) {
       return new Date(t.replace(' ', 'T') + 'Z');
   }
@@ -1999,6 +2225,7 @@ export function createMapEngine(opts) {
           map.on('mouseleave', layer, () => { map.getCanvas().style.cursor = ''; });
       }
   }
+
 
   function updateFavoriteButton(button) {
     const isFavorite = button.dataset.spotId

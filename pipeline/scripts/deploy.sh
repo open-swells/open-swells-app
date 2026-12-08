@@ -117,23 +117,30 @@ if [[ -z "$UV_BIN" || ! -x "$UV_BIN" ]]; then
   exit 1
 fi
 
-# --extra fes installs PyFES for the FES2022 tide fallback; a plain
-# `uv sync` would uninstall it. It builds from source (needs Boost >= 1.79,
-# e.g. libboost1.81-dev on Debian 12, and libeigen3-dev); uv caches the
-# build, so later deploys don't recompile.
+# --extra fes installs PyFES for the FES2022 tide fallback; --extra sfno
+# installs CPU-only PyTorch + torch-harmonics for OpenSwells SFNO inference.
+# A plain `uv sync` would uninstall them. PyFES builds from source (needs
+# Boost >= 1.79, e.g. libboost1.81-dev on Debian 12, and libeigen3-dev); uv
+# caches the build, so later deploys don't recompile.
 echo "Syncing virtualenv with $UV_BIN..."
-"$UV_BIN" sync --frozen --extra fes
+"$UV_BIN" sync --frozen --extra fes --extra sfno
 
 echo "Checking scripts and imports..."
 for script in run.sh scripts/*.sh; do
   bash -n "$script"
 done
-.venv/bin/python -c 'import gfs_to_contours'
+.venv/bin/python -c 'import gfs_to_contours, sfno_forecast'
 if ! .venv/bin/python -c 'import pyfes' 2>/dev/null; then
   echo "Warning: PyFES is not importable; spots far from NOAA stations get no tides." >&2
 fi
 if [[ ! -f "$REMOTE_DATA_DIR/reference/fes2022/ocean_tide_extrapolated.yaml" ]]; then
   echo "Warning: FES2022 data not found in $REMOTE_DATA_DIR/reference/fes2022 (see scripts/fes_download.sh)." >&2
+fi
+if ! .venv/bin/python -c 'import torch, torch_harmonics' 2>/dev/null; then
+  echo "Warning: torch/torch_harmonics not importable; SFNO forecasts will be skipped." >&2
+fi
+if [[ ! -f "$REMOTE_DATA_DIR/reference/sfno/best.pt" ]]; then
+  echo "Warning: SFNO weights not found in $REMOTE_DATA_DIR/reference/sfno/ (copy best.pt, static.npy, ocean_mask.npy, lat.npy, lon.npy there)." >&2
 fi
 
 if crontab -l 2>/dev/null | grep -v '^[[:space:]]*#' | grep -qF "$PIPELINE_DIR/run.sh"; then

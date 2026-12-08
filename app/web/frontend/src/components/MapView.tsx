@@ -307,7 +307,7 @@ export function MapView(props: { active: boolean; onEngineReady?: (engine: MapEn
 
         {/* Top-right controls */}
         <div class="icons map-surface top-menu relative ml-auto flex items-center min-w-fit">
-          <OptionsMenu label="Map options" showMapLayers />
+          <OptionsMenu label="Map options" />
           <Show when={appStore.authEnabled()}>
             <a
               href="#"
@@ -378,49 +378,121 @@ export function MapView(props: { active: boolean; onEngineReady?: (engine: MapEn
         </div>
       </div>
 
-      {/* Legend */}
-      <div class="legend map-surface absolute bottom-3 left-3 z-20 hidden lg:block">
-        <div class="legend-head">
-          <span class="legend-title">Swell height</span>
-          <span class="legend-unit mono" data-u="hu">
-            {appStore.unitSystem() === 'metric' ? 'm' : 'ft'}
-          </span>
+      {/* Legend and layers */}
+      <div id="mapLegend" class="map-legend">
+        <button
+          type="button"
+          id="legendToggle"
+          class="map-surface legend-toggle"
+          aria-expanded="false"
+          aria-controls="legendPanel"
+          title="Legend and map layers"
+        >
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
+            <path d="m12 3 9 5-9 5-9-5z" />
+            <path d="m3 13 9 5 9-5" />
+          </svg>
+          Layers
+        </button>
+        <div id="legendPanel" class="legend map-surface">
+          <div class="legend-head">
+            <span class="legend-title">Swell height</span>
+            <span class="legend-unit mono" data-u="hu">
+              {appStore.unitSystem() === 'metric' ? 'm' : 'ft'}
+            </span>
+          </div>
+          <div id="legendBands" class="legend-scale" />
+          <div id="legendReadout" class="legend-readout mono" />
+          <div class="legend-section">
+            <div class="legend-row">
+              <span id="shadingLabel">Shading</span>
+              <div class="segmented" role="radiogroup" aria-labelledby="shadingLabel">
+                <button type="button" role="radio" aria-checked="true" data-shading="heatmap" title="A continuous height field">
+                  Smooth
+                </button>
+                <button type="button" role="radio" aria-checked="false" data-shading="contours" title="Stepped height bands, one per legend color">
+                  Bands
+                </button>
+              </div>
+            </div>
+            <label class="legend-row" title="Particles drifting along the primary swell direction">
+              Swell flow
+              <input type="checkbox" id="arrowsToggle" class="switch" checked />
+            </label>
+          </div>
+          <div class="legend-section">
+            <div class="legend-key">
+              <span><i class="k-spot" />Surf spot</span>
+              <span><i class="k-buoy" />Buoy</span>
+              <span><i class="k-beach" />Beach zone</span>
+              <span><i class="k-tide" />Tide station</span>
+            </div>
+            <div class="legend-foot mono">
+              Updated <span id="metadataTimestamp" />
+            </div>
+          </div>
         </div>
-        <div id="legendBands" class="legend-scale" />
-        <div id="legendReadout" class="legend-readout mono" />
       </div>
 
-      {/* Bottom Controls */}
-      <div class="bottom-controls absolute bottom-3 left-3 right-3 flex flex-col sm:flex-row items-stretch sm:items-end justify-end gap-2 z-10">
-        <div class="map-surface map-status hidden lg:flex min-w-fit">
-          <span>Updated</span>
-          <span id="metadataTimestamp" class="mono" />
-        </div>
-
-        <div class="map-surface timeline-bar flex items-center text-white w-full sm:max-w-[760px]">
-          <button id="playButton" type="button" class="icon-button shrink-0" title="Play forecast">
-            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M8 5v14l11-7z" />
-            </svg>
+      {/* Forecast model selector and timeline scrubber, bottom center */}
+      <div class="bottom-controls absolute bottom-3 left-3 right-3 flex flex-col items-center gap-2 z-10">
+        <div id="modelUnavailableBanner" class="map-surface model-banner" role="status" hidden>
+          <span id="modelUnavailableText">OpenSwells SFNO forecast data is not published on this server yet.</span>
+          <button type="button" id="switchToNoaaBtn" class="toolbar-button">
+            Switch to NOAA GFS-Wave
           </button>
-          <div class="timeline-now">
-            <span id="timeDay">--</span>
-            <span id="timeClock" class="mono">--:--</span>
-          </div>
-          <div id="timelineTrack" class="timeline-track">
-            <div id="timelineTicks" class="absolute inset-0 pointer-events-none" />
-            <div id="timelineProgress" class="timeline-progress" style={{ width: '0%' }} />
-            <div id="timelinePlayhead" class="timeline-playhead" style={{ left: '0%' }} />
-            <input
-              type="range"
-              id="timeSlider"
-              min="0"
-              max="0"
-              value="0"
-              step="1"
-              class="timeline-input"
-              aria-label="Forecast time"
-            />
+          <a href="/research">Read SFNO research &rarr;</a>
+        </div>
+        <div class="bottom-controls-row flex flex-col sm:flex-row items-end sm:items-center justify-center gap-2">
+          <label class="map-surface model-select-wrap map-model-picker min-w-fit" title="Switch swell forecast model">
+            <span class="model-select-label">Model</span>
+            <select id="modelSelect" class="model-select" aria-label="Forecast model">
+              <For
+                each={
+                  window.__OPENSWELLS_CONFIG__?.models?.length
+                    ? window.__OPENSWELLS_CONFIG__.models
+                    : [
+                        { id: 'noaa', name: 'NOAA GFS-Wave' },
+                        { id: 'sfno', name: 'SFNO' },
+                      ]
+                }
+              >
+                {(m) => (
+                  <option value={m.id} selected={m.id === (window.__OPENSWELLS_CONFIG__?.selectedModel || 'noaa')}>
+                    {m.name}
+                  </option>
+                )}
+              </For>
+            </select>
+            <svg class="model-select-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6" />
+            </svg>
+          </label>
+          <div class="map-surface timeline-bar flex items-center text-white">
+            <button id="playButton" type="button" class="icon-button shrink-0" title="Play forecast (Space)" aria-label="Play forecast">
+              <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M8 5v14l11-7z" />
+              </svg>
+            </button>
+            <button type="button" id="timeNow" class="timeline-now" title="Jump to now">
+              <span id="timeDay">--</span>
+              <span id="timeClock" class="mono">--:--</span>
+            </button>
+            <div id="timelineTrack" class="timeline-track">
+              <div id="timelineTicks" class="absolute inset-0 pointer-events-none" />
+              <div id="timelineProgress" class="timeline-progress" style={{ width: '0%' }} />
+              <div id="timelinePlayhead" class="timeline-playhead" style={{ left: '0%' }} />
+              <input
+                type="range"
+                id="timeSlider"
+                min="0"
+                max="0"
+                value="0"
+                step="1"
+                class="timeline-input"
+                aria-label="Forecast time"
+              />
+            </div>
           </div>
         </div>
       </div>

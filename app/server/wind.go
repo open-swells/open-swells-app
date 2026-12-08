@@ -70,20 +70,23 @@ func windForecastStart(staticDir string) string {
 func windForecastHandler(staticDir string) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		stationId := c.Param("stationId")
+		model := resolveModel(c.Query("model"))
+		dir := modelForecastDir(staticDir, model.ID)
 		var samples []WindSample
 		if loc, ok := stationStore.Location(stationId); ok {
-			samples = windSeriesFor(staticDir, loc.Latitude, loc.Longitude)
+			samples = windSeriesFor(dir, loc.Latitude, loc.Longitude)
 		} else if spot, ok := spotStore.Get(stationId); ok {
 			// Spot pages reuse the buoy forecast template, whose wind
 			// lane fetches by the id it was rendered with.
-			samples = spotWind(staticDir, spot)
+			samples = spotWind(dir, spot)
 		} else {
 			c.JSON(http.StatusNotFound, gin.H{"error": "Unknown station"})
 			return
 		}
 		c.Header("Cache-Control", "public, max-age=1800")
 		c.JSON(http.StatusOK, gin.H{
-			"start":   windForecastStart(staticDir),
+			"model":   model.ID,
+			"start":   windForecastStart(dir),
 			"samples": samples,
 		})
 	}

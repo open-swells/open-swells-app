@@ -17,12 +17,19 @@ dependencies = [
     "netcdf4>=1.7.5.1.post1",
     "numpy>=2.5.4",
     "pandas>=3.1.0",
+    "pillow>=11.0.0",
     "pyarrow>=26.0.0",
     "requests>=2.34.2",
     "s3fs>=2026.9.0",
     "scipy>=1.18.1",
     "xarray>=2026.9.0",
     "zarr>=3.4.2",
+]
+
+[project.optional-dependencies]
+sfno = [
+    "torch>=2.4",
+    "torch-harmonics>=0.7,<0.8",
 ]
 
 [project.scripts]
