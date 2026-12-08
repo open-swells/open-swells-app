@@ -12,6 +12,8 @@ PROJECT_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 cd "$PROJECT_ROOT"
 
 PIPELINE_HOST="${PIPELINE_HOST:-rochester-remote-evan}"
+# Optional SSH port override; leave unset to use the Port from ~/.ssh/config.
+PIPELINE_PORT="${PIPELINE_PORT:-}"
 PIPELINE_DIR="${PIPELINE_DIR:-/home/evan/grib-parse-collect}"
 # Set FORCE=1 to deploy while a forecast run is in progress.
 FORCE="${FORCE:-0}"
@@ -21,6 +23,19 @@ WAIT_FOR_RUN="${WAIT_FOR_RUN:-0}"
 # The host's shared layout (see scripts/paths.sh).
 REMOTE_CONFIG_DIR="${REMOTE_CONFIG_DIR:-/etc/open-swells}"
 REMOTE_DATA_DIR="${REMOTE_DATA_DIR:-/var/lib/open-swells}"
+
+if [[ -n "$PIPELINE_PORT" && ! "$PIPELINE_PORT" =~ ^[0-9]+$ ]]; then
+  echo "Invalid PIPELINE_PORT: expected a numeric port." >&2
+  exit 1
+fi
+
+run_ssh() {
+  if [[ -n "$PIPELINE_PORT" ]]; then
+    ssh -p "$PIPELINE_PORT" "$@"
+  else
+    ssh "$@"
+  fi
+}
 
 if ! command -v uv >/dev/null 2>&1; then
   echo "uv is required locally to run the pipeline tests." >&2
@@ -34,7 +49,7 @@ echo "Checking for an in-progress run on $PIPELINE_HOST..."
 # A run spawns worker processes that import modules fresh, so swapping code
 # underneath it could mix versions within one forecast.
 run_in_progress() {
-  ssh "$PIPELINE_HOST" "pgrep -f -- '$PIPELINE_DIR/(run\\.sh|gfs_to_contours\\.py)'" >/dev/null
+  run_ssh "$PIPELINE_HOST" "pgrep -f -- '$PIPELINE_DIR/(run\\.sh|gfs_to_contours\\.py)'" >/dev/null
 }
 if [[ "$FORCE" != 1 ]] && (( WAIT_FOR_RUN > 0 )) && run_in_progress; then
   echo "A forecast run is in progress; waiting up to ${WAIT_FOR_RUN}s for it to finish..."
@@ -54,7 +69,7 @@ fi
 echo "Checking the config and data directories on $PIPELINE_HOST..."
 # Before syncing: code that expects the shared layout must not replace
 # code that still runs from the old one.
-if ! ssh "$PIPELINE_HOST" "test -r '$REMOTE_CONFIG_DIR/open-swells-pipeline.env' && test -w '$REMOTE_DATA_DIR/pipeline'"; then
+if ! run_ssh "$PIPELINE_HOST" "test -r '$REMOTE_CONFIG_DIR/open-swells-pipeline.env' && test -w '$REMOTE_DATA_DIR/pipeline'"; then
   cat >&2 <<EOF
 $PIPELINE_HOST is missing $REMOTE_CONFIG_DIR/open-swells-pipeline.env or a
 writable $REMOTE_DATA_DIR/pipeline. Move it to the shared layout once, from
@@ -69,12 +84,17 @@ EOF
 fi
 
 echo "Creating $PIPELINE_DIR on $PIPELINE_HOST..."
-ssh "$PIPELINE_HOST" "mkdir -p '$PIPELINE_DIR'"
+run_ssh "$PIPELINE_HOST" "mkdir -p '$PIPELINE_DIR'"
 
 # Excluded paths are also protected from --delete, so anything matched by
 # .gitignore (including leftovers such as .env.migrated) survives.
 echo "Syncing pipeline files to $PIPELINE_HOST:$PIPELINE_DIR..."
+RSYNC_SSH=(ssh)
+if [[ -n "$PIPELINE_PORT" ]]; then
+  RSYNC_SSH+=(-p "$PIPELINE_PORT")
+fi
 rsync -az --delete \
+  -e "${RSYNC_SSH[*]}" \
   --exclude '.git/' \
   --exclude '.venv/' \
   --exclude '.claude/' \
@@ -82,7 +102,7 @@ rsync -az --delete \
   ./ "$PIPELINE_HOST:$PIPELINE_DIR/"
 
 echo "Installing dependencies and verifying on $PIPELINE_HOST..."
-ssh "$PIPELINE_HOST" "PIPELINE_DIR='$PIPELINE_DIR' REMOTE_DATA_DIR='$REMOTE_DATA_DIR' bash -s" <<'REMOTE_SCRIPT'
+run_ssh "$PIPELINE_HOST" "PIPELINE_DIR='$PIPELINE_DIR' REMOTE_DATA_DIR='$REMOTE_DATA_DIR' bash -s" <<'REMOTE_SCRIPT'
 set -euo pipefail
 
 cd "$PIPELINE_DIR"

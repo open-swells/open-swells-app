@@ -1,0 +1,286 @@
+{{/* Embeddable surf forecast widget (/embed/spot/:slug).
+     Self-contained HTML + CSS (no Tailwind/D3) so it loads fast inside
+     third-party iframes and links back to the full spot forecast. */}}
+<!DOCTYPE html>
+<html lang="en" data-theme="{{.Theme}}">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <meta name="robots" content="noindex, follow">
+        <title>{{.SpotName}} Surf Forecast Widget — OpenSwells</title>
+        <style>
+            :root {
+                --w-bg: #17181b;
+                --w-surface: #1f2026;
+                --w-line: #2f3137;
+                --w-text: #edeef1;
+                --w-text-2: #a6aab2;
+                --w-text-3: #8b9099;
+                --w-accent: #3b82f6;
+                --w-accent-soft: #93c5fd;
+                --cond-poor: #e3c35a;
+                --cond-fair: #a8dc7e;
+                --cond-good: #2f9e5c;
+                --cond-epic: #b48cf0;
+                --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+                --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            }
+            html[data-theme="light"] {
+                --w-bg: #ffffff;
+                --w-surface: #f5f6f8;
+                --w-line: #e2e5ea;
+                --w-text: #111318;
+                --w-text-2: #4b5563;
+                --w-text-3: #6b7280;
+                --w-accent: #1d4ed8;
+                --w-accent-soft: #1d4ed8;
+            }
+            * { box-sizing: border-box; }
+            html, body {
+                height: 100%;
+                margin: 0;
+                padding: 0;
+                background: var(--w-bg);
+                color: var(--w-text);
+                font-family: var(--font-sans);
+                font-size: 13px;
+                line-height: 1.4;
+                -webkit-font-smoothing: antialiased;
+            }
+            .widget {
+                display: flex;
+                flex-direction: column;
+                height: 100%;
+                border: 1px solid var(--w-line);
+                background: var(--w-bg);
+            }
+            .w-head {
+                display: flex;
+                align-items: flex-start;
+                justify-content: space-between;
+                gap: 10px;
+                padding: 12px 14px 10px;
+                border-bottom: 1px solid var(--w-line);
+            }
+            .w-title-wrap { min-width: 0; }
+            .w-title {
+                display: block;
+                margin: 0;
+                font-size: 15px;
+                font-weight: 600;
+                color: var(--w-text);
+                text-decoration: none;
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+            .w-title:hover { color: var(--w-accent-soft); }
+            .w-region {
+                margin-top: 2px;
+                font-size: 11px;
+                color: var(--w-text-3);
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+            .w-badge {
+                flex: none;
+                display: inline-block;
+                padding: 2px 7px;
+                font-family: var(--font-mono);
+                font-size: 10px;
+                font-weight: 600;
+                text-transform: uppercase;
+                letter-spacing: 0.04em;
+                color: #0e0f12;
+                border-radius: 2px;
+            }
+            .w-badge.poor { background: var(--cond-poor); }
+            .w-badge.fair { background: var(--cond-fair); }
+            .w-badge.good { background: var(--cond-good); color: #fff; }
+            .w-badge.epic { background: var(--cond-epic); }
+            .w-now {
+                display: grid;
+                /* Swell is the longest value ("2.6 ft @ 16s WNW"), so it gets
+                   the widest column; the gap keeps the values from touching. */
+                grid-template-columns: minmax(0, .75fr) minmax(0, 1.3fr) minmax(0, 1fr);
+                column-gap: 18px;
+                padding: 12px 14px;
+                border-bottom: 1px solid var(--w-line);
+            }
+            .w-metric-label {
+                font-family: var(--font-mono);
+                font-size: 10px;
+                text-transform: uppercase;
+                letter-spacing: 0.04em;
+                color: var(--w-text-3);
+            }
+            .w-metric-val {
+                margin-top: 2px;
+                font-size: 14px;
+                font-weight: 600;
+                color: var(--w-text);
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+            .w-metric-val.surf { font-size: 17px; }
+            .w-dir-val {
+                display: flex;
+                align-items: center;
+                gap: 5px;
+            }
+            .w-dir-val span {
+                min-width: 0;
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+            .w-arrow {
+                flex: none;
+                width: 14px;
+                height: 14px;
+                fill: var(--w-accent-soft);
+            }
+            .w-days {
+                display: grid;
+                grid-auto-flow: column;
+                grid-auto-columns: minmax(0, 1fr);
+                border-bottom: 1px solid var(--w-line);
+                background: var(--w-surface);
+            }
+            .w-day {
+                padding: 8px 6px;
+                text-align: center;
+                border-right: 1px solid var(--w-line);
+            }
+            .w-day:last-child { border-right: 0; }
+            .w-day-name {
+                font-family: var(--font-mono);
+                font-size: 10px;
+                color: var(--w-text-3);
+                text-transform: uppercase;
+            }
+            .w-day-surf {
+                margin-top: 3px;
+                font-size: 12px;
+                font-weight: 600;
+                color: var(--w-text);
+                white-space: nowrap;
+            }
+            .w-day-bar {
+                height: 4px;
+                margin: 5px auto 0;
+                max-width: 36px;
+                border-radius: 1px;
+                background: var(--w-line);
+            }
+            .w-day-bar.poor { background: var(--cond-poor); }
+            .w-day-bar.fair { background: var(--cond-fair); }
+            .w-day-bar.good { background: var(--cond-good); }
+            .w-day-bar.epic { background: var(--cond-epic); }
+            .w-empty {
+                padding: 16px 14px;
+                color: var(--w-text-2);
+                font-size: 12px;
+                border-bottom: 1px solid var(--w-line);
+            }
+            .w-foot {
+                margin-top: auto;
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 8px;
+                padding: 8px 14px;
+                font-size: 11px;
+                color: var(--w-text-3);
+            }
+            .w-brand {
+                display: inline-flex;
+                align-items: center;
+                gap: 5px;
+                color: var(--w-text-2);
+                font-weight: 500;
+                text-decoration: none;
+            }
+            .w-brand span.mark { color: var(--w-accent); }
+            .w-brand:hover { color: var(--w-text); }
+            .w-cta {
+                color: var(--w-accent-soft);
+                font-weight: 500;
+                text-decoration: none;
+                white-space: nowrap;
+            }
+            .w-cta:hover { text-decoration: underline; }
+            /* Narrow embeds: only horizontal spacing and type size shrink.
+               Line heights and vertical padding stay pinned to the wide
+               layout so the card stays exactly the iframe's 220px height. */
+            @media (max-width: 380px) {
+                .w-head { padding-left: 10px; padding-right: 10px; }
+                /* Columns size to their content and spread out, so long
+                   swell/wind values get the room the short surf value leaves. */
+                .w-now { display: flex; justify-content: space-between; gap: 8px; padding-left: 10px; padding-right: 10px; }
+                .w-now > div { min-width: 0; }
+                .w-now > div:first-child { flex: none; }
+                .w-metric-val { font-size: 12px; line-height: 19.6px; }
+                .w-metric-val.surf { font-size: 15px; line-height: 23.8px; }
+                .w-dir-val { gap: 3px; }
+                .w-arrow { width: 12px; height: 12px; }
+                .w-day { padding-left: 2px; padding-right: 2px; }
+                .w-day-surf { font-size: 11px; line-height: 16.8px; }
+                .w-foot { padding-left: 10px; padding-right: 10px; font-size: 10px; line-height: 15.4px; }
+            }
+        </style>
+    </head>
+    <body>
+        <article class="widget" aria-label="{{.SpotName}} surf forecast">
+            <header class="w-head">
+                <div class="w-title-wrap">
+                    <a class="w-title" href="{{.SpotURL}}" target="_blank" rel="noopener">{{.SpotName}}</a>
+                    {{if .Region}}<div class="w-region">{{.Region}}</div>{{end}}
+                </div>
+                {{if .HasNow}}<span class="w-badge {{.Rating}}">{{.Rating}}</span>{{end}}
+            </header>
+            {{if .HasForecast}}
+            {{if .HasNow}}
+            <div class="w-now">
+                <div>
+                    <div class="w-metric-label">Surf</div>
+                    <div class="w-metric-val surf">{{or .Surf "—"}}</div>
+                </div>
+                <div>
+                    <div class="w-metric-label">Swell</div>
+                    <div class="w-metric-val w-dir-val">
+                        {{if .SwellDeg}}<svg class="w-arrow" viewBox="0 0 16 16" role="img" aria-label="Swell from {{.SwellDeg}}°" style="transform: rotate({{.SwellDeg}}deg);"><path d="M7 2 H9 V9 H12 L8 14 L4 9 H7 Z"/></svg>{{end}}
+                        <span{{if .Swell}} title="{{.Swell}}"{{end}}>{{or .Swell "—"}}</span>
+                    </div>
+                </div>
+                <div>
+                    <div class="w-metric-label">Wind</div>
+                    <div class="w-metric-val w-dir-val">
+                        {{if .WindDeg}}<svg class="w-arrow" viewBox="0 0 16 16" role="img" aria-label="Wind from {{.WindDeg}}°" style="transform: rotate({{.WindDeg}}deg);"><path d="M7 2 H9 V9 H12 L8 14 L4 9 H7 Z"/></svg>{{end}}
+                        <span{{if .Wind}} title="{{.Wind}}"{{end}}>{{or .Wind "—"}}</span>
+                    </div>
+                </div>
+            </div>
+            {{end}}
+            {{if .Days}}
+            <div class="w-days" aria-label="Upcoming days">
+                {{range .Days}}
+                <div class="w-day">
+                    <div class="w-day-name">{{.DayAbv}}</div>
+                    <div class="w-day-surf">{{or .Surf "—"}}</div>
+                    <div class="w-day-bar {{.Condition}}" title="{{.Condition}}"></div>
+                </div>
+                {{end}}
+            </div>
+            {{end}}
+            {{else}}
+            <div class="w-empty">Forecast data is currently updating for {{.SpotName}}.</div>
+            {{end}}
+            <footer class="w-foot">
+                <a class="w-brand" href="{{.SpotURL}}" target="_blank" rel="noopener"><span class="mark">◒</span> OpenSwells</a>
+                <a class="w-cta" href="{{.SpotURL}}" target="_blank" rel="noopener">Full 16-day forecast →</a>
+            </footer>
+        </article>
+    </body>
+</html>

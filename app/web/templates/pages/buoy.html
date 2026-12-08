@@ -23,14 +23,14 @@
             #tooltip { border-radius: 4px !important; background: var(--panel) !important; border-color: var(--line-strong) !important; }
             .popup-only { display: none; }
             body.embedded .popup-only { display: inline-flex; }
-            /* No "today" lanes for a buoy, so the swell, wind, and water
-               sit beside the headline instead of beneath it. */
-            .buoy-report { display: flex; align-items: flex-start; gap: 16px 48px; }
+            /* No "today" lanes for a buoy, so the readings table sits
+               beside the headline, past a hairline, instead of beneath it. */
+            .buoy-report { display: flex; align-items: flex-start; gap: 16px 32px; }
             .buoy-report .rp-now { flex: none; margin-bottom: 0; }
-            .buoy-report .rp-props { flex: 0 1 420px; gap: 14px 40px; }
+            .buoy-report .rp-props { flex: 0 1 400px; padding-left: 32px; border-left: 1px solid var(--line); }
             @media (max-width: 639px) {
                 .buoy-report { flex-direction: column; }
-                .buoy-report .rp-props { flex-basis: auto; width: 100%; }
+                .buoy-report .rp-props { flex-basis: auto; width: 100%; padding: 12px 0 0; border-left: 0; border-top: 1px solid var(--line); }
             }
         </style>
         <script>
@@ -62,6 +62,7 @@
                 <a class="page-header-action page-open-button popup-only" href="/forecast/{{.SwellReport.StationId}}" target="_top" aria-label="Open full forecast" title="Open full forecast">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 3h7v7M10 14 21 3M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"/></svg><span>Full page</span>
                 </a>
+                {{template "sharebutton" .ShareURL}}
                 <button type="button" class="page-header-action page-favorite-button" data-forecast-favorite data-favorite-type="buoy" data-favorite-id="{{.SwellReport.StationId}}" aria-label="Add to favorites" aria-pressed="false" title="Add to favorites"></button>
                 <button type="button" class="page-header-action page-open-button close-button page-close-button" onclick="window.parent.closeForecast()" aria-label="Close forecast" title="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m18 6-12 12M6 6l12 12"/></svg></button>
             </div>

@@ -1047,8 +1047,9 @@ type SpotPageData struct {
 	HasTide        bool
 	// Crumbs lead from the region pages down to the spot (Map alone
 	// for a spot without a region).
-	Crumbs []Crumb
-	Text   SpotText
+	Crumbs  []Crumb
+	Text    SpotText
+	SiteURL string
 	// Forecast model metadata for the model switcher dropdown.
 	Model         ForecastModel
 	Models        []ForecastModel
@@ -1173,6 +1174,7 @@ func spotPageDataForModel(baseForecastDir string, zones *SurfZoneStore, siteURL 
 		HasTide:         hasTide,
 		Crumbs:          crumbs,
 		Text:            text,
+		SiteURL:         siteURL,
 		Model:           model,
 		Models:          listForecastModels(baseForecastDir),
 		ModelQuery:      modelQuery(model.ID),

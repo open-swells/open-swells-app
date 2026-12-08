@@ -26,18 +26,6 @@
     <link rel="stylesheet" href="{{themecss}}">
     <script src="{{unitsjs}}"></script>
     <style>
-        /* The four facts, compact, in a strip under the search. */
-        .feature-card {
-            background: color-mix(in srgb, var(--panel) 72%, transparent);
-            -webkit-backdrop-filter: blur(8px);
-            backdrop-filter: blur(8px);
-            border: 1px solid var(--line);
-            border-radius: var(--radius);
-            padding: 12px 14px;
-            text-align: left;
-        }
-        .feature-card h2 { margin: 3px 0 2px; font-size: 13px; font-weight: 600; color: #fff; }
-        .feature-card p { margin: 0; font-size: 11px; line-height: 1.45; color: var(--text-2); }
         /* Hero buttons are a size up from the app-wide 32px control height. */
         .cta-button, .ghost-button { height: 36px; padding: 0 16px; font-size: 13px; }
 
@@ -45,7 +33,9 @@
            A quantized swell-height heatmap: a fine grid of cells coloured by
            a noisy field that steps forward in discrete ticks, like a wave
            model run. The canvas sits behind the hero, the SVG graticule sits
-           on top of it, and a radial shade keeps the text readable. The field
+           on top of it, and a radial shade keeps the text readable. The cells
+           under the cursor rise a few bands and settle back behind it, so the
+           pointer leaves a short wake in the field. The field
            is about a screen tall and fades out behind the live report, so the
            report's height doesn't stretch it. */
         .hero { position: relative; overflow: hidden; }
@@ -61,6 +51,7 @@
             background: radial-gradient(ellipse 60% 70% at 50% 45%, rgba(14, 15, 18, 0.9) 0%, rgba(14, 15, 18, 0.5) 55%, transparent 78%);
             pointer-events: none;
         }
+        .hero-pitch strong { font-weight: 600; color: #fff; }
         /* --- Spot search ---------------------------------------------------
            A combobox over /api/spots, loaded on first focus. Results open
            the spot's full report. */
@@ -94,19 +85,20 @@
             .spot-search input { font-size: 16px; }
         }
 
-        /* --- Live report ---------------------------------------------------
-           The spot page's report for a break that is working right now. */
+        /* --- Spotlight ------------------------------------------------------
+           The spot page's report for the best-ranked famous break right now. */
         .live-card {
-            margin-top: 16px; padding: 18px 20px 20px; text-align: left;
+            margin-top: 48px; padding: 18px 20px 20px; text-align: left;
             background: var(--bg); border: 1px solid var(--line-strong); border-radius: var(--radius);
             box-shadow: var(--shadow-panel); scroll-margin-top: 12px;
         }
-        .live-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; padding-bottom: 12px; margin-bottom: 14px; border-bottom: 1px solid var(--line); }
-        .live-kicker { display: flex; align-items: center; gap: 7px; font-family: var(--font-mono); font-size: 10px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--text-2); }
-        .live-kicker .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--positive); box-shadow: 0 0 0 3px color-mix(in srgb, var(--positive) 18%, transparent); }
-        .live-head h2 { margin: 6px 0 0; font-size: 20px; font-weight: 600; color: #fff; }
+        .live-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
+        .live-kicker { margin: 0; font-size: 12px; font-weight: 600; color: var(--text-1); }
+        .live-kicker span { font-weight: 400; color: var(--text-3); }
+        .live-head h2 { margin: 2px 0 4px; font-size: 24px; font-weight: 600; letter-spacing: -.015em; line-height: 1.2; color: #fff; }
         .live-head h2 a:hover { text-decoration: underline; text-underline-offset: 3px; }
         .live-actions { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+        .live-rule { height: 1px; margin: 16px 0; background: var(--line); }
         /* Latest side-panel popup: top right of the hero on wide screens,
            floating bottom right otherwise. Holds Research and El Niño links. */
         .latest-pop {
@@ -150,8 +142,12 @@
         }
         .latest-pop-dot { width: 6px; height: 6px; border-radius: 50%; flex: none; background: var(--accent-bright); }
         .latest-pop-dot.enso { background: #eb6263; }
+        .latest-pop-dot.enso.cool { background: #338ced; }
         .latest-pop-name { font-size: 13px; font-weight: 600; color: #fff; margin-top: 1px; }
         .latest-pop-desc { font-size: 11.5px; line-height: 1.45; color: var(--text-2); }
+        .latest-pop-val { font-weight: 600; font-variant-numeric: tabular-nums; }
+        .latest-pop-val.warm { color: #eb6263; }
+        .latest-pop-val.cool { color: #338ced; }
         .latest-pop-cta { margin-top: 3px; font-size: 11.5px; font-weight: 500; color: var(--accent-soft); }
         .latest-pop-item:hover .latest-pop-cta { text-decoration: underline; text-underline-offset: 2px; }
         @media (max-width: 480px) {
@@ -176,10 +172,9 @@
             .spot-search kbd { display: none; }
             .hero-actions { flex-direction: column; align-items: stretch; }
             .hero-actions > * { width: 100%; }
-            .live-head { flex-direction: column; align-items: flex-start; }
+            .live-head { flex-direction: column; align-items: stretch; gap: 12px; }
+            .live-actions > * { flex: 1; justify-content: center; }
             .live-card { padding: 14px 12px 16px; }
-            /* titles only, so the report starts on the first screen */
-            .feature-card p { display: none; }
         }
     </style>
     <script>
@@ -216,7 +211,7 @@
             </a>
             <nav class="flex items-center gap-1">
                 <a href="/map" class="nav-link">Map</a>
-                <a href="/surf-forecasts" class="nav-link hidden sm:inline-flex">Spots</a>
+                <a href="/developers" class="nav-link hidden sm:inline-flex">Developers</a>
                 <a href="/favorites" class="nav-link hidden sm:inline-flex">Favorites</a>
                 <a href="/research" class="nav-link">Research</a>
                 <a href="/about" class="nav-link">About</a>
@@ -229,7 +224,7 @@
         </div>
     </header>
 
-    <!-- Hero over the chart field: search, the map, and the four facts -->
+    <!-- Hero over the chart field: the pitch, search, and the map -->
     <section class="hero flex-grow">
         <div class="chart-field" aria-hidden="true">
             <canvas id="heatmap"></canvas>
@@ -237,14 +232,15 @@
                 <g id="graticule"></g>
             </svg>
             <div class="hero-shade"></div>
+            <canvas id="heatmapGlow"></canvas>
         </div>
 
         <div class="relative z-10 max-w-6xl mx-auto px-6 pt-12 md:pt-16 pb-16 text-center">
             <h1 class="text-4xl md:text-6xl font-semibold tracking-[-0.03em] text-white">
                 OpenSwells
             </h1>
-            <p class="mt-4 max-w-lg mx-auto text-[15px] md:text-base leading-relaxed text-[#b7bac1] [text-wrap:balance]">
-                Free surf reports and 16-day swell forecasts for {{formatcount .SpotCount}} spots, built on NOAA wave models. Open source, no subscription.
+            <p class="hero-pitch mt-4 max-w-lg mx-auto text-[15px] md:text-base leading-relaxed text-[#b7bac1] [text-wrap:balance]">
+                <strong>Free</strong> surf reports and <strong>16-day swell forecasts</strong> for <strong>{{formatcount .SpotCount}} spots</strong>, built on NOAA wave models. <strong>Open source</strong>, no subscription.
             </p>
             <div class="hero-actions mt-6 max-w-xl mx-auto flex items-center gap-2">
                 <div class="spot-search" data-spot-search>
@@ -262,39 +258,16 @@
                 </a>
             </div>
 
-            <div class="grid grid-cols-2 md:grid-cols-4 gap-2 mt-10">
-                <div class="feature-card">
-                    <div class="mono text-[10px] font-medium uppercase text-[#a6aab2]">Coverage</div>
-                    <h2>{{formatcount .SpotCount}} surf spots</h2>
-                    <p>Model forecasts everywhere, plus {{formatcount .BuoyCount}} live buoys.</p>
-                </div>
-                <div class="feature-card">
-                    <div class="mono text-[10px] font-medium uppercase text-[#a6aab2]">Reports</div>
-                    <h2>Real-time buoy data</h2>
-                    <p>Readings as soon as <a href="https://www.ndbc.noaa.gov/faq/realtime.shtml" class="text-[#bfdbfe] underline underline-offset-2 decoration-[#565961]">NDBC</a> receives them.</p>
-                </div>
-                <div class="feature-card">
-                    <div class="mono text-[10px] font-medium uppercase text-[#a6aab2]">Forecast</div>
-                    <h2>NOAA + SFNO</h2>
-                    <p>16-day NOAA GFS-Wave default, plus our 7-day SFNO wave model.</p>
-                </div>
-                <div class="feature-card">
-                    <div class="mono text-[10px] font-medium uppercase text-[#a6aab2]">Pricing</div>
-                    <h2>Free</h2>
-                    <p>Sign in with Google to save favorite spots.</p>
-                </div>
-            </div>
-
             {{if .Live.HasSpot}}
             {{$s := .Live.Spot}}
-            <!-- Live report: the spot page's report and forecast for a break working now -->
+            <!-- Spot spotlight: the spot page's report and forecast for a break working now -->
             <section id="live" class="live-card" aria-labelledby="liveTitle">
                 <div class="live-head">
                     <div class="min-w-0">
-                        <div class="live-kicker"><span class="dot" aria-hidden="true"></span>Live report</div>
+                        <p class="live-kicker">Spotlight <span>&middot; the best-rated well-known break right now</span></p>
                         <h2 id="liveTitle"><a href="/surf-spots/{{.Live.ID}}{{$s.ModelQuery}}">{{$s.SpotName}}</a></h2>
+                        <div class="station-meta">{{if $s.Region}}{{$s.Region}}{{end}}{{if $s.Model.MetaLabel}}{{if $s.Region}} &middot; {{end}}{{$s.Model.MetaLabel}}{{end}}{{if $s.Facing}}{{if or $s.Region $s.Model.MetaLabel}} &middot; {{end}}FACES {{$s.Facing}}{{end}}</div>
                         <div class="station-meta" data-spot-timezone></div>
-                        <div class="station-meta">{{if $s.Region}}{{$s.Region}} &middot; {{end}}{{$s.Coordinates}}{{if $s.Model.MetaLabel}} &middot; {{$s.Model.MetaLabel}}{{end}}{{if $s.Facing}} &middot; FACES {{$s.Facing}}{{end}}</div>
                     </div>
                     <div class="live-actions">
                         {{if $s.Models}}
@@ -315,6 +288,7 @@
                         </a>
                     </div>
                 </div>
+                <div class="live-rule"></div>
                 {{if $s.HasForecast}}
                 {{template "spotreport" $s}}
                 {{else}}
@@ -347,9 +321,15 @@
                 <span class="latest-pop-cta">Read the write-up <span aria-hidden="true">&rarr;</span></span>
             </a>
             <a class="latest-pop-item" href="/el-nino">
+                {{with .ENSO}}
+                <span class="latest-pop-kicker"><span class="latest-pop-dot enso {{.Tone}}" aria-hidden="true"></span>El Ni&ntilde;o watch</span>
+                <span class="latest-pop-name">{{.Phase}}</span>
+                <span class="latest-pop-desc"><span class="latest-pop-val {{.Tone}}">{{.Nino34}}&deg;C</span> in Ni&ntilde;o 3.4, week of {{.Week}}.</span>
+                {{else}}
                 <span class="latest-pop-kicker"><span class="latest-pop-dot enso" aria-hidden="true"></span>El Ni&ntilde;o watch</span>
                 <span class="latest-pop-name">El Ni&ntilde;o &amp; ENSO Tracker</span>
                 <span class="latest-pop-desc">Equatorial Pacific SST anomalies, ONI index, and seasonal swell outlook.</span>
+                {{end}}
                 <span class="latest-pop-cta">Open El Ni&ntilde;o tracker <span aria-hidden="true">&rarr;</span></span>
             </a>
         </div>
@@ -380,6 +360,8 @@
             <div class="flex items-center gap-4">
                 <span class="flex items-center gap-1.5 text-[#d5d7dc] font-medium"><svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 20c4 0 4-4 8-4s4 4 8 4 4-4 8-4" fill="none" stroke="#3b82f6" stroke-width="3.5" stroke-linecap="round"/></svg> OpenSwells</span>
                 <a href="/surf-forecasts">Surf forecasts by country</a>
+                <a href="/el-nino">El Niño tracker</a>
+                <a href="/developers">Widgets &amp; API</a>
                 <a href="/research">Research</a>
                 <a href="/about">About</a>
                 <a href="https://github.com/open-swells/open-swells-app">Source on GitHub</a>
@@ -417,6 +399,8 @@
         // --- Heatmap raster ------------------------------------------------
         const canvas = document.getElementById('heatmap');
         const ctx = canvas.getContext('2d');
+        const glowCanvas = document.getElementById('heatmapGlow');
+        const glowCtx = glowCanvas.getContext('2d');
         const CELL = 10, GAP = 1, TICK_MS = 200;
         // Fraction of cells allowed to catch up to the field on each tick. Small,
         // so changes trickle across the page instead of flipping all at once.
@@ -464,23 +448,37 @@
         // systems keep their size on tall phone viewports too.
         let cols = 0, rows = 0, sx = 1, sy = 1;
         let levels = null; // persistent per-cell level, -1 = empty, -2 = never set
+        // Cursor wake: energy the pointer leaves in the cells it passes
+        // over. It lifts those cells' field value (so they step up the ramp)
+        // and lights them on a second canvas above the shade (so the wake
+        // shows behind the hero text too), then decays back to the field.
+        let wake = null;
+        const WAKE_RADIUS = 7;      // cells
+        const WAKE_LIFT = 0.45;     // field units at full energy
+        const WAKE_GLOW = 0.3;      // glow alpha at full energy
+        const WAKE_DECAY_MS = 650;  // e-folding time
         function resize() {
             const dpr = window.devicePixelRatio || 1;
             const w = canvas.clientWidth, h = canvas.clientHeight;
             canvas.width = Math.round(w * dpr);
             canvas.height = Math.round(h * dpr);
             ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            glowCanvas.width = canvas.width;
+            glowCanvas.height = canvas.height;
+            glowCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
             cols = Math.ceil(w / CELL);
             rows = Math.ceil(h / CELL);
             const unit = Math.max(1, Math.min(w, h));
             sx = w / unit; sy = h / unit;
             levels = new Int8Array(cols * rows).fill(-2);
+            wake = new Float32Array(cols * rows);
         }
 
         function draw(tick) {
             ctx.clearRect(0, 0, canvas.width, canvas.height);
             const t = tick * 0.005, nt = tick / 24;
             const buckets = LEVELS.map(() => []);
+            const glow = [];
             for (let j = 0; j < rows; j++) {
                 const v = (j + 0.5) / rows * sy;
                 for (let i = 0; i < cols; i++) {
@@ -497,13 +495,23 @@
                     f += 0.18 * (noise(i / 8, j / 8, nt) - 0.5) * 2;
                     f += 0.08 * (noise(i / 3 + 37, j / 3 + 11, nt * 1.5) - 0.5) * 2;
                     f += 0.03 * (hash(i, j, 991) - 0.5) * 2;
+                    const idx = j * cols + i;
+                    const e = wake[idx];
                     let target = -1;
                     for (let k = LEVELS.length - 1; k >= 0; k--) { if (f >= LEVELS[k]) { target = k; break; } }
-                    const idx = j * cols + i;
                     // Only a random handful of cells update per tick; the rest keep
                     // their last value until their turn comes round.
                     if (levels[idx] === -2 || hash(i, j, tick + 7919) < UPDATE_FRAC) levels[idx] = target;
-                    const lvl = levels[idx];
+                    let lvl = levels[idx];
+                    if (e > 0.02) {
+                        // In the wake the cell shows the lifted field directly,
+                        // without waiting its turn, and glows on top.
+                        const lifted = f + WAKE_LIFT * e;
+                        lvl = -1;
+                        for (let k = LEVELS.length - 1; k >= 0; k--) { if (lifted >= LEVELS[k]) { lvl = k; break; } }
+                        if (lvl < 0) lvl = 0;
+                        glow.push(i, j, lvl, e);
+                    }
                     if (lvl >= 0) buckets[lvl].push(i, j);
                 }
             }
@@ -517,6 +525,12 @@
                 }
             }
             ctx.globalAlpha = 1;
+            glowCtx.clearRect(0, 0, glowCanvas.width, glowCanvas.height);
+            for (let n = 0; n < glow.length; n += 4) {
+                glowCtx.fillStyle = RAMP[glow[n + 2]];
+                glowCtx.globalAlpha = WAKE_GLOW * glow[n + 3];
+                glowCtx.fillRect(glow[n] * CELL, glow[n + 1] * CELL, CELL - GAP, CELL - GAP);
+            }
         }
 
         let tick = 0;
@@ -531,11 +545,83 @@
 
         if (!reduceMotion) {
             // The field drifts slowly; each tick a few random cells catch up to it.
-            setInterval(() => {
-                if (document.hidden) return;
-                tick++;
+            let inView = true;
+            let timer = 0;
+            const start = () => {
+                if (timer || document.hidden || !inView) return;
+                timer = setInterval(() => {
+                    if (document.hidden || !inView) return;
+                    tick++;
+                    draw(tick);
+                }, TICK_MS);
+            };
+            const stop = () => {
+                if (!timer) return;
+                clearInterval(timer);
+                timer = 0;
+            };
+            document.addEventListener('visibilitychange', () => (document.hidden ? stop() : start()));
+            if (typeof IntersectionObserver !== 'undefined') {
+                new IntersectionObserver((entries) => {
+                    inView = entries[0]?.isIntersecting ?? true;
+                    if (inView) start();
+                    else stop();
+                }).observe(canvas);
+            }
+            start();
+
+            // Cursor wake. Mouse and pen only: a finger on the page is
+            // scrolling. Each move deposits energy along the segment since the
+            // last one, so a fast flick leaves a line rather than dots; a
+            // frame loop then decays it and stops once the field is at rest.
+            const hero = canvas.closest('.hero');
+            let lastX = null, lastY = null, wakeFrame = 0, wakeTime = 0;
+            function deposit(cx, cy) {
+                const i0 = Math.max(0, Math.floor(cx - WAKE_RADIUS)), i1 = Math.min(cols - 1, Math.ceil(cx + WAKE_RADIUS));
+                const j0 = Math.max(0, Math.floor(cy - WAKE_RADIUS)), j1 = Math.min(rows - 1, Math.ceil(cy + WAKE_RADIUS));
+                for (let j = j0; j <= j1; j++) {
+                    for (let i = i0; i <= i1; i++) {
+                        const d = Math.hypot(i + 0.5 - cx, j + 0.5 - cy) / WAKE_RADIUS;
+                        if (d >= 1) continue;
+                        // Ragged falloff: per-cell jitter keeps the wake from
+                        // reading as a clean disc.
+                        const e = (1 - d) * (1 - d) * (0.55 + 0.45 * hash(i, j, 313));
+                        const idx = j * cols + i;
+                        if (e > wake[idx]) wake[idx] = e;
+                    }
+                }
+            }
+            function wakeLoop(now) {
+                const dt = Math.min(now - wakeTime, 60);
+                wakeTime = now;
+                const keep = Math.exp(-dt / WAKE_DECAY_MS);
+                let live = false;
+                for (let n = 0; n < wake.length; n++) {
+                    if (wake[n] === 0) continue;
+                    wake[n] *= keep;
+                    if (wake[n] < 0.02) wake[n] = 0;
+                    else live = true;
+                }
                 draw(tick);
-            }, TICK_MS);
+                wakeFrame = live && inView && !document.hidden ? requestAnimationFrame(wakeLoop) : 0;
+            }
+            hero.addEventListener('pointermove', (e) => {
+                if (e.pointerType === 'touch' || !inView) return;
+                const rect = canvas.getBoundingClientRect();
+                const x = (e.clientX - rect.left) / CELL, y = (e.clientY - rect.top) / CELL;
+                if (y > rows + WAKE_RADIUS) { lastX = null; return; }
+                const fromX = lastX ?? x, fromY = lastY ?? y;
+                const steps = Math.min(24, Math.max(1, Math.ceil(Math.hypot(x - fromX, y - fromY) / (WAKE_RADIUS / 2))));
+                for (let s = 1; s <= steps; s++) {
+                    deposit(fromX + (x - fromX) * s / steps, fromY + (y - fromY) * s / steps);
+                }
+                lastX = x; lastY = y;
+                if (!wakeFrame) {
+                    wakeTime = performance.now();
+                    wakeFrame = requestAnimationFrame(wakeLoop);
+                }
+            });
+            hero.addEventListener('pointerleave', () => { lastX = lastY = null; });
         }
     })();
     </script>

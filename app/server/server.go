@@ -13,6 +13,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"net/url"
 	"os"
 	"os/signal"
 	"path"
@@ -75,9 +76,6 @@ type ReportData struct {
 
 type MapPageData struct {
 	SEO           SEOPage
-	ForecastData  ForecastData
-	WindReport    WindReport
-	SwellReport   SwellReport
 	Models        []ForecastModel
 	SelectedModel ForecastModel
 }
@@ -94,6 +92,8 @@ type LandingPageData struct {
 	SpotCount int
 	BuoyCount int
 	Live      LandingReport
+	// ENSO is the El Niño popup; nil when ENSO is neutral or not loaded.
+	ENSO *ensoTeaser
 }
 
 type BuoyPageData struct {
@@ -108,6 +108,7 @@ type BuoyPageData struct {
 	// the station's position, for sunrise and sunset on the charts;
 	// zero when the station isn't in the store
 	Latitude, Longitude float64
+	ShareURL            string
 }
 
 type ForecastSummary struct {
@@ -851,7 +852,9 @@ func loadTemplates(templateDir string) *template.Template {
 		"ripcolor":    ripRiskColor,
 		"formatcount": formatCount,
 		"bearing":     bearingLabel,
-		"buoyreport":  buoyReport,
+		// inc is i+1, for 1-based names such as CSS series slots
+		"inc":        func(i int) int { return i + 1 },
+		"buoyreport": buoyReport,
 		// lastcrumb is a breadcrumb trail's last link (the spot's region)
 		"lastcrumb": func(crumbs []Crumb) *Crumb {
 			if len(crumbs) == 0 {
@@ -910,6 +913,12 @@ func jsonForTemplate(v interface{}) (template.JS, error) {
 }
 
 func renderTemplate(c *gin.Context, tmpl *template.Template, name string, data interface{}) {
+	renderTemplateStatus(c, tmpl, name, data, http.StatusOK)
+}
+
+// renderTemplateStatus renders a page with a status other than 200, such
+// as a 503 while its data loads.
+func renderTemplateStatus(c *gin.Context, tmpl *template.Template, name string, data interface{}, status int) {
 	htmlBuffer := new(bytes.Buffer)
 	if err := tmpl.ExecuteTemplate(htmlBuffer, name, data); err != nil {
 		log.Println(err)
@@ -918,7 +927,7 @@ func renderTemplate(c *gin.Context, tmpl *template.Template, name string, data i
 	}
 
 	c.Header("Content-Type", "text/html; charset=utf-8")
-	c.String(http.StatusOK, htmlBuffer.String())
+	c.String(status, htmlBuffer.String())
 }
 
 var gzipGroup singleflight.Group
@@ -999,34 +1008,9 @@ func staticCacheControl(path, requestedRun, currentRun string) string {
 	}
 }
 
-type runIDEntry struct {
-	modTime int64
-	value   string
-}
-
-var (
-	runIDMu    sync.Mutex
-	runIDCache = map[string]runIDEntry{}
-)
-
-// currentRunID is metadata.json's forecast_start, re-read only when the
-// file changes: it is consulted on every static request.
+// currentRunID is metadata.json's forecast_start, cached via currentRunBundles.
 func currentRunID(staticDir string) string {
-	cleanDir := filepath.Clean(staticDir)
-	path := filepath.Join(cleanDir, "metadata.json")
-	info, err := os.Stat(path)
-	if err != nil {
-		return ""
-	}
-	runIDMu.Lock()
-	defer runIDMu.Unlock()
-	mod := info.ModTime().UnixNano()
-	if entry, ok := runIDCache[cleanDir]; ok && entry.modTime == mod {
-		return entry.value
-	}
-	val := windForecastStart(cleanDir)
-	runIDCache[cleanDir] = runIDEntry{modTime: mod, value: val}
-	return val
+	return windForecastStart(staticDir)
 }
 
 // staticHandler serves the static dir with cache headers. tides.json (~100KB
@@ -1220,6 +1204,7 @@ func run() {
 		log.Printf("warning: %v", err)
 	}
 	go runSpotSnapshotWarmer(context.Background(), forecastDir, spotStore.All())
+	go ensoTracker.run(context.Background(), filepath.Join(dataDir(), "enso"))
 	landPath := getenvDefault("LAND_PATH", "./data/land_10m.bin.gz")
 	if landStore, err = LoadLandStore(landPath); err != nil {
 		log.Printf("warning: share cards will have no land: %v", err)
@@ -1304,18 +1289,25 @@ func run() {
 	router.Any("/__/auth/*filepath", firebaseAuthProxy())
 	router.GET("/__/firebase/init.json", firebaseAuthProxy())
 	router.GET("/healthz", healthHandler(db, forecastDir, surfZoneStore))
-	router.GET("/api/buoys", stationStore.handleList)
-	router.GET("/api/models", modelsHandler(forecastDir))
-	router.GET("/api/wind/:stationId", expensiveLimiter.middleware(clientIPKey), expensiveConcurrency, windForecastHandler(forecastDir))
-	router.GET("/api/beaches", surfZoneStore.handleList)
-	router.GET("/api/beach/:zoneId", surfZoneStore.handleZone)
-	router.GET("/api/spots", spotStore.handleList)
+	router.GET("/api/buoys", publicCORS(), stationStore.handleList)
+	router.GET("/api/models", publicCORS(), modelsHandler(forecastDir))
+	router.GET("/api/wind/:stationId", publicCORS(), expensiveLimiter.middleware(clientIPKey), expensiveConcurrency, windForecastHandler(forecastDir))
+	router.GET("/api/beaches", publicCORS(), surfZoneStore.handleList)
+	router.GET("/api/beach/:zoneId", publicCORS(), surfZoneStore.handleZone)
+	router.GET("/api/spots", publicCORS(), spotStore.handleList)
+	router.GET("/api/spots/:slug", publicCORS(), expensiveConcurrency, spotAPISnapshotHandler(forecastDir, siteURL))
+	router.GET("/embed/spot/:slug", expensiveConcurrency, embedSpotHandler(tmpl, forecastDir, siteURL))
+	router.GET(developersPagePath, developersPageHandler(tmpl, siteURL))
 	router.GET("/surf-spots/:slug", expensiveConcurrency, spotPageHandler(tmpl, forecastDir, surfZoneStore, siteURL))
 	router.GET("/surf-spots/:slug/card.jpg", expensiveConcurrency, spotCardHandler(forecastDir))
 	router.GET("/surf-spots/:slug/heatmap.png", expensiveConcurrency, spotHeatmapHandler(forecastDir))
 	regionPages := regionHandler(tmpl, forecastDir, siteURL, regionTree)
 	router.GET(regionIndexPath, expensiveConcurrency, regionPages)
 	router.GET(regionIndexPath+"/*path", expensiveConcurrency, regionPages)
+	router.GET(ensoPagePath, ensoPageHandler(tmpl, siteURL, forecastDir))
+	router.GET(ensoPagePath+"/sst-anomaly.jpg", staticLimiter.middleware(clientIPKey), ensoSSTMapHandler)
+	router.GET(ensoPagePath+"/card.jpg", staticLimiter.middleware(clientIPKey), ensoCardHandler)
+	router.GET(ensoPagePath+"/swell-map.jpg", expensiveConcurrency, pacificSwellMapHandler(forecastDir))
 
 	router.GET("/", func(c *gin.Context) {
 		renderTemplate(c, tmpl, "landing.html", LandingPageData{
@@ -1327,6 +1319,7 @@ func run() {
 			SpotCount: spotStore.Count(),
 			BuoyCount: stationStore.ActiveCount(),
 			Live:      landing.reportForModel(forecastDir, spotStore, surfZoneStore, siteURL, c.Query("spot"), c.Query("model")),
+			ENSO:      newENSOTeaser(ensoTracker.Current()),
 		})
 	})
 
@@ -1349,19 +1342,13 @@ func run() {
 	})
 
 	router.GET("/map", func(c *gin.Context) {
-		// A NOMADS outage should degrade the map page, not 500 it.
-		forecastdata, err := getForecast(cache, "46221")
-		if err != nil {
-			log.Printf("Warning: failed to get default forecast for map: %v", err)
-			forecastdata = ForecastData{}
-		}
 		renderTemplate(c, tmpl, "map.html", MapPageData{
 			SEO: SEOPage{
-				Title:       "Interactive Surf Forecast Map | OpenSwells",
-				Description: "Explore swell, wind, tide, buoy, and surf-spot forecasts on the OpenSwells interactive map.",
-				Canonical:   siteURL + "/map", OpenGraphTitle: "OpenSwells Interactive Surf Forecast Map",
+				Title:          "Interactive Surf Forecast Map | OpenSwells",
+				Description:    "Explore swell, wind, tide, buoy, and surf-spot forecasts on the OpenSwells interactive map.",
+				Canonical:      siteURL + "/map",
+				OpenGraphTitle: "OpenSwells Interactive Surf Forecast Map",
 			},
-			ForecastData:  forecastdata,
 			Models:        listForecastModels(forecastDir),
 			SelectedModel: resolveModel(c.Query("model")),
 		})
@@ -1432,6 +1419,7 @@ func run() {
 			HasWindError:     windErr != nil,
 			HasForecastError: forecastErr != nil,
 			ForecastSummary:  generateForecastSummary(forecastdata, time.UTC),
+			ShareURL:         siteURL + "/forecast/" + url.PathEscape(stationId),
 		}
 		if location, ok := stationStore.Location(stationId); ok {
 			returndata.Latitude = location.Latitude
@@ -1489,10 +1477,10 @@ func run() {
 	}
 
 	api := router.Group("/api")
-	api.GET("/realtime/:stationId", expensiveLimiter.middleware(clientIPKey), expensiveConcurrency, func(c *gin.Context) {
+	api.GET("/realtime/:stationId", publicCORS(), expensiveLimiter.middleware(clientIPKey), expensiveConcurrency, func(c *gin.Context) {
 		realtimeHandler(c, ".spec")
 	})
-	api.GET("/realtime/wind/:stationId", expensiveLimiter.middleware(clientIPKey), expensiveConcurrency, func(c *gin.Context) {
+	api.GET("/realtime/wind/:stationId", publicCORS(), expensiveLimiter.middleware(clientIPKey), expensiveConcurrency, func(c *gin.Context) {
 		realtimeHandler(c, ".txt")
 	})
 
