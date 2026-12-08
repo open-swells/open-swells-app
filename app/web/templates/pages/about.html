@@ -8,128 +8,110 @@
         <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
         <link rel="stylesheet" href="{{themecss}}">
         <style>
-            body {
-                min-height: 100vh;
-                line-height: 1.7;
-                font-size: 15px;
+            body { min-height: 100vh; display: flex; flex-direction: column; line-height: 1.72; font-size: 15px; }
+
+            /* Site header: shared with the research page. */
+            .brand-mark { width: 18px; height: 18px; flex: none; }
+            .site-header { border-bottom: 1px solid var(--line); background: var(--bg); }
+            .site-header-inner {
+                max-width: 780px; margin: 0 auto; padding: 0 24px; height: 56px;
+                display: flex; align-items: center; justify-content: space-between; gap: 12px;
             }
-            header.site {
-                border-bottom: 1px solid #2f3137;
+            .site-logo { display: inline-flex; align-items: center; gap: 8px; color: #fff; font-size: 14px; font-weight: 600; }
+            .site-nav { display: flex; align-items: center; gap: 4px; }
+            .nav-link {
+                height: 32px; display: inline-flex; align-items: center; padding: 0 10px;
+                font-size: 13px; color: var(--text-2); transition: color 120ms ease;
             }
-            .site-inner {
-                max-width: 760px;
-                margin: 0 auto;
-                padding: 0 24px;
-                height: 56px;
-                display: flex;
-                align-items: center;
-                justify-content: space-between;
-            }
-            .site-inner a.logo {
-                display: flex;
-                align-items: center;
-                gap: 8px;
-                color: #fff;
-                font-size: 14px;
-                font-weight: 600;
-                text-decoration: none;
-            }
-            .site-inner a.logo span { color: #3b82f6; }
-            .back-link {
-                height: 30px;
-                display: inline-flex;
-                align-items: center;
-                padding: 0 10px;
-                border: 1px solid #43454c;
-                background: #1f2026;
-                color: #d5d7dc;
-                font-size: 12px;
-                text-decoration: none;
-                transition: background 120ms ease, color 120ms ease;
-            }
-            .back-link:hover { background: #292a30; color: #fff; }
-            main {
-                max-width: 760px;
-                margin: 0 auto;
-                padding: 40px 24px 80px;
-            }
-            .eyebrow {
-                font-family: var(--font-mono);
-                font-size: 10px;
-                font-weight: 500;
-                text-transform: uppercase;
-                letter-spacing: 0.05em;
-                color: #a6aab2;
-                margin: 40px 0 8px;
-            }
-            .eyebrow:first-of-type { margin-top: 0; }
+            .nav-link:hover, .nav-link[aria-current="page"] { color: #fff; }
+
+            main { max-width: 780px; width: 100%; margin: 0 auto; padding: 48px 24px 88px; flex: 1; }
+            .page-header { padding-bottom: 24px; border-bottom: 1px solid var(--line); }
             h1 {
-                margin: 0 0 4px;
-                font-size: 26px;
-                font-weight: 600;
-                letter-spacing: -0.02em;
-                color: #fff;
+                margin: 0; font-size: clamp(24px, 3.6vw, 32px); font-weight: 600;
+                letter-spacing: -0.02em; line-height: 1.22; color: #fff;
             }
             .subtitle {
-                margin: 0 0 40px;
-                color: #a6aab2;
-                font-size: 13px;
+                margin-top: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px;
+                font-size: 13px; color: var(--text-2);
             }
-            .subtitle a { color: #3b82f6; text-decoration: none; }
+            .subtitle a { color: var(--accent-soft); text-decoration: underline; text-underline-offset: 2px; }
             .subtitle a:hover { color: #fff; }
-            p { margin: 8px 0 0; color: #b7bac1; }
-            a { color: #3b82f6; text-decoration: none; transition: color 120ms ease; }
+
+            h2 {
+                margin: 42px 0 12px; font-size: 19px; font-weight: 600;
+                letter-spacing: -0.015em; color: #fff;
+            }
+            p { margin: 12px 0 0; color: var(--text-1); }
+            h2 + p { margin-top: 0; }
+            a { color: var(--accent-soft); text-decoration: none; transition: color 120ms ease; }
+            p a, li a { text-decoration: underline; text-underline-offset: 2px; }
             a:hover { color: #fff; }
-            strong { color: #edeef1; font-weight: 600; }
-            ul, ol {
-                margin: 8px 0 0;
-                padding-left: 22px;
-                color: #b7bac1;
-            }
-            li { margin: 4px 0; }
+            strong { color: #fff; font-weight: 600; }
+            ul, ol { margin: 10px 0 0; padding-left: 22px; color: var(--text-1); }
+            li { margin: 6px 0; }
             code {
-                font-family: var(--font-mono);
-                font-size: 12px;
-                background: #17181b;
-                border: 1px solid #2f3137;
-                padding: 2px 6px;
-                color: #bfdbfe;
+                font-family: var(--font-mono); font-size: 12.5px;
+                background: var(--btn-bg); padding: 1px 5px;
+                border-radius: var(--radius-inner); color: var(--btn-text);
             }
+            /* Flat grey panel with no border, like the research abstract. */
             .panel {
-                background: #17181b;
-                border: 1px solid #2f3137;
-                padding: 16px 20px;
-                margin-top: 8px;
+                margin-top: 14px; padding: 16px 20px;
+                background: var(--btn-bg); border-radius: var(--radius-float);
             }
+            .panel code { background: var(--btn-bg-hover); }
             .panel ol, .panel ul { margin-top: 0; }
+
+            @media (max-width: 640px) {
+                main { padding: 32px 16px 64px; }
+                .site-header-inner { padding: 0 16px; }
+                .nav-hide-sm { display: none; }
+            }
         </style>
     </head>
     <body>
-        <header class="site">
-            <div class="site-inner">
-                <a href="/" class="logo"><span>◒</span> OpenSwells</a>
-                <a href="/map" class="back-link">Open map →</a>
+        <header class="site-header">
+            <div class="site-header-inner">
+                <a href="/" class="site-logo">
+                    <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 20c4 0 4-4 8-4s4 4 8 4 4-4 8-4" fill="none" stroke="#3b82f6" stroke-width="3.5" stroke-linecap="round"/></svg>
+                    OpenSwells
+                </a>
+                <nav class="site-nav" aria-label="Primary">
+                    <a href="/map" class="nav-link">Map</a>
+                    <a href="/surf-forecasts" class="nav-link nav-hide-sm">Spots</a>
+                    <a href="/research" class="nav-link">Research</a>
+                    <a href="/about" class="nav-link" aria-current="page">About</a>
+                </nav>
             </div>
         </header>
         <main>
-            <h1>About OpenSwells</h1>
-            <p class="subtitle">Free, open-source surf reports and swell forecasts &middot; <a href="/developers">Widgets &amp; API</a> &middot; <a href="https://github.com/open-swells/open-swells-app">GitHub</a></p>
+            <header class="page-header">
+                <h1>About OpenSwells</h1>
+                <div class="subtitle">
+                    <span>Free, open-source surf reports and swell forecasts</span>
+                    <span>&middot;</span>
+                    <a href="/developers">Widgets &amp; API</a>
+                    <span>&middot;</span>
+                    <a href="https://github.com/open-swells/open-swells-app">GitHub</a>
+                </div>
+            </header>
 
-            <div class="eyebrow">Overview</div>
+            <h2>Overview</h2>
             <p>
                 A free, open-source <strong>surf report</strong> and <strong>16-day swell forecast</strong> worldwide.
                 Default reports and forecasts come from <a href="https://polar.ncep.noaa.gov/waves/index.php">The Environmental Modeling Center Operational Wave Models</a>,
                 refreshed every 6 hours, alongside our experimental 7-day <a href="/research">OpenSwells SFNO neural wave model</a>.
             </p>
 
-            <div class="eyebrow">Previously</div>
+            <h2>Previously</h2>
             <p>
                 This project was previously a 3-day forecast for my local beach using an LSTM network, and later graph neural networks
                 (<a href="https://go-ml-surf-forecast.onrender.com/">site</a>, <a href="https://github.com/evancoons22/nbdc-buoy-data">github</a>).
                 I have since expanded it to a 16-day forecast for 170+ locations thanks to the Environmental Modeling Center and NOAA.
             </p>
 
-            <div class="eyebrow">Running the app</div>
+            <h2>Running the app</h2>
             <p>
                 One repository holds both halves: <code>pipeline/</code> downloads the wave model GRIB files
                 and renders the forecast layers, and <code>app/</code> serves the map. Both keep their data
@@ -147,7 +129,7 @@
                 </ol>
             </div>
 
-            <div class="eyebrow">Dependencies</div>
+            <h2>Dependencies</h2>
             <div class="panel">
                 <ul>
                     <li><strong>app</strong> — Go 1.26+. Runs without configuration
@@ -161,7 +143,7 @@
                 </ul>
             </div>
 
-            <div class="eyebrow">Resources and tools</div>
+            <h2>Resources and tools</h2>
             <div class="panel">
                 <ul>
                     <li><a href="https://golang.org/">Go</a> + <a href="https://github.com/gin-gonic/gin">gin-gonic</a></li>

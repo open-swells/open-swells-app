@@ -43,14 +43,16 @@
         .paper-meta a { color: var(--accent-soft); text-decoration: underline; text-underline-offset: 2px; }
         .paper-meta a:hover { color: #fff; }
 
+        /* The abstract sits on a flat grey fill, like the controls: no border. */
         .abstract {
-            margin-top: 24px; padding: 16px 20px;
-            background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+            margin-top: 28px; padding: 18px 20px;
+            background: var(--btn-bg); border-radius: var(--radius-float);
         }
         .abstract-label {
-            font-size: 13px; font-weight: 600; color: #fff; margin-bottom: 6px;
+            font-size: 12px; font-weight: 500; color: var(--text-2); margin-bottom: 6px;
         }
-        .abstract p { margin: 0; font-size: 14px; line-height: 1.68; color: var(--text-1); }
+        .abstract p { margin: 0; font-size: 15px; line-height: 1.72; color: var(--text-1); }
+        .abstract code { background: var(--btn-bg-hover); }
 
         h2 {
             margin: 42px 0 12px; font-size: 19px; font-weight: 600;
@@ -67,12 +69,12 @@
         li { margin: 6px 0; }
         code {
             font-family: var(--font-mono); font-size: 12.5px;
-            background: var(--panel); border: 1px solid var(--line);
-            padding: 1px 5px; border-radius: var(--radius); color: var(--accent-soft);
+            background: var(--btn-bg); padding: 1px 5px;
+            border-radius: var(--radius-inner); color: var(--btn-text);
         }
 
         figure {
-            margin: 24px 0; background: var(--panel); border: 1px solid var(--line);
+            margin: 24px 0; background: var(--panel); border: 1px solid var(--edge);
             border-radius: var(--radius); padding: 16px 18px 14px;
         }
         figcaption {
@@ -97,6 +99,32 @@
         }
         .chart-svg { display: block; width: 100%; height: auto; }
 
+        /* Figure 1: architecture diagram. Flat fills, no outlines; blue marks
+           the global spectral path, green the coastal refinement. */
+        .arch-scroll { overflow-x: auto; }
+        .arch { display: block; width: 100%; min-width: 620px; height: auto; }
+        .arch text { font-family: var(--font-sans); font-size: 11px; fill: var(--text-1); }
+        .arch .a-t { font-weight: 500; fill: var(--btn-text); }
+        .arch .a-m { font-family: var(--font-mono); font-size: 9.5px; fill: var(--text-3); }
+        .arch .a-l { font-size: 10px; fill: var(--text-3); }
+        .arch .a-var { font-size: 12px; fill: var(--text); }
+        .arch .a-box { fill: var(--btn-bg); }
+        .arch .a-coast { fill: color-mix(in srgb, var(--positive) 12%, var(--btn-bg)); }
+        .arch .a-out { fill: var(--btn-bg-hover); }
+        .arch .a-spec { fill: color-mix(in srgb, var(--accent-bright) 26%, var(--btn-bg)); }
+        .arch .a-spec-back { fill: color-mix(in srgb, var(--accent-bright) 12%, var(--btn-bg)); }
+        .arch .a-on-spec { fill: #fff; }
+        .arch .a-on-spec-m { fill: var(--accent-soft); }
+        .arch .a-l-spec { fill: var(--accent-soft); }
+        .arch .a-panel { fill: rgba(255, 255, 255, .025); }
+        .arch .a-line { fill: none; stroke: var(--text-3); stroke-width: 1.2; }
+        .arch .a-skip { fill: none; stroke: var(--line-strong); stroke-width: 1.2; }
+        .arch .a-zoom { fill: none; stroke: var(--line); stroke-width: 1; stroke-dasharray: 3 4; }
+        .arch .a-head { fill: var(--text-3); }
+        .arch .a-sum { fill: var(--btn-bg-hover); }
+        .arch .a-sum-x { stroke: var(--text-1); stroke-width: 1.3; }
+        .arch .a-dot { fill: var(--text-3); }
+
         .table-block { margin: 22px 0; }
         .table-caption {
             margin-bottom: 8px; font-size: 12.5px; line-height: 1.5; color: var(--text-2);
@@ -104,7 +132,7 @@
         .table-caption strong { color: var(--text-1); font-weight: 600; }
         .table-wrap {
             overflow-x: auto;
-            border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel);
+            border: 1px solid var(--edge); border-radius: var(--radius); background: var(--panel);
         }
         table { width: 100%; border-collapse: collapse; font-size: 13px; }
         th {
@@ -121,12 +149,12 @@
         .note {
             margin: 18px 0; padding: 13px 16px;
             border-left: 2px solid var(--accent-bright);
-            background: var(--panel); font-size: 13.5px; line-height: 1.65; color: var(--text-2);
+            background: var(--btn-bg); font-size: 13.5px; line-height: 1.65; color: var(--text-2);
         }
         .note strong { color: var(--text); }
 
         .paper-actions { margin-top: 32px; display: flex; flex-wrap: wrap; gap: 8px; }
-        .paper-actions .cta-button, .paper-actions .ghost-button { height: 36px; padding: 0 14px; font-size: 13px; }
+        .paper-actions .cta-button, .paper-actions .ghost-button { height: 32px; padding: 0 12px; font-size: 13px; }
 
         .site-footer {
             border-top: 1px solid var(--line); background: var(--bg);
@@ -198,57 +226,144 @@
             <code>SFNOWaveNet</code> operates on the global 1&deg; equiangular grid (<code>180 &times; 360</code>) with 18.30M parameters. Each autoregressive step takes the previous two wave states (<code>t&minus;6h</code> and <code>t</code>), a three-step atmospheric forcing window (<code>t&minus;6h</code>, <code>t</code>, <code>t+6h</code>, since waves respond to wind arriving over the interval), and eight static coastal geometry fields, and predicts the 6-hour state residual <code>&Delta;state</code>.
         </p>
 
-        <figure>
-            <svg viewBox="0 0 740 164" width="740" height="164" role="img" aria-label="SFNOWaveNet architecture diagram" style="display:block;width:100%;height:auto;">
+        <figure id="architecture">
+            <div class="arch-scroll">
+            <svg class="arch" viewBox="0 0 740 412" role="img" aria-label="SFNOWaveNet architecture: inputs are concatenated, encoded, passed through six SFNO blocks, decoded to a state change, refined near coasts and added to the current state. Below, one SFNO block: a global spherical-harmonic branch and a local periodic convolution branch summed with a residual, followed by an MLP with a residual.">
                 <defs>
-                    <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-                        <path d="M 0 1 L 10 5 L 0 9 z" fill="#6b707a"/>
+                    <marker id="archArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                        <path class="a-head" d="M 0 1 L 10 5 L 0 9 z"/>
                     </marker>
                 </defs>
-                <rect x="4" y="18" width="136" height="124" rx="2" fill="#1f2026" stroke="#43454c"/>
-                <text x="14" y="38" fill="#a6aab2" font-family="Inter, sans-serif" font-size="11" font-weight="600">Inputs (57 ch)</text>
-                <text x="14" y="58" fill="#edeef1" font-family="Inter, sans-serif" font-size="11">Wave state (40)</text>
-                <text x="14" y="72" fill="#8b9099" font-family="JetBrains Mono, monospace" font-size="9.5">t-6h, t (20 ch each)</text>
-                <text x="14" y="94" fill="#edeef1" font-family="Inter, sans-serif" font-size="11">Wind &amp; ice (9)</text>
-                <text x="14" y="108" fill="#8b9099" font-family="JetBrains Mono, monospace" font-size="9.5">u10, v10, siconc</text>
-                <text x="14" y="129" fill="#edeef1" font-family="Inter, sans-serif" font-size="11">Static coast (8)</text>
 
-                <line x1="140" y1="80" x2="162" y2="80" stroke="#6b707a" stroke-width="1.4" marker-end="url(#arr)"/>
+                <!-- Residual skip: current state is added to the predicted change -->
+                <path class="a-skip" d="M 75 40 V 24 H 622 V 84" marker-end="url(#archArrow)"/>
+                <text class="a-l" x="350" y="17" text-anchor="middle">+ state t &nbsp;(the network predicts only the 6-hour change)</text>
 
-                <rect x="166" y="42" width="84" height="76" rx="2" fill="#1f2026" stroke="#43454c"/>
-                <text x="208" y="72" text-anchor="middle" fill="#fff" font-family="Inter, sans-serif" font-size="11.5" font-weight="600">Encoder</text>
-                <text x="208" y="88" text-anchor="middle" fill="#a6aab2" font-family="JetBrains Mono, monospace" font-size="9.5">1x1 conv</text>
-                <text x="208" y="102" text-anchor="middle" fill="#8b9099" font-family="JetBrains Mono, monospace" font-size="9.5">57 &rarr; 128</text>
+                <!-- Static fields condition the coastal head -->
+                <path class="a-skip" d="M 75 150 V 170 H 552 V 133" marker-end="url(#archArrow)"/>
+                <text class="a-l" x="314" y="165" text-anchor="middle">static coast fields</text>
 
-                <line x1="250" y1="80" x2="272" y2="80" stroke="#6b707a" stroke-width="1.4" marker-end="url(#arr)"/>
+                <!-- Inputs -->
+                <rect class="a-box" x="0" y="40" width="150" height="34" rx="3"/>
+                <text class="a-t" x="10" y="55">Wave state &times;2</text>
+                <text class="a-m" x="10" y="68">t&minus;6h, t &middot; 40 ch</text>
+                <rect class="a-box" x="0" y="78" width="150" height="34" rx="3"/>
+                <text class="a-t" x="10" y="93">Wind + ice &times;3</text>
+                <text class="a-m" x="10" y="106">t&minus;6h, t, t+6h &middot; 9 ch</text>
+                <rect class="a-box" x="0" y="116" width="150" height="34" rx="3"/>
+                <text class="a-t" x="10" y="131">Static coast</text>
+                <text class="a-m" x="10" y="144">bathy, mask &middot; 8 ch</text>
 
-                <rect x="276" y="16" width="166" height="128" rx="2" fill="#14233b" stroke="#3b82f6"/>
-                <text x="359" y="36" text-anchor="middle" fill="#bfdbfe" font-family="Inter, sans-serif" font-size="11" font-weight="600">6x SFNO blocks (d=128)</text>
-                <rect x="288" y="46" width="142" height="32" rx="2" fill="#17181b" stroke="#2f3137"/>
-                <text x="359" y="66" text-anchor="middle" fill="#bfdbfe" font-family="Inter, sans-serif" font-size="10.5">RealSHT &rarr; Spectral &rarr; ISHT</text>
-                <text x="359" y="92" text-anchor="middle" fill="#8b9099" font-family="Inter, sans-serif" font-size="10">+ parallel local branch</text>
-                <rect x="288" y="100" width="142" height="32" rx="2" fill="#17181b" stroke="#2f3137"/>
-                <text x="359" y="120" text-anchor="middle" fill="#edeef1" font-family="Inter, sans-serif" font-size="10.5">Periodic 3x3 conv + MLP</text>
+                <path class="a-line" d="M 150 57 H 160 V 133 H 150 M 150 95 H 160"/>
+                <path class="a-line" d="M 160 95 H 174" marker-end="url(#archArrow)"/>
 
-                <line x1="442" y1="80" x2="464" y2="80" stroke="#6b707a" stroke-width="1.4" marker-end="url(#arr)"/>
+                <!-- Encoder -->
+                <rect class="a-box" x="176" y="60" width="80" height="70" rx="3"/>
+                <text class="a-t" x="216" y="85" text-anchor="middle">Encoder</text>
+                <text class="a-m" x="216" y="101" text-anchor="middle">1&times;1 MLP</text>
+                <text class="a-m" x="216" y="115" text-anchor="middle">57 &rarr; 128</text>
+                <path class="a-line" d="M 256 95 H 276" marker-end="url(#archArrow)"/>
 
-                <rect x="468" y="18" width="136" height="124" rx="2" fill="#1f2026" stroke="#6fcf97"/>
-                <text x="478" y="38" fill="#6fcf97" font-family="Inter, sans-serif" font-size="11" font-weight="600">Decoder + coast</text>
-                <text x="478" y="58" fill="#edeef1" font-family="Inter, sans-serif" font-size="11">1x1 decoder (128&rarr;20)</text>
-                <text x="478" y="78" fill="#edeef1" font-family="Inter, sans-serif" font-size="11">CoastalRefinementHead</text>
-                <text x="478" y="92" fill="#8b9099" font-family="JetBrains Mono, monospace" font-size="9.5">dilated conv + static</text>
-                <text x="478" y="112" fill="#a6aab2" font-family="JetBrains Mono, monospace" font-size="9.5">clamp heights &ge; 0</text>
-                <text x="478" y="127" fill="#a6aab2" font-family="JetBrains Mono, monospace" font-size="9.5">land diffuse (2 iters)</text>
+                <!-- SFNO stack -->
+                <rect class="a-spec-back" x="286" y="48" width="94" height="78" rx="3"/>
+                <rect class="a-spec-back" x="282" y="52" width="94" height="78" rx="3"/>
+                <rect class="a-spec" x="278" y="56" width="94" height="78" rx="3"/>
+                <text class="a-t a-on-spec" x="325" y="83" text-anchor="middle">SFNO block</text>
+                <text class="a-m a-on-spec-m" x="325" y="99" text-anchor="middle">&times;6 &middot; d = 128</text>
+                <text class="a-m a-on-spec-m" x="325" y="113" text-anchor="middle">180 &times; 360 grid</text>
+                <path class="a-line" d="M 380 95 H 400" marker-end="url(#archArrow)"/>
 
-                <line x1="604" y1="80" x2="626" y2="80" stroke="#6b707a" stroke-width="1.4" marker-end="url(#arr)"/>
+                <!-- Decoder -->
+                <rect class="a-box" x="402" y="60" width="80" height="70" rx="3"/>
+                <text class="a-t" x="442" y="85" text-anchor="middle">Decoder</text>
+                <text class="a-m" x="442" y="101" text-anchor="middle">norm + 1&times;1</text>
+                <text class="a-m" x="442" y="115" text-anchor="middle">128 &rarr; 20 &Delta;</text>
+                <path class="a-line" d="M 482 95 H 502" marker-end="url(#archArrow)"/>
 
-                <rect x="630" y="32" width="106" height="96" rx="2" fill="#1f2026" stroke="#43454c"/>
-                <text x="640" y="52" fill="#a6aab2" font-family="Inter, sans-serif" font-size="11" font-weight="600">State [t+6h]</text>
-                <text x="640" y="72" fill="#edeef1" font-family="Inter, sans-serif" font-size="10.5">Integrated (8)</text>
-                <text x="640" y="85" fill="#8b9099" font-family="JetBrains Mono, monospace" font-size="9">hs, tp, dp, hw..</text>
-                <text x="640" y="105" fill="#edeef1" font-family="Inter, sans-serif" font-size="10.5">3 Swells (12)</text>
-                <text x="640" y="118" fill="#8b9099" font-family="JetBrains Mono, monospace" font-size="9">h1..3, p1..3, d1..3</text>
+                <!-- Coastal head -->
+                <rect class="a-box a-coast" x="504" y="60" width="96" height="70" rx="3"/>
+                <text class="a-t" x="552" y="85" text-anchor="middle">Coastal head</text>
+                <text class="a-m" x="552" y="101" text-anchor="middle">3&times;3 + dilated</text>
+                <text class="a-m" x="552" y="115" text-anchor="middle">zero-init</text>
+                <path class="a-line" d="M 600 95 H 611" marker-end="url(#archArrow)"/>
+
+                <!-- Sum and output -->
+                <circle class="a-sum" cx="622" cy="95" r="9"/>
+                <path class="a-sum-x" d="M 617 95 H 627 M 622 90 V 100"/>
+                <path class="a-line" d="M 631 95 H 644" marker-end="url(#archArrow)"/>
+                <rect class="a-box a-out" x="646" y="50" width="92" height="90" rx="3"/>
+                <text class="a-t" x="656" y="69">State t+6h</text>
+                <text class="a-m" x="656" y="84">20 ch</text>
+                <text class="a-m" x="656" y="106">clamp &ge; 0</text>
+                <text class="a-m" x="656" y="120">land fill &times;2</text>
+                <text class="a-l" x="738" y="165" text-anchor="end">&#8635; becomes next step&rsquo;s state t</text>
+
+                <!-- Zoom into one block -->
+                <path class="a-zoom" d="M 278 134 L 0 204 M 372 134 L 740 204"/>
+
+                <!-- Expanded SFNO block -->
+                <rect class="a-panel" x="0" y="204" width="740" height="208" rx="3"/>
+                <text class="a-t" x="14" y="224">Inside one SFNO block</text>
+                <text class="a-m" x="726" y="224" text-anchor="end">x &larr; x + spectral(n) + local(n) &nbsp;&middot;&nbsp; x &larr; x + MLP(norm x)</text>
+
+                <text class="a-m a-var" x="14" y="309">x</text>
+                <path class="a-line" d="M 24 305 H 42" marker-end="url(#archArrow)"/>
+                <rect class="a-box" x="44" y="291" width="68" height="28" rx="3"/>
+                <text class="a-t" x="78" y="309" text-anchor="middle">GroupNorm</text>
+
+                <!-- Residual 1 -->
+                <path class="a-skip" d="M 32 305 V 242 H 412 V 294" marker-end="url(#archArrow)"/>
+
+                <!-- Branch split -->
+                <path class="a-line" d="M 112 305 H 124 M 124 273 V 337"/>
+                <path class="a-line" d="M 124 273 H 138" marker-end="url(#archArrow)"/>
+                <path class="a-line" d="M 124 337 H 138" marker-end="url(#archArrow)"/>
+
+                <!-- Global branch -->
+                <text class="a-l a-l-spec" x="140" y="254">global &middot; mixes the whole ocean basin in one layer</text>
+                <rect class="a-spec" x="140" y="259" width="74" height="28" rx="3"/>
+                <text class="a-t a-on-spec" x="177" y="277" text-anchor="middle">RealSHT</text>
+                <path class="a-line" d="M 214 273 H 224" marker-end="url(#archArrow)"/>
+                <rect class="a-spec" x="226" y="259" width="74" height="28" rx="3"/>
+                <text class="a-t a-on-spec" x="263" y="277" text-anchor="middle">&times; W(&#8467;)</text>
+                <path class="a-line" d="M 300 273 H 310" marker-end="url(#archArrow)"/>
+                <rect class="a-spec" x="312" y="259" width="74" height="28" rx="3"/>
+                <text class="a-t a-on-spec" x="349" y="277" text-anchor="middle">Inverse SHT</text>
+                <path class="a-line" d="M 386 273 H 412"/>
+                <circle class="a-dot" cx="412" cy="273" r="2.2"/>
+
+                <!-- Local branch -->
+                <rect class="a-box" x="140" y="323" width="122" height="28" rx="3"/>
+                <text class="a-t" x="201" y="341" text-anchor="middle">Depthwise 3&times;3</text>
+                <path class="a-line" d="M 262 337 H 272" marker-end="url(#archArrow)"/>
+                <rect class="a-box" x="274" y="323" width="112" height="28" rx="3"/>
+                <text class="a-t" x="330" y="341" text-anchor="middle">1&times;1 conv</text>
+                <text class="a-l" x="140" y="368">local &middot; periodic in longitude, keeps coastal detail sharp</text>
+                <path class="a-line" d="M 386 337 H 412 V 316" marker-end="url(#archArrow)"/>
+
+                <circle class="a-sum" cx="412" cy="305" r="9"/>
+                <path class="a-sum-x" d="M 407 305 H 417 M 412 300 V 310"/>
+                <path class="a-line" d="M 421 305 H 450" marker-end="url(#archArrow)"/>
+                <circle class="a-dot" cx="432" cy="305" r="2.2"/>
+
+                <!-- MLP half -->
+                <rect class="a-box" x="452" y="291" width="68" height="28" rx="3"/>
+                <text class="a-t" x="486" y="309" text-anchor="middle">GroupNorm</text>
+                <path class="a-line" d="M 520 305 H 532" marker-end="url(#archArrow)"/>
+                <rect class="a-box" x="534" y="285" width="100" height="40" rx="3"/>
+                <text class="a-t" x="584" y="301" text-anchor="middle">MLP &middot; GELU</text>
+                <text class="a-m" x="584" y="315" text-anchor="middle">128&rarr;256&rarr;128</text>
+                <path class="a-line" d="M 634 305 H 649" marker-end="url(#archArrow)"/>
+
+                <!-- Residual 2 -->
+                <path class="a-skip" d="M 432 305 V 388 H 660 V 316" marker-end="url(#archArrow)"/>
+
+                <circle class="a-sum" cx="660" cy="305" r="9"/>
+                <path class="a-sum-x" d="M 655 305 H 665 M 660 300 V 310"/>
+                <path class="a-line" d="M 669 305 H 688" marker-end="url(#archArrow)"/>
+                <text class="a-m a-var" x="694" y="309">x&prime;</text>
             </svg>
+            </div>
             <figcaption>
                 <strong>Figure 1.</strong> One 6-hour autoregressive step of <code>SFNOWaveNet</code> (v2). Global isotropic spherical harmonic convolutions (<code>torch-harmonics</code> <code>RealSHT</code>/<code>InverseRealSHT</code>, always executed in float32 for numerical stability) run in parallel with periodic-longitude 3&times;3 local convolutions, followed by a zero-initialized coastal refinement head conditioned on bathymetry and shoreline geometry.
             </figcaption>
