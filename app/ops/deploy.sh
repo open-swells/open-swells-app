@@ -33,6 +33,7 @@ fi
 REMOTE="${DEPLOY_USER}@${SERVER_IP}"
 
 echo "Building and testing frontend locally..."
+npm --prefix web/frontend ci --include=dev
 npm --prefix web/frontend test
 npm --prefix web/frontend run build
 
