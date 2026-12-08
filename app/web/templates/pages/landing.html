@@ -182,7 +182,9 @@
             .hero-actions > * { width: 100%; }
             .live-head { flex-direction: column; align-items: stretch; gap: 12px; }
             .live-actions > * { flex: 1; justify-content: center; }
-            .live-card { padding: 14px 12px 16px; }
+            .home-grid { margin-top: 36px; }
+            .live-card { padding: 16px 14px 18px; }
+            .live-head h2 { font-size: 22px; }
         }
     </style>
     <script>
@@ -194,19 +196,6 @@
                 const date = new Date(Number(el.dataset.localTime));
                 if (!Number.isNaN(date.getTime())) el.textContent = formatter.format(date);
             });
-            const liveModelSelect = document.getElementById('liveModelSelect');
-            if (liveModelSelect) {
-                liveModelSelect.addEventListener('change', () => {
-                    const url = new URL(window.location.href);
-                    if (liveModelSelect.value && liveModelSelect.value !== 'noaa') {
-                        url.searchParams.set('model', liveModelSelect.value);
-                    } else {
-                        url.searchParams.delete('model');
-                    }
-                    url.hash = 'live';
-                    window.location.assign(url.toString());
-                });
-            }
         });
     </script>
 </head>
@@ -258,7 +247,7 @@
             <canvas id="heatmapGlow"></canvas>
         </div>
 
-        <div class="relative z-10 max-w-6xl xl:max-w-[1360px] mx-auto px-6 pt-12 md:pt-16 pb-16 text-center">
+        <div class="relative z-10 max-w-6xl xl:max-w-[1360px] mx-auto px-4 sm:px-6 pt-12 md:pt-16 pb-16 text-center">
             <h1 class="text-4xl md:text-6xl font-semibold tracking-[-0.03em] text-white">
                 OpenSwells
             </h1>
@@ -294,17 +283,6 @@
                         <div class="station-meta" data-spot-timezone></div>
                     </div>
                     <div class="live-actions">
-                        {{if $s.Models}}
-                        <label class="model-select-wrap" title="Switch swell forecast model">
-                            <span class="model-select-label">Model</span>
-                            <select id="liveModelSelect" class="model-select" aria-label="Forecast model">
-                                {{range $s.Models}}
-                                <option value="{{.ID}}"{{if eq .ID $s.Model.ID}} selected{{end}}>{{.Name}}</option>
-                                {{end}}
-                            </select>
-                            <svg class="model-select-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/></svg>
-                        </label>
-                        {{end}}
                         <a href="/map?spot={{.Live.ID}}{{$s.ModelAmpQuery}}" class="ghost-button">On the map</a>
                         <a href="/surf-spots/{{.Live.ID}}{{$s.ModelQuery}}" class="cta-button">
                             Full spot page
@@ -369,8 +347,8 @@
     <!-- Footer -->
     <footer class="site-footer w-full border-t border-[#2f3137]/60 relative z-20 bg-[#0e0f12]">
         <div class="max-w-6xl xl:max-w-[1360px] mx-auto px-6 py-6 flex flex-col sm:flex-row gap-3 sm:items-center justify-between text-[12px] text-[#8b9099]">
-            <div class="flex items-center gap-4">
-                <span class="flex items-center gap-1.5 text-[#d5d7dc] font-medium"><svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 20c4 0 4-4 8-4s4 4 8 4 4-4 8-4" fill="none" stroke="#3b82f6" stroke-width="3.5" stroke-linecap="round"/></svg> OpenSwells</span>
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+                <span class="w-full sm:w-auto flex items-center gap-1.5 text-[#d5d7dc] font-medium"><svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 20c4 0 4-4 8-4s4 4 8 4 4-4 8-4" fill="none" stroke="#3b82f6" stroke-width="3.5" stroke-linecap="round"/></svg> OpenSwells</span>
                 <a href="/surf-forecasts">Surf forecasts by country</a>
                 <a href="/el-nino">El Niño tracker</a>
                 <a href="/developers">Widgets &amp; API</a>
