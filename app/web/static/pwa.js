@@ -1,0 +1,190 @@
+/* Registers the service worker (/sw.js) and offers to install OpenSwells
+ * once someone has shown they will come back: after they save a favorite or
+ * view a second spot. The offer is a small, dismissible bar; dismissing it
+ * keeps it away for 90 days. On iOS, which has no install event, it is a
+ * short "Add to Home Screen" hint instead.
+ *
+ * Pages announce activity with window events:
+ *   openswells:favorite-saved   a favorite was added
+ *   openswells:spot-viewed      a spot forecast was opened ({detail: {id}})
+ * Spot pages (/surf-spots/<slug>) count themselves.
+ */
+(function () {
+    'use strict';
+
+    if (window.self !== window.top) return; // forecast iframes inside the app
+
+    var DISMISSED_KEY = 'openswells:install-dismissed';
+    var VIEWS_KEY = 'openswells:spot-views';
+    var ELIGIBLE_KEY = 'openswells:install-eligible';
+    var SESSION_KEY = 'openswells:install-shown';
+    var DISMISS_MS = 90 * 24 * 60 * 60 * 1000;
+
+    function get(key) {
+        try { return window.localStorage.getItem(key); } catch (e) { return null; }
+    }
+    function set(key, value) {
+        try { window.localStorage.setItem(key, value); } catch (e) { /* storage blocked */ }
+    }
+
+    if ('serviceWorker' in navigator) {
+        window.addEventListener('load', function () {
+            navigator.serviceWorker.register('/sw.js').catch(function (err) {
+                console.warn('Service worker registration failed:', err);
+            });
+        });
+    }
+
+    var standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+        window.navigator.standalone === true;
+    if (standalone) return;
+
+    var ua = navigator.userAgent || '';
+    var isIOS = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    var deferredPrompt = null;
+    var shown = false;
+    var bar = null;
+
+    function dismissed() {
+        var at = Number(get(DISMISSED_KEY) || 0);
+        return at > 0 && Date.now() - at < DISMISS_MS;
+    }
+
+    // At most once per browsing session, so it never follows someone from
+    // page to page.
+    function shownThisSession() {
+        try { return window.sessionStorage.getItem(SESSION_KEY) === '1'; } catch (e) { return false; }
+    }
+    function markShown() {
+        try { window.sessionStorage.setItem(SESSION_KEY, '1'); } catch (e) { /* ignore */ }
+    }
+
+    function spotViews() {
+        try {
+            var list = JSON.parse(get(VIEWS_KEY) || '[]');
+            return Array.isArray(list) ? list : [];
+        } catch (e) {
+            return [];
+        }
+    }
+
+    function noteSpotView(id) {
+        if (!id) return;
+        var list = spotViews().filter(function (x) { return x !== id; });
+        list.push(id);
+        set(VIEWS_KEY, JSON.stringify(list.slice(-5)));
+        maybeShow();
+    }
+
+    function eligible() {
+        return get(ELIGIBLE_KEY) === '1' || spotViews().length >= 2;
+    }
+
+    function hide(remember) {
+        if (remember) set(DISMISSED_KEY, String(Date.now()));
+        if (bar) bar.remove();
+        bar = null;
+    }
+
+    function injectStyles() {
+        if (document.getElementById('osInstallStyles')) return;
+        var style = document.createElement('style');
+        style.id = 'osInstallStyles';
+        style.textContent = [
+            '.os-install{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:9000;transform:translateX(-50%);',
+            'width:max-content;max-width:calc(100vw - 32px);display:flex;align-items:center;gap:10px;padding:8px 8px 8px 12px;',
+            'background:var(--raised,#1f2026);color:var(--text-1,#d5d7dc);border-radius:var(--radius-float,6px);',
+            'box-shadow:0 0 0 1px var(--edge,rgba(255,255,255,.05)),0 8px 30px rgba(0,0,0,.35);font:12px/1.4 var(--font-sans,system-ui,sans-serif)}',
+            '.os-install-text{min-width:0}',
+            '.os-install-btn{flex:none;height:28px;padding:0 10px;border:0;border-radius:var(--radius-control,4px);',
+            'background:var(--btn-primary,#2557d6);color:#fff;font:inherit;font-weight:500;cursor:pointer}',
+            '.os-install-btn:hover{background:var(--btn-primary-hover,#2f63e6)}',
+            '.os-install-close{flex:none;width:28px;height:28px;display:grid;place-items:center;border:0;border-radius:var(--radius-control,4px);',
+            'background:transparent;color:var(--btn-icon,#8e8e93);cursor:pointer}',
+            '.os-install-close:hover{background:var(--hover-tint,rgba(255,255,255,.06));color:var(--btn-text,#e3e3e5)}'
+        ].join('');
+        document.head.appendChild(style);
+    }
+
+    function show(text, actionLabel, onAction) {
+        if (shown || !document.body) return;
+        shown = true;
+        markShown();
+        injectStyles();
+        bar = document.createElement('div');
+        bar.className = 'os-install';
+        bar.setAttribute('role', 'dialog');
+        bar.setAttribute('aria-label', 'Install OpenSwells');
+
+        var label = document.createElement('span');
+        label.className = 'os-install-text';
+        label.textContent = text;
+        bar.appendChild(label);
+
+        if (actionLabel) {
+            var action = document.createElement('button');
+            action.type = 'button';
+            action.className = 'os-install-btn';
+            action.textContent = actionLabel;
+            action.addEventListener('click', onAction);
+            bar.appendChild(action);
+        }
+
+        var close = document.createElement('button');
+        close.type = 'button';
+        close.className = 'os-install-close';
+        close.setAttribute('aria-label', 'Dismiss');
+        close.title = 'Dismiss';
+        close.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m18 6-12 12M6 6l12 12"/></svg>';
+        close.addEventListener('click', function () { hide(true); });
+        bar.appendChild(close);
+
+        document.body.appendChild(bar);
+    }
+
+    function maybeShow() {
+        if (shown || shownThisSession() || dismissed() || !eligible()) return;
+        if (deferredPrompt) {
+            show('Install OpenSwells for one-tap access to your favorites.', 'Install', function () {
+                var prompt = deferredPrompt;
+                deferredPrompt = null;
+                hide(false);
+                prompt.prompt();
+                prompt.userChoice.then(function (choice) {
+                    if (!choice || choice.outcome !== 'accepted') set(DISMISSED_KEY, String(Date.now()));
+                }).catch(function () {});
+            });
+        } else if (isIOS) {
+            show('Add OpenSwells to your Home Screen: tap Share, then “Add to Home Screen”.', '', null);
+        }
+    }
+
+    window.addEventListener('beforeinstallprompt', function (event) {
+        // Hold the browser's own prompt until the visitor has a reason to install.
+        event.preventDefault();
+        deferredPrompt = event;
+        maybeShow();
+    });
+
+    window.addEventListener('appinstalled', function () {
+        deferredPrompt = null;
+        hide(true);
+    });
+
+    window.addEventListener('openswells:favorite-saved', function () {
+        set(ELIGIBLE_KEY, '1');
+        maybeShow();
+    });
+
+    window.addEventListener('openswells:spot-viewed', function (event) {
+        noteSpotView(event && event.detail && event.detail.id);
+    });
+
+    var spotPage = /^\/surf-spots\/([^/]+)$/.exec(window.location.pathname);
+    function onReady() {
+        if (spotPage) noteSpotView(decodeURIComponent(spotPage[1]));
+        else maybeShow();
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', onReady);
+    else onReady();
+})();

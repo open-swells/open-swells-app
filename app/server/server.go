@@ -920,6 +920,8 @@ func loadTemplates(templateDir string) *template.Template {
 		"themecss": func() string { return themeCSSURL },
 		// unitsjs is the display-units script's URL, versioned likewise
 		"unitsjs": func() string { return unitsJSURL },
+		// pwajs is the service worker / install prompt script's URL
+		"pwajs": func() string { return pwaJSURL },
 		// modelquery is "?model=<id>", or "" for the default model
 		"modelquery": modelQuery,
 		// dict builds a map from key/value pairs, to hand a component
@@ -1374,6 +1376,9 @@ func run() {
 		c.Data(http.StatusOK, "application/javascript; charset=utf-8", webstatic.UnitsJS)
 	})
 	router.GET("/static/*filepath", staticLimiter.middleware(clientIPKey), staticHandler(forecastDir))
+	if err := registerPWARoutes(router, staticLimiter.middleware(clientIPKey)); err != nil {
+		log.Fatalf("Failed to set up PWA routes: %v", err)
+	}
 	router.GET("/robots.txt", seoIndex.handleRobots)
 	router.GET("/sitemap.xml", seoIndex.handleSitemapIndex)
 	router.GET("/sitemaps/:name", seoIndex.handleSitemap)
