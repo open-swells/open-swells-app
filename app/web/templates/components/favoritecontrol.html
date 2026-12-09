@@ -14,6 +14,35 @@
             });
         }
 
+        // Firebase (~250KB) loads only when there are signs of a signed-in
+        // session (firebase-auth.js keeps a marker; a mobile redirect
+        // sign-in leaves a return path) or once the visitor reaches for the
+        // button. Until then the button shows its signed-out state.
+        function sessionLikely() {
+            try {
+                return localStorage.getItem('open-swells-signed-in') === '1' ||
+                    sessionStorage.getItem('open-swells-auth-return') !== null;
+            } catch (_) {
+                return false;
+            }
+        }
+        let started = null;
+        let onClick = null;
+        const start = () => (started ||= initFavoriteControl());
+        for (const type of ['pointerenter', 'focus', 'touchstart']) {
+            button.addEventListener(type, () => { start().catch(error => console.error(error)); }, { once: true, passive: true });
+        }
+        button.addEventListener('click', async () => {
+            if (onClick) return onClick();
+            try {
+                await start();
+                await openSwellsAuth.ready;
+                onClick();
+            } catch (error) {
+                console.error(error);
+            }
+        });
+
         async function initFavoriteControl() {
             if (!window.openSwellsAuth) {
                 await loadScript('https://www.gstatic.com/firebasejs/12.16.0/firebase-app-compat.js');
@@ -45,7 +74,7 @@
                 render();
             }
 
-            button.addEventListener('click', async () => {
+            onClick = async () => {
                 if (!openSwellsAuth.auth.currentUser) {
                     try {
                         await openSwellsAuth.signIn();
@@ -65,7 +94,7 @@
                     console.error(error);
                     alert('Could not update this favorite. Please try again.');
                 }
-            });
+            };
 
             openSwellsAuth.auth.onAuthStateChanged(user => {
                 if (!user) {
@@ -78,7 +107,7 @@
             render();
         }
 
-        initFavoriteControl().catch(error => console.error(error));
+        if (sessionLikely()) start().catch(error => console.error(error));
     });
 </script>
 {{end}}
