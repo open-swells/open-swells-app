@@ -569,8 +569,8 @@ func newForecastSummaryPage(buoys []BuoyWithSummary, spots []SpotFavorite, detai
 }
 
 // renderForecastSummary renders the user's favorites. modelID picks the wave
-// model behind spot forecasts; buoy outlooks always come from the NOAA
-// bulletins, which have no per-model equivalent.
+// model behind the forecasts: the default model's buoy outlooks come from the
+// NOAA bulletins, while other models sample their own grid at the buoy.
 func renderForecastSummary(w http.ResponseWriter, tmpl *template.Template, cache *Cache, uid string, db *sql.DB, forecastDir string, modelID string, detailed bool, loc *time.Location) {
 	model := resolveModel(modelID)
 	staticDir := modelForecastDir(forecastDir, model.ID)
@@ -630,7 +630,7 @@ func renderForecastSummary(w http.ResponseWriter, tmpl *template.Template, cache
 				entry.WindReport = windReport
 			}
 
-			forecastData, err := getForecast(cache, buoyID)
+			forecastData, err := buoyForecastForModel(cache, staticDir, model, buoyID)
 			if err != nil {
 				log.Printf("Error fetching data for buoy %s: %v", buoyID, err)
 				entry.HasError = true
@@ -648,6 +648,24 @@ func renderForecastSummary(w http.ResponseWriter, tmpl *template.Template, cache
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
+}
+
+// buoyForecastForModel returns a buoy's forecast from the selected model.
+// NOAA GFS-Wave uses the station's bulletin; alternate models have no
+// bulletins, so their grid is sampled at the buoy's location instead.
+func buoyForecastForModel(cache *Cache, staticDir string, model ForecastModel, buoyID string) (ForecastData, error) {
+	if model.Default {
+		return getForecast(cache, buoyID)
+	}
+	location, ok := stationStore.Location(buoyID)
+	if !ok {
+		return ForecastData{}, fmt.Errorf("no location for buoy %s", buoyID)
+	}
+	forecast, _ := gridSpotForecast(staticDir, location.Latitude, location.Longitude)
+	if len(forecast.Forecast) == 0 {
+		return ForecastData{}, fmt.Errorf("%s has no forecast near buoy %s", model.ID, buoyID)
+	}
+	return forecast, nil
 }
 
 func openDatabase(path string) *sql.DB {

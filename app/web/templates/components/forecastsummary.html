@@ -110,7 +110,7 @@
                 <div><strong>{{.ErrorMsg}}</strong><span>Current buoy observations are still shown.</span></div>
             </div>
             {{else if and $.Detailed (gt (len .Summary) 1)}}
-            <section class="favorite-outlook" data-outlook="buoy" data-buoy-outlook data-station="{{.ID}}" data-href="/forecast/{{.ID}}" data-hourly-heights="{{range .Forecast.Forecast}}{{.PrimaryWaveHeight}} {{end}}" data-hourly-times="{{range .Forecast.Forecast}}{{.Time.UnixMilli}} {{end}}">
+            <section class="favorite-outlook" data-outlook="buoy" data-buoy-outlook data-station="{{.ID}}" data-model-query="{{$.ModelQuery}}" data-href="/forecast/{{.ID}}" data-hourly-heights="{{range .Forecast.Forecast}}{{.PrimaryWaveHeight}} {{end}}" data-hourly-times="{{range .Forecast.Forecast}}{{.Time.UnixMilli}} {{end}}">
                 <div class="swell-strip">
                     <div class="strip-head"><span class="strip-title">Swell &middot; wind &middot; 16 day outlook</span><span class="strip-readout" data-strip-readout></span></div>
                     <div data-strip aria-label="16-day swell height and wind speed; select a day to highlight it"></div>

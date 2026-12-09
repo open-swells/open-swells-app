@@ -55,13 +55,14 @@ interface CondSample {
   score: number;
 }
 
-// Cache wind samples per station so unit toggles or re-enhances don't re-fetch
+// Cache wind samples per station and model so unit toggles or re-enhances don't re-fetch
 const windCache = new Map<string, Promise<WindSample[]>>();
 
-async function outlookWind(station: string): Promise<WindSample[]> {
-  if (windCache.has(station)) return windCache.get(station)!;
+async function outlookWind(station: string, modelQuery = ''): Promise<WindSample[]> {
+  const key = station + modelQuery;
+  if (windCache.has(key)) return windCache.get(key)!;
   const p = (async () => {
-    const response = await fetch('/api/wind/' + encodeURIComponent(station));
+    const response = await fetch('/api/wind/' + encodeURIComponent(station) + modelQuery);
     if (!response.ok) return [];
     const payload = (await response.json()) as {
       start?: string;
@@ -87,10 +88,10 @@ async function outlookWind(station: string): Promise<WindSample[]> {
       .sort((a, b) => a.t.getTime() - b.t.getTime());
   })().catch((err) => {
     console.warn('Wind forecast unavailable:', err);
-    windCache.delete(station);
+    windCache.delete(key);
     return [];
   });
-  windCache.set(station, p);
+  windCache.set(key, p);
   return p;
 }
 
@@ -614,7 +615,7 @@ function attachOutlook(el: HTMLElement): { redraw: () => void; observer: ResizeO
   observer.observe(host);
 
   if (!isSpot && el.dataset.station) {
-    outlookWind(el.dataset.station)
+    outlookWind(el.dataset.station, el.dataset.modelQuery || '')
       .then((samples) => {
         windPts = samples.filter(inDomain);
       })

@@ -57,7 +57,7 @@ export function createMapEngine(opts) {
   // Available wave forecast models (NOAA GFS-Wave is the default).
   const FORECAST_MODELS = (window.__OPENSWELLS_CONFIG__?.models || []).length ? window.__OPENSWELLS_CONFIG__.models : [
       { id: 'noaa', name: 'NOAA GFS-Wave', staticPrefix: '/static', default: true },
-      { id: 'sfno', name: 'SFNO', staticPrefix: '/static/models/sfno', default: false },
+      { id: 'sfno', name: 'OpenSwells SFNO', staticPrefix: '/static/models/sfno', default: false },
   ];
   const modelById = id => FORECAST_MODELS.find(m => m.id === id) || FORECAST_MODELS[0];
   const initialModelId = new URLSearchParams(window.location.search).get('model') || window.__OPENSWELLS_CONFIG__?.selectedModel || 'noaa';
@@ -1786,17 +1786,26 @@ export function createMapEngine(opts) {
       return updateMap(nextIndex);
   }
 
-  // Playback steps at most every PLAYBACK_STEP_MS, but never before
-  // the previous frame has started to show. A fixed interval kept
-  // replacing frames that were still loading, so playback stuttered
-  // whenever a frame took longer than a step to decode.
-  const PLAYBACK_STEP_MS = 300;
+  // Playback holds each frame for PLAYBACK_MS_PER_HOUR per forecast
+  // hour until the next frame, so the swell moves at one steady speed
+  // when the run switches from hourly to 3-hourly (or 6-hourly) steps.
+  // It never steps before the previous frame has started to show: a
+  // fixed interval kept replacing frames that were still loading, so
+  // playback stuttered whenever a frame took longer to decode.
+  const PLAYBACK_MS_PER_HOUR = 300;
+  function playbackStepMs(index) {
+      const here = forecastHours[index];
+      const next = forecastHours[index + 1];
+      // The wrap back to the first frame counts as a single hour.
+      const gap = next === undefined || next <= here ? 1 : next - here;
+      return PLAYBACK_MS_PER_HOUR * gap;
+  }
   let playbackToken = 0;
   async function runPlayback() {
       const token = ++playbackToken;
       let lastStep = performance.now();
       while (isPlaying && token === playbackToken) {
-          const wait = PLAYBACK_STEP_MS - (performance.now() - lastStep);
+          const wait = playbackStepMs(currentIndex) - (performance.now() - lastStep);
           if (wait > 0) await new Promise(r => window.setTimeout(r, wait));
           if (!isPlaying || token !== playbackToken) return;
           lastStep = performance.now();
