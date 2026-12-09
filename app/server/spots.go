@@ -975,8 +975,14 @@ type SpotReport struct {
 // (rows are hourly, so there is almost always one on the current hour) and
 // the wind sample likewise.
 func spotReport(staticDir string, spot Spot, forecastData ForecastData) (SpotReport, bool) {
+	return spotReportAt(staticDir, spot, forecastData, time.Now())
+}
+
+// spotReportAt is spotReport for the hour nearest at (a share card for a
+// future day reports its midday).
+func spotReportAt(staticDir string, spot Spot, forecastData ForecastData, at time.Time) (SpotReport, bool) {
 	lat, lon := spot.samplePoint()
-	now := time.Now().UTC()
+	now := at.UTC()
 	var report SpotReport
 
 	best := -1
@@ -1153,7 +1159,14 @@ func spotPageHandler(tmpl *template.Template, staticDir string, zones *SurfZoneS
 			c.JSON(http.StatusNotFound, gin.H{"error": "Unknown spot"})
 			return
 		}
-		renderTemplate(c, tmpl, "spot.html", spotPageDataForModel(staticDir, zones, siteURL, spot, c.Query("model")))
+		data := spotPageDataForModel(staticDir, zones, siteURL, spot, c.Query("model"))
+		// A link to a forecast day previews that day's card.
+		if day, _ := cardDay(spot, c.Query("day"), time.Now()); day != "" {
+			data.SEO.ImageURL = siteURL + SpotCardPath(staticDir, spot.ID, day)
+			date, _ := time.Parse("2006-01-02", day)
+			data.SEO.ImageAlt = fmt.Sprintf("Surf forecast for %s on %s, on a swell height map", spotStore.SEOName(spot), date.Format("Monday, January 2"))
+		}
+		renderTemplate(c, tmpl, "spot.html", data)
 	}
 }
 
@@ -1216,7 +1229,7 @@ func spotPageDataForModel(baseForecastDir string, zones *SurfZoneStore, siteURL 
 		Nearby: nearby, HasTide: hasTide, Loc: loc,
 	})
 	seo.OGDescription = text.Summary
-	seo.ImageURL = siteURL + SpotCardPath(baseForecastDir, spot.ID)
+	seo.ImageURL = siteURL + SpotCardPath(baseForecastDir, spot.ID, "")
 	seo.ImageAlt = fmt.Sprintf("Swell height map around %s with the swells arriving there now", spotStore.SEOName(spot))
 	return SpotPageData{
 		TimeZone:        loc.String(),

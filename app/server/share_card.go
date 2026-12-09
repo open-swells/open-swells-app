@@ -2,10 +2,11 @@ package main
 
 // Share cards: the 1200x630 Open Graph images that link previews show for
 // spot and region pages (iMessage, Slack, Discord, X, ...). Each is the
-// current swell heatmap around the place, with land drawn over it. A
-// spot's card is the map alone with the swells arriving at the beach, as
-// the spot page's exposure map draws them; a region's adds a panel with
-// its name and spot count.
+// current swell heatmap around the place, with land drawn over it, beside
+// a panel naming the place. A spot's panel gives its surf, rating and wind
+// (now, or on a shared forecast day) and its map shows the swells arriving
+// at the beach, as the spot page's exposure map draws them; a region's
+// gives its spot count.
 
 import (
 	"bytes"
@@ -150,14 +151,19 @@ type cardSwellArrow struct {
 	Label  string
 }
 
-// renderSpotCard is the spot's card: the heatmap and land with the swells
-// arriving at the beach, drawn as the spot page's exposure map draws them
-// (its square scaled to most of the card's height, leaving room past a
-// full-length arrow's tail for its label), each labeled with the train's
-// height and period. The preview's title says where it is.
-func renderSpotCard(frame *heatmapFrame, view mercView, lon, lat float64, arrows []cardSwellArrow) ([]byte, error) {
+// renderSpotCard is the spot's card: the region cards' panel (the spot's
+// name, its surf and rating, the wind, and the site) beside the heatmap and
+// land, with the swells arriving at the beach drawn as the spot page's
+// exposure map draws them (its square scaled to most of the card's height,
+// leaving room past a full-length arrow's tail for its label), each
+// labeled with the train's height and period.
+func renderSpotCard(frame *heatmapFrame, spot Spot, panel cardPanel, arrows []cardSwellArrow) ([]byte, error) {
+	loadCardFonts()
+	// The beach sits in the middle of the map beside the panel.
+	fx := (float64(cardPanelW) + float64(cardW-cardPanelW)/2) / cardW
+	view := viewAt(spot.Lon, spot.Lat, spotCardSpanDeg, cardW, cardH, fx, 0.5)
 	img := drawMapImage(frame, view, nil)
-	cx, cy := view.Pixel(lon, lat)
+	cx, cy := view.Pixel(spot.Lon, spot.Lat)
 	unit := 0.8 * float64(view.H) / 100
 	// The page strokes at 1.5px on a ~216px square.
 	stroke := 1.5 * float64(view.H) / 216
@@ -172,20 +178,23 @@ func renderSpotCard(frame *heatmapFrame, view mercView, lon, lat float64, arrows
 	r := 2.2 * unit
 	fillCircle(img, cx, cy, r+stroke, cardBG)
 	fillCircle(img, cx, cy, r, cardBeach)
-	drawArrowLabels(img, cx, cy, unit, arrows)
+	drawArrowLabels(img, image.Rect(cardPanelW, 0, cardW, cardH).Inset(16), cx, cy, unit, arrows)
+
+	draw.Draw(img, image.Rect(0, 0, cardPanelW, cardH), image.NewUniform(color.NRGBA{0x0e, 0x0f, 0x12, 0xfa}), image.Point{}, draw.Over)
+	draw.Draw(img, image.Rect(cardPanelW, 0, cardPanelW+1, cardH), image.NewUniform(cardLine), image.Point{}, draw.Src)
+	drawCardPanel(img.SubImage(image.Rect(0, 0, cardPanelW, cardH)).(*image.RGBA), panel)
 	return encodeJPEG(img)
 }
 
 // drawArrowLabels puts each arrow's label in a dark pill just past its
-// tail, out along the swell's bearing, kept on the card and clear of the
-// labels already placed.
-func drawArrowLabels(img *image.RGBA, cx, cy, unit float64, arrows []cardSwellArrow) {
+// tail, out along the swell's bearing, kept inside area (the map beside
+// the panel) and clear of the labels already placed.
+func drawArrowLabels(img *image.RGBA, area image.Rectangle, cx, cy, unit float64, arrows []cardSwellArrow) {
 	loadCardFonts()
 	face := cardFace(cardFonts.bold, 30)
 	const padX, padY, gap, dotR = 16, 10, 12, 7
 	asc := face.Metrics().Ascent.Ceil()
 	textH := asc + face.Metrics().Descent.Ceil()
-	bounds := img.Bounds()
 	var placed []image.Rectangle
 	for _, a := range arrows {
 		if a.Label == "" || len(a.Points) < 2 {
@@ -203,7 +212,6 @@ func drawArrowLabels(img *image.RGBA, cx, cy, unit float64, arrows []cardSwellAr
 		// Far enough along the bearing that the pill's nearest edge
 		// clears the tail.
 		reach := gap + math.Abs(dx)*float64(w)/2 + math.Abs(dy)*float64(h)/2
-		area := bounds.Inset(16)
 		at := func(along, across float64) image.Rectangle {
 			mx := tx + dx*(reach+along) - dy*across
 			my := ty + dy*(reach+along) + dx*across

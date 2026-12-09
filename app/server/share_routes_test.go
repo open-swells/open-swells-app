@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"image/jpeg"
 	"image/png"
 	"net/http"
 	"net/http/httptest"
@@ -133,5 +134,68 @@ func TestSpotsNearbyAPI(t *testing.T) {
 		if w, _ := get(bad); w.Code != http.StatusBadRequest {
 			t.Errorf("%q: got %d", bad, w.Code)
 		}
+	}
+}
+
+func TestCardDay(t *testing.T) {
+	spot := Spot{ID: "x", Lat: 21.64, Lon: -158.06, TimeZone: "Pacific/Honolulu"}
+	now := time.Date(2026, 12, 8, 20, 0, 0, 0, time.UTC) // Dec 8, 10am in Honolulu
+	for day, want := range map[string]string{
+		"2026-12-09": "2026-12-09", // tomorrow
+		"2026-12-24": "2026-12-24", // the forecast's last day
+		"2026-12-08": "",           // today is "now"
+		"2026-12-25": "",           // past the forecast
+		"2026-12-01": "",
+		"12/09/2026": "",
+		"":           "",
+	} {
+		got, at := cardDay(spot, day, now)
+		if got != want {
+			t.Errorf("cardDay(%q) = %q, want %q", day, got, want)
+		}
+		if want == "" && !at.Equal(now) {
+			t.Errorf("cardDay(%q) shows %v, want now", day, at)
+		}
+		if want != "" && at.In(spotLocation(spot)).Hour() != 12 {
+			t.Errorf("cardDay(%q) shows %v, want the spot's midday", day, at)
+		}
+	}
+	if p := SpotCardPath("", "waimea-bay", "2026-12-09"); p != "/surf-spots/waimea-bay/card.jpg?day=2026-12-09" {
+		t.Errorf("SpotCardPath = %q", p)
+	}
+	if p := SpotCardPath("", "waimea-bay", ""); p != "/surf-spots/waimea-bay/card.jpg" {
+		t.Errorf("SpotCardPath = %q", p)
+	}
+}
+
+// A spot card names the spot and gives its surf, rating and wind, then
+// draws a full-size JPEG even without a heatmap frame.
+func TestSpotCardContent(t *testing.T) {
+	_, spot := setupEmbedTestStore(t)
+	info := spotCardContent("", spot, "", time.Now())
+	p := info.Panel
+	if p.Title == "" || p.Label != "SURF NOW" || p.Big != "3–4 ft" || p.Rating != "good" {
+		t.Errorf("panel = %+v", p)
+	}
+	if len(p.Lines) != 1 || p.Lines[0] != "Wind 6 mph from the E" {
+		t.Errorf("wind line = %q", p.Lines)
+	}
+	if !strings.HasPrefix(p.Footer, "openswells.com") {
+		t.Errorf("footer = %q", p.Footer)
+	}
+	// Without a forecast the day can't be shown, so the card stays on now.
+	if day := spotCardContent("", spot, "2026-12-09", time.Now()); day.Day != "" || day.Panel.Label != "SURF NOW" {
+		t.Errorf("day without a forecast = %+v", day)
+	}
+	body, err := renderSpotCard(nil, spot, p, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	img, err := jpeg.Decode(bytes.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b := img.Bounds(); b.Dx() != cardW || b.Dy() != cardH {
+		t.Errorf("card size %v", b)
 	}
 }

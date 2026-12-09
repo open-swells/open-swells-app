@@ -13,6 +13,7 @@ import (
 	"log"
 	"math"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"sync"
@@ -94,7 +95,12 @@ func (c *imageCache) getOrRender(key string, render func() ([]byte, error)) ([]b
 // progress, no forecast yet) it draws one without the heatmap and
 // serves it briefly, uncached, so the gap isn't pinned for an hour.
 func serveFrameImage(c *gin.Context, staticDir string, cache *imageCache, name, contentType string, maxAge int, render func(frame *heatmapFrame) ([]byte, error)) {
-	frame, err := currentHeatmapFrame(staticDir)
+	serveFrameImageAt(c, staticDir, cache, name, contentType, maxAge, time.Now(), render)
+}
+
+// serveFrameImageAt is serveFrameImage drawn from the frame nearest at.
+func serveFrameImageAt(c *gin.Context, staticDir string, cache *imageCache, name, contentType string, maxAge int, at time.Time, render func(frame *heatmapFrame) ([]byte, error)) {
+	frame, err := heatmapFrameAt(staticDir, at)
 	var body []byte
 	if err != nil {
 		log.Printf("%s without heatmap: %v", strings.ReplaceAll(name, "\x00", " "), err)
@@ -135,13 +141,130 @@ func imageVersion(staticDir string, now time.Time) string {
 
 // --- Spot cards ------------------------------------------------------------
 
-// SpotCardPath is the spot's share card URL path.
-func SpotCardPath(staticDir, id string) string {
+// SpotCardPath is the spot's share card URL path; day (YYYY-MM-DD, or "")
+// is a forecast day the card shows instead of now.
+func SpotCardPath(staticDir, id, day string) string {
 	path := "/surf-spots/" + id + "/card.jpg"
+	q := url.Values{}
 	if v := imageVersion(staticDir, time.Now()); v != "" {
-		path += "?v=" + v
+		q.Set("v", v)
+	}
+	if day != "" {
+		q.Set("day", day)
+	}
+	if len(q) > 0 {
+		path += "?" + q.Encode()
 	}
 	return path
+}
+
+// validCardDay is day when it is a calendar date, else "".
+func validCardDay(day string) string {
+	if _, err := time.Parse("2006-01-02", day); err != nil || len(day) != 10 {
+		return ""
+	}
+	return day
+}
+
+// cardDay is the forecast day a spot card shows and the hour of its
+// heatmap: ?day= from tomorrow through the forecast's 16 days (in the
+// spot's time zone) and its midday, else "" and now. Today is now.
+func cardDay(spot Spot, day string, now time.Time) (string, time.Time) {
+	loc := spotLocation(spot)
+	date, err := time.ParseInLocation("2006-01-02", validCardDay(day), loc)
+	if err != nil {
+		return "", now
+	}
+	today := now.In(loc)
+	start := time.Date(today.Year(), today.Month(), today.Day(), 0, 0, 0, 0, loc)
+	if !date.After(start) || date.After(start.AddDate(0, 0, 16)) {
+		return "", now
+	}
+	return day, date.Add(12 * time.Hour)
+}
+
+// spotCardInfo is what a spot card says and draws: the panel, the swells
+// arriving, and the hour whose heatmap it shows.
+type spotCardInfo struct {
+	Panel  cardPanel
+	Arrows []cardSwellArrow
+	At     time.Time
+	Day    string // the forecast day shown, "" for now
+}
+
+// spotCardContent describes the spot now, or on day (YYYY-MM-DD in the
+// spot's time zone) when the forecast has it: that day's surf and rating
+// as the spot page's day cards give them, and the swells and wind at
+// midday.
+func spotCardContent(staticDir string, spot Spot, day string, now time.Time) spotCardInfo {
+	info := spotCardInfo{
+		Panel: cardPanel{
+			Title:    spotStore.SEOName(spot),
+			Subtitle: spot.Region,
+			Footer:   "openswells.com · 16-day forecasts",
+		},
+		At: now,
+	}
+	if info.Panel.Subtitle == "" {
+		info.Panel.Subtitle = "Surf forecast"
+	}
+	forecastData, hours := spotForecast(staticDir, spot)
+	loc := spotLocation(spot)
+	if day = validCardDay(day); day != "" && len(forecastData.Forecast) > 0 {
+		conditions := spotConditions(staticDir, spot, hours)
+		summary := generateForecastSummary(forecastData, loc)
+		applyConditionSummary(summary, conditionsFromRun(conditions, forecastData), loc)
+		for _, d := range summary {
+			if d.Date != day {
+				continue
+			}
+			date, _ := time.ParseInLocation("2006-01-02", day, loc)
+			info.Day, info.At = day, date.Add(12*time.Hour)
+			info.Panel.Label = strings.ToUpper(date.Format("Mon, Jan 2"))
+			info.Panel.Big, info.Panel.Rating = surfFeet(d.WaveHeight), d.Condition
+			if c, ok := conditionNearTime(conditions, info.At); ok && c.HasWind {
+				info.Panel.Lines = append(info.Panel.Lines, fmt.Sprintf("Midday wind %.0f mph %s", c.WindMph, compassPoint(c.WindDir)))
+			}
+			if report, ok := spotReportAt(staticDir, spot, forecastData, info.At); ok {
+				info.Arrows = spotCardArrows(report)
+			}
+			return info
+		}
+	}
+	// Now: the snapshot every page shows, and the swells arriving.
+	if snap, ok := spotSnapshotOrBuild(staticDir, spot); ok && snap.HasNow() {
+		info.Panel.Label = "SURF NOW"
+		info.Panel.Big, info.Panel.Rating = surfFeet(snap.Surf), snap.Rating
+		if mph, err := strconv.ParseFloat(snap.WindMph, 64); err == nil {
+			dir, _ := strconv.ParseFloat(snap.WindDir, 64)
+			info.Panel.Lines = append(info.Panel.Lines, windLine(mph, dir))
+		}
+	}
+	if report, ok := spotReport(staticDir, spot, forecastData); ok {
+		info.Arrows = spotCardArrows(report)
+	}
+	return info
+}
+
+// windLine is e.g. "Wind 8 mph from the WNW".
+func windLine(mph, dir float64) string {
+	return fmt.Sprintf("Wind %.0f mph from the %s", mph, compassPoint(dir))
+}
+
+// conditionNearTime is the classified hour nearest t, within three hours.
+func conditionNearTime(conds []HourlyCondition, t time.Time) (HourlyCondition, bool) {
+	best, found := HourlyCondition{}, false
+	var bestDiff int64
+	for _, c := range conds {
+		diff := c.UnixMs - t.UnixMilli()
+		if diff < 0 {
+			diff = -diff
+		}
+		if !found || diff < bestDiff {
+			best, bestDiff, found = c, diff, true
+		}
+	}
+	return best, found && bestDiff <= 3*3600*1000
 }
 
 // spotCardArrows are the swells arriving at the spot now, as the spot
@@ -203,14 +326,11 @@ func spotCardHandler(staticDir string) gin.HandlerFunc {
 			c.Status(http.StatusNotFound)
 			return
 		}
-		serveFrameImage(c, staticDir, cardCache, "spot\x00"+spot.ID, "image/jpeg", 3600, func(frame *heatmapFrame) ([]byte, error) {
-			var arrows []cardSwellArrow
-			forecastData, _ := spotForecast(staticDir, spot)
-			if report, ok := spotReport(staticDir, spot, forecastData); ok {
-				arrows = spotCardArrows(report)
-			}
-			view := viewAt(spot.Lon, spot.Lat, spotCardSpanDeg, cardW, cardH, 0.5, 0.5)
-			return renderSpotCard(frame, view, spot.Lon, spot.Lat, arrows)
+		now := time.Now()
+		day, at := cardDay(spot, c.Query("day"), now)
+		serveFrameImageAt(c, staticDir, cardCache, "spot\x00"+spot.ID+"\x00"+day, "image/jpeg", 3600, at, func(frame *heatmapFrame) ([]byte, error) {
+			info := spotCardContent(staticDir, spot, day, now)
+			return renderSpotCard(frame, spot, info.Panel, info.Arrows)
 		})
 	}
 }
