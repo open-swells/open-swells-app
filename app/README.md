@@ -55,7 +55,7 @@ other files are one feature each:
 | `stations.go`, `buoy_report.go` | NDBC buoy discovery and realtime reports |
 | `surfzone.go` | NWS Surf Zone Forecast fetching and parsing (`/beach/...`) |
 | `regions.go`, `region_pages.go`, `spot_text.go`, `seo.go` | Region hub pages, generated spot prose, robots.txt and sitemaps |
-| `heatmap_frames.go`, `land.go`, `share_card.go`, `share_routes.go` | Server-drawn heatmap crops and Open Graph cards |
+| `heatmap_frames.go`, `land.go`, `share_card.go`, `share_routes.go` | Server-drawn heatmap crops, Open Graph cards and the spot exposure map |
 | `enso.go`, `enso_page.go`, `enso_card.go` | The `/el-nino` page and its NOAA data loop |
 | `detail_api.go`, `embed.go` | JSON for the map's detail panel; the embeddable spot widget |
 | `firebase_proxy.go`, `rate_limit.go` | `/__/auth/` proxy; per-client rate and concurrency limits |
@@ -67,13 +67,16 @@ Main routes:
   (regions), `/el-nino`, `/research`, `/about`, the developers page,
   `/embed/spot/:slug`.
 - App shell: `/map`, `/favorites`, `/favorites/search` render
-  `app_shell.html`, which loads the Vite bundle.
-- JSON: `/api/spots`, `/api/buoys`, `/api/beaches`, `/api/models`,
+  `app_shell.html`, which loads the Vite bundle. The map keeps its view in
+  the URL (`?lat=&lng=&z=`, `&t=` for an hour other than now, `&model=`) and
+  remembers the last one in localStorage.
+- JSON: `/api/spots`, `/api/spots-nearby?lat=&lon=` (the Near me buttons), `/api/buoys`, `/api/beaches`, `/api/models`,
   `/api/wind/:stationId`, `/api/detail/{spot,buoy}/...`, `/api/realtime/...`,
   and the authenticated `/api/favorites`, `/api/spot-favorites`,
   `/forecast-summary`.
 - Files: `/static/*` (forecast directory), `/assets/*` (embedded assets),
-  `/surf-spots/:slug/{card.jpg,heatmap.png}`.
+  `/surf-spots/:slug/{card.jpg,heatmap.png,exposure.png}` (`card.jpg?day=`
+  shows a forecast day instead of now).
 - `/healthz`: 200 when the database is reachable and `metadata.json` is
   under 24h old, 503 otherwise.
 
