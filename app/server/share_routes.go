@@ -186,7 +186,7 @@ func cardDay(spot Spot, day string, now time.Time) (string, time.Time) {
 // spotCardInfo is what a spot card says and draws: the panel, the swells
 // arriving, and the hour whose heatmap it shows.
 type spotCardInfo struct {
-	Panel  cardPanel
+	Panel  spotPanel
 	Arrows []cardSwellArrow
 	At     time.Time
 	Day    string // the forecast day shown, "" for now
@@ -198,15 +198,8 @@ type spotCardInfo struct {
 // midday.
 func spotCardContent(staticDir string, spot Spot, day string, now time.Time) spotCardInfo {
 	info := spotCardInfo{
-		Panel: cardPanel{
-			Title:    spotStore.SEOName(spot),
-			Subtitle: spot.Region,
-			Footer:   "openswells.com · 16-day forecasts",
-		},
-		At: now,
-	}
-	if info.Panel.Subtitle == "" {
-		info.Panel.Subtitle = "Surf forecast"
+		Panel: spotPanel{Name: spotStore.SEOName(spot), Region: spot.Region},
+		At:    now,
 	}
 	forecastData, hours := spotForecast(staticDir, spot)
 	loc := spotLocation(spot)
@@ -220,38 +213,56 @@ func spotCardContent(staticDir string, spot Spot, day string, now time.Time) spo
 			}
 			date, _ := time.ParseInLocation("2006-01-02", day, loc)
 			info.Day, info.At = day, time.Date(date.Year(), date.Month(), date.Day(), 12, 0, 0, 0, loc)
-			info.Panel.Label = strings.ToUpper(date.Format("Mon, Jan 2"))
-			info.Panel.Big, info.Panel.Rating = surfFeet(d.WaveHeight), d.Condition
-			if c, ok := conditionNearTime(conditions, info.At); ok && c.HasWind {
-				info.Panel.Lines = append(info.Panel.Lines, fmt.Sprintf("Midday wind %.0f mph %s", c.WindMph, compassPoint(c.WindDir)))
-			}
+			info.Panel.Day = strings.ToUpper(date.Format("Mon, Jan 2"))
+			info.Panel.Surf, info.Panel.Rating = d.WaveHeight, d.Condition
 			if report, ok := spotReportAt(staticDir, spot, forecastData, info.At); ok {
 				info.Arrows = spotCardArrows(report)
+				setPanelReport(&info.Panel, report)
+			}
+			if c, ok := conditionNearTime(conditions, info.At); ok && c.HasWind && !info.Panel.HasWind {
+				info.Panel.HasWind, info.Panel.WindMph, info.Panel.WindDeg = true, c.WindMph, c.WindDir
 			}
 			return info
 		}
 	}
 	// Now: the snapshot every page shows, and the swells arriving.
 	if snap, ok := spotSnapshotOrBuild(staticDir, spot); ok && snap.HasNow() {
-		info.Panel.Label = "SURF NOW"
-		info.Panel.Big, info.Panel.Rating = surfFeet(snap.Surf), snap.Rating
-		if mph, err := strconv.ParseFloat(snap.WindMph, 64); err == nil {
-			if dir, err := strconv.ParseFloat(snap.WindDir, 64); err == nil {
-				info.Panel.Lines = append(info.Panel.Lines, windLine(mph, dir))
-			} else {
-				info.Panel.Lines = append(info.Panel.Lines, fmt.Sprintf("Wind %.0f mph", mph))
-			}
+		info.Panel.Surf, info.Panel.Rating = snap.Surf, snap.Rating
+		mph, errMph := strconv.ParseFloat(snap.WindMph, 64)
+		deg, errDeg := strconv.ParseFloat(snap.WindDir, 64)
+		if errMph == nil && errDeg == nil {
+			info.Panel.HasWind, info.Panel.WindMph, info.Panel.WindDeg = true, mph, deg
 		}
 	}
 	if report, ok := spotReport(staticDir, spot, forecastData); ok {
 		info.Arrows = spotCardArrows(report)
+		setPanelReport(&info.Panel, report)
 	}
 	return info
 }
 
-// windLine is e.g. "Wind 8 mph from the WNW".
-func windLine(mph, dir float64) string {
-	return fmt.Sprintf("Wind %.0f mph from the %s", mph, compassPoint(dir))
+// setPanelReport fills the panel's swell rows from the report, and its wind
+// when the panel has none yet.
+func setPanelReport(p *spotPanel, r SpotReport) {
+	add := func(kind, ft, period, deg string) {
+		h, errH := strconv.ParseFloat(ft, 64)
+		per, errP := strconv.ParseFloat(period, 64)
+		d, errD := strconv.ParseFloat(deg, 64)
+		if errH == nil && errP == nil && errD == nil && h > 0 {
+			p.Swells = append(p.Swells, spotPanelSwell{Kind: kind, Ft: h, Period: per, Deg: d})
+		}
+	}
+	add("primary", r.PrimaryHeight, r.PrimaryPeriod, r.PrimaryDegrees)
+	if r.HasSecondary {
+		add("secondary", r.SecondaryHeight, r.SecondaryPeriod, r.SecondaryDegrees)
+	}
+	if !p.HasWind && r.HasWind {
+		mph, errM := strconv.ParseFloat(r.WindSpeed, 64)
+		deg, errD := strconv.ParseFloat(r.WindDir, 64)
+		if errM == nil && errD == nil {
+			p.HasWind, p.WindMph, p.WindDeg = true, mph, deg
+		}
+	}
 }
 
 // conditionNearTime is the classified hour nearest t, within three hours.
@@ -279,14 +290,14 @@ func spotCardArrows(report SpotReport) []cardSwellArrow {
 		scale float64
 	}
 	var trains []train
-	add := func(kind, deg, ft, period string) {
+	add := func(kind, deg, ft string) {
 		if pts, scale, ok := swellArrowShape(deg, ft); ok {
-			trains = append(trains, train{cardSwellArrow{Kind: kind, Points: pts, Label: swellLabel(ft, period)}, scale})
+			trains = append(trains, train{cardSwellArrow{Kind: kind, Points: pts}, scale})
 		}
 	}
-	add("primary", report.PrimaryDegrees, report.PrimaryHeight, report.PrimaryPeriod)
+	add("primary", report.PrimaryDegrees, report.PrimaryHeight)
 	if report.HasSecondary {
-		add("secondary", report.SecondaryDegrees, report.SecondaryHeight, report.SecondaryPeriod)
+		add("secondary", report.SecondaryDegrees, report.SecondaryHeight)
 	}
 	if len(trains) == 2 && trains[1].scale >= trains[0].scale {
 		trains[0], trains[1] = trains[1], trains[0]
@@ -296,25 +307,6 @@ func spotCardArrows(report SpotReport) []cardSwellArrow {
 		arrows[i] = t.arrow
 	}
 	return arrows
-}
-
-// swellLabel is a train's height and period as a card shows them, e.g.
-// "2.3ft at 14s" (from "2.3" and "14.4"): whole feet from 10ft up and
-// whole seconds, so the label stays short.
-func swellLabel(ft, period string) string {
-	h, err := strconv.ParseFloat(ft, 64)
-	if err != nil {
-		return ""
-	}
-	label := strconv.FormatFloat(h, 'f', 1, 64)
-	if h >= 10 {
-		label = strconv.FormatFloat(math.Round(h), 'f', 0, 64)
-	}
-	label = strings.TrimSuffix(label, ".0") + "ft"
-	if p, err := strconv.ParseFloat(period, 64); err == nil && p > 0 {
-		label += fmt.Sprintf(" at %.0fs", p)
-	}
-	return label
 }
 
 // spotCardSpanDeg is how much longitude a spot card shows: the coast

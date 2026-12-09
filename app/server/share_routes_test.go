@@ -150,17 +150,14 @@ func TestSpotCardContent(t *testing.T) {
 	_, spot := setupEmbedTestStore(t)
 	info := spotCardContent("", spot, "", time.Now())
 	p := info.Panel
-	if p.Title == "" || p.Label != "SURF NOW" || p.Big != "3–4 ft" || p.Rating != "good" {
+	if p.Name == "" || p.Day != "" || p.Surf != "3–4ft" || p.Rating != "good" {
 		t.Errorf("panel = %+v", p)
 	}
-	if len(p.Lines) != 1 || p.Lines[0] != "Wind 6 mph from the E" {
-		t.Errorf("wind line = %q", p.Lines)
-	}
-	if !strings.HasPrefix(p.Footer, "openswells.com") {
-		t.Errorf("footer = %q", p.Footer)
+	if !p.HasWind || p.WindMph != 6 || compassPoint(p.WindDeg) != "E" {
+		t.Errorf("wind = %v %v %v", p.HasWind, p.WindMph, p.WindDeg)
 	}
 	// Without a forecast the day can't be shown, so the card stays on now.
-	if day := spotCardContent("", spot, "2026-12-09", time.Now()); day.Day != "" || day.Panel.Label != "SURF NOW" {
+	if day := spotCardContent("", spot, "2026-12-09", time.Now()); day.Day != "" || day.Panel.Day != "" || day.Panel.Surf != "3–4ft" {
 		t.Errorf("day without a forecast = %+v", day)
 	}
 	body, err := renderSpotCard(nil, spot, p, nil)
