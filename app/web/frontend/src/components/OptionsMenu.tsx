@@ -2,10 +2,34 @@ import { Show } from 'solid-js';
 import { appStore } from '../store/appStore';
 import { navigate } from '../store/router';
 
+declare global {
+  interface Window {
+    openswellsInstallLabel?: () => string;
+  }
+}
+
+// Same wording static/pwa.js uses; pwa.js handles the click
+// ([data-install-app]) and hides the item once installed (.os-standalone).
+function installLabel(): string {
+  if (typeof window.openswellsInstallLabel === 'function') return window.openswellsInstallLabel();
+  const ua = navigator.userAgent || '';
+  const mobile = /iPhone|iPad|iPod|Android|Mobi/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  return mobile ? 'Add to Home Screen' : 'Install desktop app';
+}
+
+function closeMenuFrom(el: Element) {
+  const menu = el.closest<HTMLElement>('[data-menu]');
+  if (!menu) return;
+  menu.hidden = true;
+  menu.closest('[data-menu-root]')?.querySelector('[data-menu-trigger]')?.setAttribute('aria-expanded', 'false');
+}
+
 export function OptionsMenu(props: {
   triggerClass?: string;
   label?: string;
   showMapLayers?: boolean;
+  /** Adds a "Share this view" item that calls this. */
+  onShare?: () => void;
 }) {
   return (
     <div class="options" data-menu-root>
@@ -73,6 +97,31 @@ export function OptionsMenu(props: {
         </Show>
 
         <div class="menu-sep" />
+        <Show when={props.onShare}>
+          <button
+            type="button"
+            class="menu-item"
+            onClick={(e) => {
+              closeMenuFrom(e.currentTarget);
+              props.onShare?.();
+            }}
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3v12" />
+              <path d="m7 8 5-5 5 5" />
+              <path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" />
+            </svg>
+            Share this view
+          </button>
+        </Show>
+        <button type="button" class="menu-item" data-install-app>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3v12" />
+            <path d="m7 10 5 5 5-5" />
+            <path d="M5 21h14" />
+          </svg>
+          <span>{installLabel()}</span>
+        </button>
         <a
           href="/favorites"
           class="menu-item"

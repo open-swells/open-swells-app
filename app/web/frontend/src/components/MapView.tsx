@@ -325,14 +325,7 @@ export function MapView(props: { active: boolean; onEngineReady?: (engine: MapEn
 
         {/* Top-right controls */}
         <div class="icons map-surface top-menu relative ml-auto flex items-center min-w-fit">
-          <button type="button" id="shareViewBtn" class="icon-button" onClick={shareView} title="Share this view" aria-label="Share this view">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M12 3v12" />
-              <path d="m7 8 5-5 5 5" />
-              <path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" />
-            </svg>
-          </button>
-          <OptionsMenu label="Map options" />
+          <OptionsMenu label="Map options" onShare={shareView} />
           <Show when={appStore.authEnabled()}>
             <a
               href="#"
