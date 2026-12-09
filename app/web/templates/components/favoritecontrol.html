@@ -46,6 +46,7 @@
             }
 
             button.addEventListener('click', async () => {
+                if (window.osTrack) osTrack('favorite_click', { kind, id, via: 'page' });
                 if (!openSwellsAuth.auth.currentUser) {
                     try {
                         await openSwellsAuth.signIn();
@@ -59,6 +60,7 @@
                 try {
                     const response = await authFetch(base + encodeURIComponent(id), { method: saved ? 'DELETE' : 'POST' });
                     if (!response.ok) throw new Error('Favorite update failed');
+                    if (!saved && window.osTrack) osTrack('favorite_saved', { kind, id });
                     saved = !saved;
                     render();
                 } catch (error) {

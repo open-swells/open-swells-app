@@ -28,6 +28,12 @@ var ThemeCSS []byte
 //go:embed units.js
 var UnitsJS []byte
 
+// EventsJS is the first-party analytics beacon (window.osTrack) every page
+// loads through the analytics component; it posts to /api/e.
+//
+//go:embed events.js
+var EventsJS []byte
+
 // FrontendDistFS holds the compiled SolidJS + Vite frontend bundle for the
 // interactive Map and Favorites shell, embedded into the Go binary so the
 // production server needs no Node.js runtime or separate static deploy step.

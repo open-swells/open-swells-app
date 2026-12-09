@@ -2,6 +2,7 @@ import { Show, createEffect, createSignal } from 'solid-js';
 import type { BuoyDetailResponse, SpotDetailResponse } from '../types';
 import { createForecastClock } from '../lib/forecastClock';
 import { appStore } from '../store/appStore';
+import { track } from '../lib/track';
 import { ForecastChart } from './ForecastChart';
 import { OptionsMenu } from './OptionsMenu';
 
@@ -46,6 +47,11 @@ export function ForecastDetail(props: {
   const [loading, setLoading] = createSignal(true);
   const [error, setError] = createSignal<string | null>(null);
   const [copied, setCopied] = createSignal(false);
+
+  createEffect(() => {
+    const source = window.location.pathname.startsWith('/favorites') ? 'favorites' : 'map';
+    track(props.kind === 'spot' ? 'spot_view' : 'buoy_view', { [props.kind]: props.id, source });
+  });
 
   createEffect(() => {
     const kind = props.kind;
@@ -100,6 +106,7 @@ export function ForecastDetail(props: {
       : appStore.userBuoys().includes(props.id);
 
   async function handleToggleFavorite() {
+    track('favorite_click', { kind: props.kind, id: props.id, via: 'detail' });
     if (!appStore.user()) {
       appStore.setSignInModalOpen(true);
       return;
@@ -114,6 +121,7 @@ export function ForecastDetail(props: {
   async function handleCopyShare() {
     const d = data();
     if (!d?.shareUrl) return;
+    track('share_click', { via: 'map' });
     try {
       await navigator.clipboard.writeText(d.shareUrl);
       setCopied(true);

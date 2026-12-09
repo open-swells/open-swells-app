@@ -142,6 +142,9 @@ optional.
 | `FIREBASE_CREDENTIALS` | `$OPENSWELLS_CONFIG_DIR/firebase.json` if present | Firebase service account key |
 | `PORT` | `8081` | Listen port |
 | `DB_PATH` | `$OPENSWELLS_DATA_DIR/main.db` | SQLite database (created automatically) |
+| `ANALYTICS_DB_PATH` | `$OPENSWELLS_DATA_DIR/analytics.db` | Separate SQLite file for first-party product analytics (`off` disables it); cookieless, with no device storage, so no consent banner is needed; query it with `ops/metrics.sql` |
+| `ANALYTICS_RETENTION_DAYS` | `400` | Analytics events older than this are deleted daily |
+| `EVENTS_RATE_LIMIT_RPM` / `EVENTS_RATE_LIMIT_BURST` | `60` / `30` | Per-IP limit on analytics beacons (`POST /api/e`) |
 | `FORECAST_DIR` | `$OPENSWELLS_DATA_DIR/forecast` | Published forecast products |
 | `SPOTS_PATH` | `./data/spots.json` | Surf spot reference data |
 | `LAND_PATH` | `./data/land_10m.bin.gz` | Land polygons for share cards; without them cards have no land |

@@ -10,6 +10,7 @@ import type {
   UnitSystem,
 } from '../types';
 import { navigate } from './router';
+import { track } from '../lib/track';
 
 // --- Auth ---
 const [user, setUser] = createSignal<FirebaseUser | null>(null);
@@ -110,6 +111,7 @@ const [forecastModel, setForecastModelSignal] = createSignal<string>(initialMode
 function setForecastModel(id: string) {
   if (id === forecastModel() || !forecastModels().some((m) => m.id === id)) return;
   setForecastModelSignal(id);
+  track('model_switch', { to: id, via: 'app' });
   const url = new URL(window.location.href);
   if (id !== 'noaa') url.searchParams.set('model', id);
   else url.searchParams.delete('model');
@@ -217,6 +219,7 @@ async function addFavorite(type: 'buoy' | 'spot', id: string): Promise<boolean> 
       : `/api/spot-favorites/${encodeURIComponent(id)}`;
   const res = await authFetch(url, { method: 'POST' });
   if (!res.ok) return false;
+  track('favorite_saved', { kind: type, id });
   if (type === 'buoy') {
     if (!userBuoys().includes(id)) setUserBuoys([...userBuoys(), id]);
   } else {

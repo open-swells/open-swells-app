@@ -1,5 +1,6 @@
 import { createSignal } from 'solid-js';
 import type { AppView } from '../types';
+import { track } from '../lib/track';
 
 export interface RouteState {
   view: AppView;
@@ -42,6 +43,9 @@ export function navigate(to: string, opts: { replace?: boolean } = {}) {
     } else {
       window.history.pushState({}, '', next);
     }
+    // In-app view changes (map <-> favorites) are page views too; events.js
+    // only sees the first load. Query-only changes (?spot=…) are not.
+    if (current.split('?')[0] !== url.pathname) track('page_view', { via: 'app' });
   }
   const parsed = parseRoute(url.pathname, url.search);
   setRoute(parsed);

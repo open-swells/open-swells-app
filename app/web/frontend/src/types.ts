@@ -202,6 +202,8 @@ export interface AppShellConfig {
 declare global {
   interface Window {
     openSwellsAuth?: OpenSwellsAuthGlobal;
+    osTrack?: (name: string, props?: Record<string, string | number | boolean>) => void;
+    osTrackSearch?: (source: string, query: string, results: number) => void;
     Units?: UnitsGlobal;
     __OPENSWELLS_CONFIG__?: AppShellConfig;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any

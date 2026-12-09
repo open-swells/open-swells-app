@@ -235,6 +235,7 @@ func embedSpotHandler(tmpl *template.Template, staticDir, siteURL string) gin.Ha
 			})
 		}
 
+		recordEmbedView(c, spot.ID, siteHost(siteURL))
 		c.Header("Cache-Control", "public, max-age=1800")
 		renderTemplate(c, tmpl, "embed_spot.html", data)
 	}
