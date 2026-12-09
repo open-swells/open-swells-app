@@ -1402,6 +1402,7 @@ func run() {
 	router.GET("/api/beaches", publicCORS(), surfZoneStore.handleList)
 	router.GET("/api/beach/:zoneId", publicCORS(), surfZoneStore.handleZone)
 	router.GET("/api/spots", publicCORS(), spotStore.handleList)
+	router.GET("/api/spots-nearby", publicCORS(), expensiveConcurrency, spotStore.nearbyHandler(forecastDir))
 	router.GET("/api/spots/:slug", publicCORS(), expensiveConcurrency, spotAPISnapshotHandler(forecastDir, siteURL))
 	router.GET("/api/detail/spot/:slug", expensiveConcurrency, spotDetailHandler(forecastDir, surfZoneStore, siteURL))
 	router.GET("/api/detail/buoy/:stationId", expensiveLimiter.middleware(clientIPKey), expensiveConcurrency, buoyDetailHandler(cache, siteURL))

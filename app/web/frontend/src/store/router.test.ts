@@ -35,4 +35,9 @@ describe('buildSearchDirectory', () => {
     expect(dir[1].key).toContain('ocean beach');
     expect(dir[1].key).toContain('san francisco');
   });
+
+  it('folds accents out of search keys', () => {
+    const dir = buildSearchDirectory([], [{ id: 'nazare', name: 'Praia do Norte (Nazaré)', region: 'Leiria, Portugal', lat: 39.6, lon: -9.08 }]);
+    expect(dir[0].key).toContain('nazare');
+  });
 });

@@ -206,6 +206,12 @@ func haversineMiles(aLat, aLon, bLat, bLon float64) float64 {
 }
 
 func (s *SpotStore) Nearby(spot Spot, limit int) []NearbySpot {
+	return s.nearest(spot.Lat, spot.Lon, limit, spot.ID)
+}
+
+// nearest is the limit spots closest to (lat, lon), nearest first, leaving
+// out the spot excludeID.
+func (s *SpotStore) nearest(lat, lon float64, limit int, excludeID string) []NearbySpot {
 	if s == nil || limit <= 0 {
 		return nil
 	}
@@ -217,12 +223,12 @@ func (s *SpotStore) Nearby(spot Spot, limit int) []NearbySpot {
 		return nearby[i].Distance < nearby[j].Distance
 	}
 	for _, candidate := range s.spots {
-		if candidate.ID == spot.ID {
+		if candidate.ID == excludeID {
 			continue
 		}
 		entry := NearbySpot{
 			ID: candidate.ID, Name: candidate.Name, Region: candidate.Region,
-			Distance: haversineMiles(spot.Lat, spot.Lon, candidate.Lat, candidate.Lon),
+			Distance: haversineMiles(lat, lon, candidate.Lat, candidate.Lon),
 		}
 		if len(nearby) < limit {
 			nearby = append(nearby, entry)
@@ -236,6 +242,66 @@ func (s *SpotStore) Nearby(spot Spot, limit int) []NearbySpot {
 		}
 	}
 	return nearby
+}
+
+// NearMeSpot is a spot in /api/spots-nearby: where it is, how far, and its
+// surf now when the snapshots have it.
+type NearMeSpot struct {
+	ID         string  `json:"id"`
+	Name       string  `json:"name"`
+	Region     string  `json:"region,omitempty"`
+	Lat        float64 `json:"lat"`
+	Lon        float64 `json:"lon"`
+	DistanceMi float64 `json:"distanceMi"`
+	Surf       string  `json:"surf,omitempty"` // e.g. "3–4ft"
+	SurfHiFt   float64 `json:"surfHiFt,omitempty"`
+	Rating     string  `json:"rating,omitempty"`
+}
+
+const (
+	nearMeDefault = 8
+	nearMeMax     = 20
+)
+
+// nearbyHandler lists the spots closest to ?lat=&lon= (the "Near me"
+// buttons), each with its current surf from the snapshot cache, or built on
+// the spot while the cache warms up after a restart. Callers round the
+// position to ~1km, so responses cache well and the server never sees a
+// precise location.
+func (s *SpotStore) nearbyHandler(staticDir string) gin.HandlerFunc {
+	return func(c *gin.Context) { s.handleNearby(c, staticDir) }
+}
+
+func (s *SpotStore) handleNearby(c *gin.Context, staticDir string) {
+	lat, errLat := strconv.ParseFloat(c.Query("lat"), 64)
+	lon, errLon := strconv.ParseFloat(c.Query("lon"), 64)
+	if errLat != nil || errLon != nil || math.IsNaN(lat) || math.IsNaN(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "lat and lon are required"})
+		return
+	}
+	limit := nearMeDefault
+	if n, err := strconv.Atoi(c.Query("limit")); err == nil && n > 0 {
+		limit = min(n, nearMeMax)
+	}
+	snaps := spotSnapshots.Current()
+	out := make([]NearMeSpot, 0, limit)
+	for _, n := range s.nearest(lat, lon, limit, "") {
+		spot, _ := s.Get(n.ID)
+		entry := NearMeSpot{
+			ID: n.ID, Name: n.Name, Region: n.Region, Lat: spot.Lat, Lon: spot.Lon,
+			DistanceMi: math.Round(n.Distance*10) / 10,
+		}
+		snap, ok := snaps.Get(n.ID)
+		if snaps == nil && staticDir != "" {
+			snap, ok = buildSpotSnapshot(staticDir, spot, time.Now())
+		}
+		if ok && snap.HasNow() {
+			entry.Surf, entry.SurfHiFt, entry.Rating = snap.Surf, snap.SurfHiFt, snap.Rating
+		}
+		out = append(out, entry)
+	}
+	c.Header("Cache-Control", "public, max-age=600")
+	c.JSON(http.StatusOK, gin.H{"spots": out})
 }
 
 func (s *SpotStore) handleList(c *gin.Context) {
