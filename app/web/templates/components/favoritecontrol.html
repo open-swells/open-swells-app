@@ -15,6 +15,11 @@
         const listKey = kind === 'spot' ? 'spots' : 'buoys';
         let saved = false;
         let signedIn = false;
+        let busy = false;
+        let syncEpoch = 0;
+        let authPromise = null;
+        let authSubscribed = false;
+        const loadedScripts = new Set();
 
         function cleanList(value) {
             return Array.isArray(value) ? value.filter((x, i) => typeof x === 'string' && x && value.indexOf(x) === i) : [];
@@ -53,11 +58,18 @@
         }
 
         function loadScript(src) {
+            if (loadedScripts.has(src)) return Promise.resolve();
             return new Promise((resolve, reject) => {
                 const script = document.createElement('script');
                 script.src = src;
-                script.onload = resolve;
-                script.onerror = () => reject(new Error(`Failed to load ${src}`));
+                script.onload = () => {
+                    loadedScripts.add(src);
+                    resolve();
+                };
+                script.onerror = () => {
+                    script.remove();
+                    reject(new Error(`Failed to load ${src}`));
+                };
                 document.head.appendChild(script);
             });
         }
@@ -83,89 +95,161 @@
             });
         }
 
-        async function refresh() {
+        async function refresh(epoch) {
             const response = await authFetch('/api/favorites');
             if (!response.ok) throw new Error('Could not load favorites');
             const favorites = await response.json();
+            if (epoch !== syncEpoch) return;
             saved = (favorites[listKey] || []).includes(id);
             render();
         }
 
+        function initAuth() {
+            if (authPromise) return authPromise;
+            authPromise = (async () => {
+                if (!window.openSwellsAuth) {
+                    await loadScript('https://www.gstatic.com/firebasejs/12.16.0/firebase-app-compat.js');
+                    await loadScript('https://www.gstatic.com/firebasejs/12.16.0/firebase-auth-compat.js');
+                    await loadScript({{firebaseauthjs}});
+                }
+                if (authSubscribed) return;
+                authSubscribed = true;
+                await new Promise(resolve => {
+                    let settled = false;
+                    const finish = () => {
+                        if (settled) return;
+                        settled = true;
+                        resolve();
+                    };
+                    window.openSwellsAuth.auth.onAuthStateChanged(async user => {
+                        const epoch = ++syncEpoch;
+                        signedIn = Boolean(user);
+                        if (!user) {
+                            showGuestState();
+                            finish();
+                            return;
+                        }
+                        try {
+                            await mergeGuest();
+                        } catch (error) {
+                            console.error(error);
+                        }
+                        try {
+                            await refresh(epoch);
+                        } catch (error) {
+                            console.error(error);
+                        }
+                        finish();
+                    });
+                });
+            })().catch(error => {
+                authPromise = null;
+                throw error;
+            });
+            return authPromise;
+        }
+
+        // Detect a Firebase session persisted before this build started
+        // writing the open-swells-signed-in marker, without downloading the
+        // ~250KB SDK for brand-new visitors.
+        async function hasExistingFirebaseSession() {
+            try {
+                for (let i = 0; i < localStorage.length; i++) {
+                    const key = localStorage.key(i);
+                    if (key && key.startsWith('firebase:authUser:')) return true;
+                }
+            } catch (error) { /* storage unavailable */ }
+            try {
+                if (typeof indexedDB !== 'undefined' && typeof indexedDB.databases === 'function') {
+                    const dbs = await indexedDB.databases();
+                    if (Array.isArray(dbs) && dbs.some(db => db && db.name === 'firebaseLocalStorageDb')) {
+                        return true;
+                    }
+                }
+            } catch (error) { /* indexedDB unavailable */ }
+            return false;
+        }
+
+        function checkSession() {
+            let marker = null;
+            let hasReturn = false;
+            try {
+                marker = localStorage.getItem('open-swells-signed-in');
+                hasReturn = sessionStorage.getItem('open-swells-auth-return') !== null;
+            } catch (error) {
+                return null;
+            }
+            if (marker === '1' || hasReturn) {
+                return initAuth().catch(error => console.error(error));
+            }
+            if (marker === '0') return null;
+            return hasExistingFirebaseSession()
+                .then(found => (found ? initAuth() : undefined))
+                .catch(error => console.error(error));
+        }
+
+        const sessionCheckPromise = checkSession();
+
         button.addEventListener('click', async () => {
-            if (saved && !window.confirm(`Remove this ${kind === 'spot' ? 'beach' : 'buoy'} from your favorites?`)) return;
-            const adding = !saved;
-            if (!signedIn) {
-                const favs = readGuest();
-                const list = favs[listKey].filter(x => x !== id);
-                if (adding) {
-                    if (favs.buoys.length + favs.spots.length >= GUEST_LIMIT) {
-                        alert(`Favorites are limited to ${GUEST_LIMIT} locations.`);
+            if (busy) return;
+            busy = true;
+            try {
+                // Wait for any in-flight session check / account favorites load
+                // so a click acts on the real account state rather than racing
+                // with initial refresh.
+                if (sessionCheckPromise) {
+                    try { await sessionCheckPromise; } catch (error) { console.error(error); }
+                }
+                if (authPromise) {
+                    try { await authPromise; } catch (error) { console.error(error); }
+                }
+                if (saved && !window.confirm(`Remove this ${kind === 'spot' ? 'beach' : 'buoy'} from your favorites?`)) return;
+                const adding = !saved;
+                const epoch = ++syncEpoch;
+                if (!signedIn) {
+                    const favs = readGuest();
+                    const list = favs[listKey].filter(x => x !== id);
+                    if (adding) {
+                        if (favs.buoys.length + favs.spots.length >= GUEST_LIMIT) {
+                            alert(`Favorites are limited to ${GUEST_LIMIT} locations.`);
+                            return;
+                        }
+                        list.push(id);
+                    }
+                    favs[listKey] = list;
+                    if (!writeGuest(favs)) {
+                        alert('This browser is blocking storage, so favorites cannot be saved here. Sign in from the Favorites page to save them to an account.');
                         return;
                     }
-                    list.push(id);
+                } else {
+                    const base = kind === 'spot' ? '/api/spot-favorites/' : '/api/favorites/';
+                    try {
+                        const response = await authFetch(base + encodeURIComponent(id), { method: adding ? 'POST' : 'DELETE' });
+                        if (!response.ok) throw new Error('Favorite update failed');
+                    } catch (error) {
+                        console.error(error);
+                        alert('Could not update this favorite. Please try again.');
+                        return;
+                    }
                 }
-                favs[listKey] = list;
-                if (!writeGuest(favs)) {
-                    alert('This browser is blocking storage, so favorites cannot be saved here. Sign in from the Favorites page to save them to an account.');
-                    return;
-                }
-            } else {
-                const base = kind === 'spot' ? '/api/spot-favorites/' : '/api/favorites/';
-                try {
-                    const response = await authFetch(base + encodeURIComponent(id), { method: adding ? 'POST' : 'DELETE' });
-                    if (!response.ok) throw new Error('Favorite update failed');
-                } catch (error) {
-                    console.error(error);
-                    alert('Could not update this favorite. Please try again.');
-                    return;
-                }
+                if (epoch !== syncEpoch) return;
+                saved = adding;
+                render();
+                if (adding) window.dispatchEvent(new CustomEvent('openswells:favorite-saved'));
+            } finally {
+                busy = false;
             }
-            saved = adding;
-            render();
-            if (adding) window.dispatchEvent(new CustomEvent('openswells:favorite-saved'));
         });
 
-        // Another tab changed the device's favorites.
+        // Another tab changed the device's favorites or signed in.
         window.addEventListener('storage', event => {
             if (event.key === GUEST_KEY && !signedIn) showGuestState();
+            if (event.key === 'open-swells-signed-in' && event.newValue === '1' && !signedIn) {
+                initAuth().catch(error => console.error(error));
+            }
         });
 
         showGuestState();
-
-        async function initAuth() {
-            if (!window.openSwellsAuth) {
-                await loadScript('https://www.gstatic.com/firebasejs/12.16.0/firebase-app-compat.js');
-                await loadScript('https://www.gstatic.com/firebasejs/12.16.0/firebase-auth-compat.js');
-                await loadScript('/assets/firebase-auth.js');
-            }
-            window.openSwellsAuth.auth.onAuthStateChanged(async user => {
-                signedIn = Boolean(user);
-                if (!user) {
-                    showGuestState();
-                    return;
-                }
-                try {
-                    await mergeGuest();
-                } catch (error) {
-                    console.error(error);
-                }
-                refresh().catch(error => console.error(error));
-            });
-        }
-
-        // Firebase (~250KB) loads only when there are signs of a signed-in
-        // session: firebase-auth.js keeps a marker, and a mobile redirect
-        // sign-in leaves a return path. Everyone else saves to the device
-        // above, merged into the account at their next sign-in.
-        function sessionLikely() {
-            try {
-                return localStorage.getItem('open-swells-signed-in') === '1' ||
-                    sessionStorage.getItem('open-swells-auth-return') !== null;
-            } catch (error) {
-                return false;
-            }
-        }
-        if (sessionLikely()) initAuth().catch(error => console.error(error));
     });
 </script>
 {{end}}

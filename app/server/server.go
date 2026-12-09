@@ -901,6 +901,10 @@ var pagesCSSURL = fmt.Sprintf("/assets/pages.css?v=%x", sha256.Sum256(webstatic.
 // unitsJSURL is versioned the same way as the theme stylesheet.
 var unitsJSURL = fmt.Sprintf("/assets/units.js?v=%x", sha256.Sum256(webstatic.UnitsJS))[:len("/assets/units.js?v=")+12]
 
+// firebaseAuthJSURL is versioned likewise so auth bootstrap updates reach
+// returning visitors immediately instead of waiting on a 1-hour cache.
+var firebaseAuthJSURL = fmt.Sprintf("/assets/firebase-auth.js?v=%x", sha256.Sum256(webstatic.FirebaseAuthJS))[:len("/assets/firebase-auth.js?v=")+12]
+
 // versionedAssetCacheControl caches an embedded asset for good when it is
 // asked for by its current versioned URL (the version is its content hash),
 // and briefly otherwise: a bare or stale URL may change on the next deploy.
@@ -936,6 +940,8 @@ func loadTemplates(templateDir string) *template.Template {
 		"pagescss": func() string { return pagesCSSURL },
 		// unitsjs is the display-units script's URL, versioned likewise
 		"unitsjs": func() string { return unitsJSURL },
+		// firebaseauthjs is the Firebase auth bootstrap URL, versioned likewise
+		"firebaseauthjs": func() string { return firebaseAuthJSURL },
 		// pwajs is the service worker / install prompt script's URL
 		"pwajs": func() string { return pwaJSURL },
 		// modelquery is "?model=<id>", or "" for the default model
@@ -1383,7 +1389,7 @@ func run() {
 		frontendFileServer.ServeHTTP(c.Writer, c.Request)
 	})
 	router.GET("/assets/firebase-auth.js", staticLimiter.middleware(clientIPKey), func(c *gin.Context) {
-		c.Header("Cache-Control", "public, max-age=3600")
+		c.Header("Cache-Control", versionedAssetCacheControl(c.Request.URL.RawQuery, firebaseAuthJSURL))
 		c.Data(http.StatusOK, "application/javascript; charset=utf-8", webstatic.FirebaseAuthJS)
 	})
 	router.GET("/assets/theme.css", staticLimiter.middleware(clientIPKey), func(c *gin.Context) {

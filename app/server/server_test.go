@@ -194,7 +194,7 @@ func TestLoadTemplates(t *testing.T) {
 	}
 	for _, want := range [][]byte{
 		[]byte("firebasejs/12.16.0/firebase-auth-compat.js"),
-		[]byte("/assets/firebase-auth.js"),
+		[]byte(firebaseAuthJSURL),
 		[]byte(entry.JS),
 		[]byte(entry.CSS[0]),
 		[]byte(`id="app"`),
@@ -385,6 +385,26 @@ func TestEmbeddedFirebaseAuthAsset(t *testing.T) {
 	}
 	if !bytes.Contains(recorder.Body.Bytes(), []byte("window.openSwellsAuth")) {
 		t.Fatal("asset response is missing the Firebase auth bootstrap")
+	}
+	if !bytes.Contains(recorder.Body.Bytes(), []byte("localStorage.setItem('open-swells-signed-in', user ? '1' : '0')")) {
+		t.Fatal("firebase-auth.js must record explicit '1'/'0' signed-in state")
+	}
+	if got := versionedAssetCacheControl(strings.SplitN(firebaseAuthJSURL, "?", 2)[1], firebaseAuthJSURL); !strings.Contains(got, "immutable") {
+		t.Errorf("current versioned firebase-auth.js cached as %q", got)
+	}
+	if got := versionedAssetCacheControl("v=stale", firebaseAuthJSURL); strings.Contains(got, "immutable") {
+		t.Errorf("stale firebase-auth.js version cached as %q", got)
+	}
+
+	tmpl := loadTemplates("../web/templates")
+	var favControl bytes.Buffer
+	if err := tmpl.ExecuteTemplate(&favControl, "favoritecontrol", nil); err != nil {
+		t.Fatalf("favoritecontrol template failed to render: %v", err)
+	}
+	for _, want := range []string{firebaseAuthJSURL, "firebaseLocalStorageDb", "firebase:authUser:"} {
+		if !bytes.Contains(favControl.Bytes(), []byte(want)) {
+			t.Errorf("favoritecontrol is missing %q", want)
+		}
 	}
 }
 
