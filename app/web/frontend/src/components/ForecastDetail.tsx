@@ -3,6 +3,7 @@ import type { BuoyDetailResponse, SpotDetailResponse } from '../types';
 import { createForecastClock } from '../lib/forecastClock';
 import { canNativeShare, shareOrCopy, withViewParams } from '../lib/share';
 import { appStore } from '../store/appStore';
+import { track } from '../lib/track';
 import { ForecastChart } from './ForecastChart';
 import { OptionsMenu } from './OptionsMenu';
 
@@ -48,6 +49,11 @@ export function ForecastDetail(props: {
   const [error, setError] = createSignal<string | null>(null);
   const [copied, setCopied] = createSignal(false);
   let rootRef!: HTMLDivElement;
+
+  createEffect(() => {
+    const source = window.location.pathname.startsWith('/favorites') ? 'favorites' : 'map';
+    track(props.kind === 'spot' ? 'spot_view' : 'buoy_view', { [props.kind]: props.id, source });
+  });
 
   createEffect(() => {
     const kind = props.kind;
@@ -102,6 +108,7 @@ export function ForecastDetail(props: {
       : appStore.userBuoys().includes(props.id);
 
   async function handleToggleFavorite() {
+    track('favorite_click', { kind: props.kind, id: props.id, via: 'detail' });
     if (isFavorite()) {
       const label = props.kind === 'spot' ? 'beach' : 'buoy';
       if (!window.confirm(`Remove this ${label} from your favorites?`)) return;
@@ -122,6 +129,7 @@ export function ForecastDetail(props: {
     if (!d?.shareUrl) return;
     const model = new URLSearchParams(window.location.search).get('model');
     const url = withViewParams(d.shareUrl, { model, day: activeDay() });
+    track('share_click', { via: 'map' });
     const result = await shareOrCopy(url, d.name);
     if (result === 'copied') {
       setCopied(true);

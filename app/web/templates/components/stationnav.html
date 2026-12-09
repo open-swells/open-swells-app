@@ -97,6 +97,7 @@
             .filter(s => s.key.includes(term))
             .sort((a, b) => Number(!fold(a.name).startsWith(term)) - Number(!fold(b.name).startsWith(term)) || a.name.localeCompare(b.name))
             .slice(0, LIMIT);
+        if (window.osTrackSearch) osTrackSearch('nav', term, matches.length);
         results.innerHTML = '';
         if (!matches.length) {
             results.innerHTML = '<div class="station-nav-empty">No matches found</div>';

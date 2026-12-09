@@ -10,6 +10,7 @@ import type {
   UnitSystem,
 } from '../types';
 import { navigate } from './router';
+import { track } from '../lib/track';
 import { foldText } from '../lib/search';
 import {
   GUEST_FAVORITES_KEY,
@@ -121,6 +122,7 @@ const [forecastModel, setForecastModelSignal] = createSignal<string>(initialMode
 function setForecastModel(id: string) {
   if (id === forecastModel() || !forecastModels().some((m) => m.id === id)) return;
   setForecastModelSignal(id);
+  track('model_switch', { to: id, via: 'app' });
   const url = new URL(window.location.href);
   if (id !== 'noaa') url.searchParams.set('model', id);
   else url.searchParams.delete('model');
@@ -321,7 +323,8 @@ function saveGuestFavorite(type: FavoriteKind, id: string, saved: boolean): bool
 }
 
 async function addFavorite(type: FavoriteKind, id: string): Promise<boolean> {
-  if (isGuest()) {
+  const guest = isGuest();
+  if (guest) {
     if (!saveGuestFavorite(type, id, true)) return false;
   } else {
     const url =
@@ -338,6 +341,7 @@ async function addFavorite(type: FavoriteKind, id: string): Promise<boolean> {
   }
   markFavoritesChanged();
   noteFavoriteSaved();
+  track('favorite_saved', { kind: type, id, guest });
   return true;
 }
 

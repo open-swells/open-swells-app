@@ -1,6 +1,7 @@
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount } from 'solid-js';
 import { enhanceSummary, type EnhancedSummaryHandle } from '../lib/outlookCharts';
 import { appStore, buildSearchDirectory } from '../store/appStore';
+import { trackSearch } from '../lib/track';
 import { navigate, route } from '../store/router';
 import { foldText } from '../lib/search';
 import { OptionsMenu } from './OptionsMenu';
@@ -43,6 +44,11 @@ export function FavoritesView(props: { active: boolean }) {
     return directory()
       .filter((item) => terms.every((term) => item.key.includes(term)))
       .slice(0, 40);
+  });
+
+  createEffect(() => {
+    if (!searchOpen() || !appStore.catalogLoaded()) return;
+    trackSearch('favorites', searchQuery().trim(), searchMatches().length);
   });
 
   function toggleFilter(type: FilterType) {

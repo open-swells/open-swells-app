@@ -36,6 +36,12 @@ var PagesCSS []byte
 //go:embed units.js
 var UnitsJS []byte
 
+// EventsJS is the first-party analytics beacon (window.osTrack) every page
+// loads through the analytics component; it posts to /api/e.
+//
+//go:embed events.js
+var EventsJS []byte
+
 // ServiceWorkerJS is the offline/cache worker served at /sw.js. The server
 // replaces __OPENSWELLS_SW_VERSION__ with a per-deploy version.
 //

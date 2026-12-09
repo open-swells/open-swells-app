@@ -901,6 +901,9 @@ var pagesCSSURL = fmt.Sprintf("/assets/pages.css?v=%x", sha256.Sum256(webstatic.
 // unitsJSURL is versioned the same way as the theme stylesheet.
 var unitsJSURL = fmt.Sprintf("/assets/units.js?v=%x", sha256.Sum256(webstatic.UnitsJS))[:len("/assets/units.js?v=")+12]
 
+// eventsJSURL is the analytics beacon script's URL, versioned likewise.
+var eventsJSURL = fmt.Sprintf("/assets/events.js?v=%x", sha256.Sum256(webstatic.EventsJS))[:len("/assets/events.js?v=")+12]
+
 // firebaseAuthJSURL is versioned likewise so auth bootstrap updates reach
 // returning visitors immediately instead of waiting on a 1-hour cache.
 var firebaseAuthJSURL = fmt.Sprintf("/assets/firebase-auth.js?v=%x", sha256.Sum256(webstatic.FirebaseAuthJS))[:len("/assets/firebase-auth.js?v=")+12]
@@ -940,6 +943,11 @@ func loadTemplates(templateDir string) *template.Template {
 		"pagescss": func() string { return pagesCSSURL },
 		// unitsjs is the display-units script's URL, versioned likewise
 		"unitsjs": func() string { return unitsJSURL },
+		// eventsjs is the analytics beacon script's URL (analytics.html)
+		"eventsjs": func() string { return eventsJSURL },
+		// analyticson reports whether first-party analytics is recording;
+		// when it is off, pages do not load the beacon script at all
+		"analyticson": func() bool { return analytics != nil },
 		// firebaseauthjs is the Firebase auth bootstrap URL, versioned likewise
 		"firebaseauthjs": func() string { return firebaseAuthJSURL },
 		// pwajs is the service worker / install prompt script's URL
@@ -1282,6 +1290,23 @@ func run() {
 	db := openDatabase(dbPath)
 	defer db.Close()
 
+	// Product analytics are opt-in (ANALYTICS=on), so a self-hosted copy
+	// records nothing unless its operator chooses to. They live in their own
+	// database file, never main.db (see analytics.go).
+	analyticsPath := getenvDefault("ANALYTICS_DB_PATH", filepath.Join(dataDir(), "analytics.db"))
+	if !analyticsEnabled(os.Getenv("ANALYTICS")) {
+		log.Printf("analytics off (set ANALYTICS=on to record first-party analytics)")
+	} else if filepath.Clean(analyticsPath) == filepath.Clean(dbPath) {
+		log.Printf("warning: analytics disabled: ANALYTICS_DB_PATH must not be the user database (%s)", dbPath)
+	} else if adb, err := openAnalyticsDB(analyticsPath); err != nil {
+		log.Printf("warning: analytics disabled: failed to open %s: %v", analyticsPath, err)
+	} else {
+		log.Printf("analytics %s", analyticsPath)
+		analytics = NewAnalyticsRecorder(adb, getenvPositiveInt("ANALYTICS_RETENTION_DAYS", defaultRetentionDays))
+		go analytics.Run(context.Background())
+		defer analytics.Close()
+	}
+
 	stationStore = NewStationStore(db)
 	if err := stationStore.Load(); err != nil {
 		log.Fatalf("failed to load station list: %v", err)
@@ -1404,6 +1429,10 @@ func run() {
 		c.Header("Cache-Control", "public, max-age=3600")
 		c.Data(http.StatusOK, "application/javascript; charset=utf-8", webstatic.UnitsJS)
 	})
+	router.GET("/assets/events.js", staticLimiter.middleware(clientIPKey), func(c *gin.Context) {
+		c.Header("Cache-Control", versionedAssetCacheControl(c.Request.URL.RawQuery, eventsJSURL))
+		c.Data(http.StatusOK, "application/javascript; charset=utf-8", webstatic.EventsJS)
+	})
 	router.GET("/static/*filepath", staticLimiter.middleware(clientIPKey), staticHandler(forecastDir))
 	if err := registerPWARoutes(router, staticLimiter.middleware(clientIPKey)); err != nil {
 		log.Fatalf("Failed to set up PWA routes: %v", err)
@@ -1411,6 +1440,14 @@ func run() {
 	router.GET("/robots.txt", seoIndex.handleRobots)
 	router.GET("/sitemap.xml", seoIndex.handleSitemapIndex)
 	router.GET("/sitemaps/:name", seoIndex.handleSitemap)
+	// Analytics beacons get their own limit and are registered before the
+	// shared public limiter, so beacons never use up a visitor's page budget.
+	eventsLimiter := newKeyedRateLimiter(
+		getenvPositiveInt("EVENTS_RATE_LIMIT_RPM", 60),
+		getenvPositiveInt("EVENTS_RATE_LIMIT_BURST", 30),
+		maxRateEntries,
+	)
+	router.POST("/api/e", eventsLimiter.middleware(clientIPKey), analyticsEventHandler(siteHost(siteURL)))
 	// Dynamic pages and APIs share a per-client ceiling. Expensive and
 	// authenticated routes below have additional, tighter buckets.
 	router.Use(publicLimiter.middleware(clientIPKey))

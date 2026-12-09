@@ -193,6 +193,7 @@
         button.addEventListener('click', async () => {
             if (busy) return;
             busy = true;
+            if (window.osTrack) osTrack('favorite_click', { kind, id, via: 'page' });
             try {
                 // Wait for any in-flight session check / account favorites load
                 // so a click acts on the real account state rather than racing
@@ -236,6 +237,7 @@
                 saved = adding;
                 render();
                 if (adding) window.dispatchEvent(new CustomEvent('openswells:favorite-saved'));
+                if (adding && window.osTrack) osTrack('favorite_saved', { kind, id, guest: !signedIn });
             } finally {
                 busy = false;
             }

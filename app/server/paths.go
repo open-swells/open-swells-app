@@ -9,6 +9,7 @@ package main
 //	    firebase.json         Firebase service account key (optional)
 //	$OPENSWELLS_DATA_DIR (/var/lib/open-swells)
 //	    main.db               SQLite: users, favorites, stations, surf zones
+//	    analytics.db          SQLite: analytics events only (analytics.go)
 //	    forecast/             published by the pipeline, served under /static/
 //	    spot_forecast_history.json.gz
 //

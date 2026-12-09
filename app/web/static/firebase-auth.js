@@ -46,6 +46,7 @@
         .then(() => auth.getRedirectResult())
         .then(result => {
             if (!result || !result.user) return result;
+            if (window.osTrack) window.osTrack('signin_complete', { method: 'redirect' });
             const returnTo = sessionStorage.getItem(returnKey);
             sessionStorage.removeItem(returnKey);
             const current = window.location.pathname + window.location.search + window.location.hash;
@@ -63,11 +64,14 @@
     async function signIn() {
         await redirectReady;
         const provider = new firebase.auth.GoogleAuthProvider();
+        if (window.osTrack) window.osTrack('signin_start', {});
         if (isMobileBrowser() && !localDevelopment) {
             sessionStorage.setItem(returnKey, window.location.pathname + window.location.search + window.location.hash);
             return auth.signInWithRedirect(provider);
         }
-        return auth.signInWithPopup(provider);
+        const result = await auth.signInWithPopup(provider);
+        if (result && result.user && window.osTrack) window.osTrack('signin_complete', { method: 'popup' });
+        return result;
     }
 
     async function authFetch(url, options) {

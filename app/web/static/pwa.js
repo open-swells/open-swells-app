@@ -183,6 +183,7 @@
         bar.appendChild(close);
 
         document.body.appendChild(bar);
+        if (window.osTrack) window.osTrack('pwa_prompt', { kind: actionLabel ? 'install' : 'hint', forced: Boolean(force) });
     }
 
     function runPrompt(rememberDecline) {
@@ -191,6 +192,7 @@
         hide(false);
         prompt.prompt();
         prompt.userChoice.then(function (choice) {
+            if (window.osTrack) window.osTrack('pwa_choice', { outcome: (choice && choice.outcome) || 'unknown' });
             if (rememberDecline && (!choice || choice.outcome !== 'accepted')) set(DISMISSED_KEY, String(Date.now()));
         }).catch(function () {});
     }
@@ -223,6 +225,7 @@
     });
 
     window.addEventListener('appinstalled', function () {
+        if (window.osTrack) window.osTrack('pwa_install', {});
         deferredPrompt = null;
         hide(true);
     });

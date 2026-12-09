@@ -3,6 +3,7 @@ import { createMapEngine, type MapEngineHandle } from '../lib/mapEngine';
 import { foldText } from '../lib/search';
 import { shareOrCopy } from '../lib/share';
 import { appStore } from '../store/appStore';
+import { track, trackSearch } from '../lib/track';
 import { OptionsMenu } from './OptionsMenu';
 import { ViewSwitch } from './ViewSwitch';
 
@@ -30,6 +31,7 @@ export function MapView(props: { active: boolean; onEngineReady?: (engine: MapEn
 
   async function shareView() {
     if (!engine) return;
+    track('share_click', { via: 'map_view' });
     const result = await shareOrCopy(engine.shareUrl(), 'OpenSwells surf map');
     if (result === 'copied') showToast('Link to this view copied');
     else if (result === 'failed') showToast('Could not copy the link');
@@ -75,6 +77,16 @@ export function MapView(props: { active: boolean; onEngineReady?: (engine: MapEn
       .slice(0, SEARCH_RESULT_LIMIT);
   });
 
+  // Analytics: the debounced beacon sends the final query and its match
+  // count once typing pauses (zero-result queries show missing spots). Only
+  // while the search box is open and the catalog has loaded: picking a
+  // result blurs the box, which empties searchResults() and would otherwise
+  // re-report the chosen name as a zero-result search.
+  createEffect(() => {
+    if ((!searchFocused() && !mobileSearchOpen()) || !appStore.catalogLoaded()) return;
+    trackSearch('map', searchTerm().trim(), searchResults().length);
+  });
+
   const showDropdown = () => {
     if (!searchFocused() && !mobileSearchOpen()) return false;
     const term = searchTerm().trim();
@@ -111,6 +123,7 @@ export function MapView(props: { active: boolean; onEngineReady?: (engine: MapEn
   createEffect(() => {
     if (!props.active) return;
     window.toggleFavorite = async (stationId: string) => {
+      track('favorite_click', { kind: 'buoy', id: stationId, via: 'map' });
       const isFav = appStore.userBuoys().includes(stationId);
       if (isFav && !window.confirm('Remove this buoy from your favorites?')) return;
       const ok = await appStore.toggleFavorite('buoy', stationId);
@@ -118,6 +131,7 @@ export function MapView(props: { active: boolean; onEngineReady?: (engine: MapEn
       if (!ok && appStore.user()) window.alert(`Failed to ${isFav ? 'remove' : 'add'} favorite`);
     };
     window.toggleSpotFavorite = async (spotId: string) => {
+      track('favorite_click', { kind: 'spot', id: spotId, via: 'map' });
       const isFav = appStore.userSpots().includes(spotId);
       if (isFav && !window.confirm('Remove this beach from your favorites?')) return;
       const ok = await appStore.toggleFavorite('spot', spotId);
