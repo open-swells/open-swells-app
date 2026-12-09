@@ -202,7 +202,7 @@
                 font-weight: 500;
                 text-decoration: none;
             }
-            .w-brand span.mark { color: var(--w-accent); }
+            .w-brand .mark { width: 14px; height: 14px; flex: none; color: var(--w-accent); }
             .w-brand:hover { color: var(--w-text); }
             .w-cta {
                 color: var(--w-accent-soft);
@@ -278,7 +278,7 @@
             <div class="w-empty">Forecast data is currently updating for {{.SpotName}}.</div>
             {{end}}
             <footer class="w-foot">
-                <a class="w-brand" href="{{.SpotURL}}" target="_blank" rel="noopener"><span class="mark">◒</span> OpenSwells</a>
+                <a class="w-brand" href="{{.SpotURL}}" target="_blank" rel="noopener"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 20c4 0 4-4 8-4s4 4 8 4 4-4 8-4" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/></svg> OpenSwells</a>
                 <a class="w-cta" href="{{.SpotURL}}" target="_blank" rel="noopener">Full 16-day forecast →</a>
             </footer>
         </article>

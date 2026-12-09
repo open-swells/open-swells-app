@@ -9,24 +9,24 @@
         <link rel="stylesheet" href="{{themecss}}">
         <style>
             body { min-height: 100vh; line-height: 1.65; font-size: 14px; }
-            header.site { border-bottom: 1px solid #2f3137; }
-            .site-inner {
+            /* Site header: shared with the about and research pages. */
+            .brand-mark { width: 18px; height: 18px; flex: none; }
+            .site-header {
+                position: sticky; top: 0; z-index: 40;
+                border-bottom: 1px solid var(--line); background: var(--bg);
+            }
+            .site-header-inner {
                 max-width: 820px; margin: 0 auto; padding: 0 24px; height: 56px;
-                display: flex; align-items: center; justify-content: space-between; gap: 16px;
+                display: flex; align-items: center; justify-content: space-between; gap: 12px;
             }
-            .site-inner a.logo {
-                display: flex; align-items: center; gap: 8px;
-                color: #fff; font-size: 14px; font-weight: 600; text-decoration: none;
+            .site-logo { display: inline-flex; align-items: center; gap: 8px; color: #fff; font-size: 14px; font-weight: 600; }
+            .site-logo:hover { color: #fff; text-decoration: none; }
+            .site-nav { display: flex; align-items: center; gap: 4px; }
+            .nav-link {
+                height: 32px; display: inline-flex; align-items: center; padding: 0 10px;
+                font-size: 13px; color: var(--text-2); transition: color 120ms ease;
             }
-            .site-inner a.logo span { color: #3b82f6; }
-            .nav-actions { display: flex; align-items: center; gap: 10px; }
-            .back-link {
-                height: 30px; display: inline-flex; align-items: center; padding: 0 10px;
-                border: 1px solid #43454c; background: #1f2026; color: #d5d7dc;
-                font-size: 12px; text-decoration: none;
-            }
-            .back-link:hover { background: #292a30; color: #fff; }
-            header.site { position: sticky; top: 0; z-index: 40; background: var(--bg, #0e0f12); }
+            .nav-link:hover, .nav-link[aria-current="page"] { color: #fff; text-decoration: none; }
             main { padding: 40px 24px 80px; }
             /* Content keeps its original centered 820px column; the section
                menu lives in the left gutter beside it. */
@@ -43,20 +43,20 @@
                 position: sticky; top: 80px;
                 display: flex; flex-direction: column; gap: 2px;
             }
+            /* Section menu: flat rows, the current one a step lighter. */
             .dev-nav a {
-                display: block; padding: 8px 10px;
-                border-left: 2px solid transparent;
-                color: #a6aab2; font-size: 13px; font-weight: 500;
+                display: flex; align-items: center; height: var(--control-h); padding: 0 10px;
+                border-radius: var(--radius-control);
+                color: var(--text-2); font-size: 13px; font-weight: 500;
+                transition: background 120ms ease, color 120ms ease;
             }
-            .dev-nav a:hover { color: #fff; background: #17181b; text-decoration: none; }
-            .dev-nav a[aria-current] {
-                color: #fff; background: #17181b; border-left-color: #3b82f6;
-            }
+            .dev-nav a:hover { color: #fff; background: var(--hover-tint); text-decoration: none; }
+            .dev-nav a[aria-current] { color: #fff; background: var(--seg-active); }
             html { scroll-behavior: smooth; }
             @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
             .dev-section { scroll-margin-top: 80px; }
             .dev-section + .dev-section {
-                margin-top: 56px; padding-top: 40px; border-top: 1px solid #2f3137;
+                margin-top: 56px; padding-top: 40px; border-top: 1px solid var(--line);
             }
             .section-title {
                 margin: 0 0 4px; font-size: 22px; font-weight: 600;
@@ -77,23 +77,23 @@
             /* Phones: title, then a pinned two-tab bar under the header. */
             @media (max-width: 760px) {
                 main { padding: 24px 16px 64px; }
-                .site-inner { padding: 0 16px; }
+                .site-header-inner { padding: 0 16px; }
+                .nav-hide-sm { display: none; }
                 .dev-layout {
                     grid-template-columns: minmax(0, 1fr);
                     grid-template-areas: "intro" "nav" "content";
                 }
+                /* Pinned under the header as a two-segment switcher. */
                 .dev-nav {
                     top: 57px; z-index: 20; width: auto;
                     flex-direction: row; gap: 0;
-                    margin: 0 -16px 24px; padding: 0 16px;
-                    background: var(--bg, #0e0f12); border-bottom: 1px solid #2f3137;
+                    margin: 0 -16px 24px; padding: 8px 16px;
+                    background: var(--bg); border-bottom: 1px solid var(--line);
                 }
-                .dev-nav a {
-                    flex: 1; text-align: center; padding: 12px 8px;
-                    border-left: 0; border-bottom: 2px solid transparent;
-                }
-                .dev-nav a:hover, .dev-nav a[aria-current] { background: transparent; }
-                .dev-nav a[aria-current] { border-bottom-color: #3b82f6; }
+                .dev-nav a { flex: 1; justify-content: center; background: var(--track); border-radius: 0; }
+                .dev-nav a:first-child { border-radius: var(--radius-control) 0 0 var(--radius-control); }
+                .dev-nav a:last-child { border-radius: 0 var(--radius-control) var(--radius-control) 0; }
+                .dev-nav a[aria-current] { background: var(--seg-active); }
                 .dev-section { scroll-margin-top: 112px; }
                 .section-title { font-size: 20px; }
                 h1 { font-size: 22px; }
@@ -105,7 +105,7 @@
                 .params-table { min-width: 520px; }
                 /* Endpoint rows stack: path on top, description below. */
                 .endpoints thead { display: none; }
-                .endpoints tr { display: block; padding: 10px 0; border-bottom: 1px solid #2f3137; }
+                .endpoints tr { display: block; padding: 10px 0; border-bottom: 1px solid var(--line); }
                 .endpoints td { display: block; padding: 0; border: 0; }
                 .endpoints td + td { margin-top: 6px; }
                 .endpoints td:first-child { white-space: normal; }
@@ -119,17 +119,18 @@
             a:hover { color: #fff; text-decoration: underline; }
             code {
                 font-family: var(--font-mono); font-size: 12px;
-                background: #17181b; border: 1px solid #2f3137;
-                padding: 1px 5px; color: #bfdbfe;
+                background: var(--btn-bg); padding: 1px 5px;
+                border-radius: var(--radius-inner); color: var(--btn-text);
             }
             pre {
                 margin: 10px 0 0; padding: 12px 14px; overflow-x: auto;
-                background: #17181b; border: 1px solid #2f3137;
-                font-family: var(--font-mono); font-size: 12px; line-height: 1.5; color: #d5d7dc;
+                background: var(--panel); border-radius: var(--radius-control);
+                font-family: var(--font-mono); font-size: 12px; line-height: 1.5; color: var(--text-1);
             }
+            /* Flat grey panel with no border, like the about page. */
             .panel {
                 margin-top: 14px; padding: 16px 18px;
-                background: #17181b; border: 1px solid #2f3137;
+                background: var(--panel); border-radius: var(--radius-float);
             }
             .builder-grid {
                 display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
@@ -141,68 +142,80 @@
                 text-transform: uppercase; letter-spacing: 0.05em; color: #a6aab2;
             }
             .field input, .field select {
-                height: 34px; padding: 0 10px;
-                background: var(--btn-bg); color: #edeef1;
-                border: 1px solid var(--edge); border-radius: var(--radius-control); font-size: 13px;
+                height: var(--control-h); padding: 0 10px;
+                background: var(--btn-bg); color: var(--btn-text);
+                border: 1px solid var(--btn-border); border-radius: var(--radius-control);
+                box-shadow: var(--btn-shadow); font-size: 12px; font-weight: 500;
+                transition: background 120ms ease, border-color 120ms ease;
             }
+            .field input::placeholder { color: var(--text-3); }
+            .field input:hover, .field select:hover { background: var(--btn-bg-hover); }
+            .field input:focus, .field select:focus { outline: none; border-color: var(--accent-bright); }
+            .field input::-webkit-search-cancel-button { filter: invert(.6); }
+            .field select {
+                appearance: none; -webkit-appearance: none; cursor: pointer;
+                padding-right: 28px;
+                background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a6aab2' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+                background-repeat: no-repeat; background-position: right 9px center; background-size: 12px;
+            }
+            .field select option { background: var(--panel); color: var(--text); }
             .spot-results {
-                position: absolute; top: 100%; left: 0; right: 0; z-index: 30;
-                max-height: 220px; overflow-y: auto;
-                background: #1b1c20; border: 1px solid #43454c;
-                box-shadow: 0 12px 28px rgba(0, 0, 0, .5);
+                position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 30;
+                max-height: 240px; overflow-y: auto; padding: 4px;
+                background: var(--raised); border: 1px solid var(--edge);
+                border-radius: var(--radius-float); box-shadow: var(--shadow-pop);
             }
             .spot-results[hidden] { display: none; }
             .spot-result {
                 display: flex; justify-content: space-between; gap: 8px;
-                width: 100%; padding: 7px 10px; text-align: left;
-                background: transparent; border: 0; border-bottom: 1px solid #2f3137;
-                color: #edeef1; font-size: 12px; cursor: pointer;
+                width: 100%; padding: 6px 8px; text-align: left;
+                background: transparent; border: 0; border-radius: var(--radius-inner);
+                color: var(--text); font-size: 12px; cursor: pointer;
             }
-            .spot-result:hover { background: #292a30; }
-            .spot-result .reg { color: #8b9099; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+            .spot-result:hover { background: var(--hover-tint); }
+            .spot-result .reg { color: var(--text-3); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
             .preview-wrap {
                 margin-top: 16px; padding: 14px;
-                background: #0e0f12; border: 1px dashed #2f3137;
+                background: var(--bg); border-radius: var(--radius-control);
                 display: flex; justify-content: center;
             }
             .preview-wrap.light-bg { background: #eef1f5; }
             .code-box {
                 margin-top: 12px; width: 100%; padding: 10px 12px;
-                background: #0e0f12; color: #bfdbfe; border: 1px solid #2f3137;
+                background: var(--bg); color: var(--accent-soft); border: 0;
+                border-radius: var(--radius-control);
                 font-family: var(--font-mono); font-size: 11px; line-height: 1.5; resize: none;
             }
             .btn-row { display: flex; align-items: center; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
-            .btn {
-                height: var(--control-h); padding: 0 11px; border: 1px solid var(--btn-border);
-                background: var(--btn-bg); color: var(--text-1); font-size: 12px; font-weight: 500;
-                border-radius: var(--radius-control); box-shadow: var(--btn-shadow); cursor: pointer;
-                transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
-            }
-            .btn:hover { background: var(--btn-bg-hover); border-color: var(--btn-border-hover); color: #fff; }
-            .btn.copied { color: var(--positive); }
+            .button.copied { color: var(--positive); }
             table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 12px; }
-            th, td { padding: 8px 10px; border-bottom: 1px solid #2f3137; text-align: left; vertical-align: top; }
+            th, td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
             th {
                 font-family: var(--font-mono); font-size: 10px; font-weight: 600;
                 text-transform: uppercase; letter-spacing: 0.05em; color: #8b9099;
-                border-bottom-color: #43454c;
+                border-bottom-color: var(--line-strong);
             }
             td { color: #b7bac1; }
             .method {
-                display: inline-block; padding: 1px 5px; border-radius: 2px;
+                display: inline-block; padding: 1px 5px; border-radius: var(--radius-inner);
                 font-family: var(--font-mono); font-size: 10px; font-weight: 600;
-                background: #192a22; color: #6fcf97; border: 1px solid #2d5540;
+                background: rgba(111, 207, 151, .12); color: #6fcf97;
             }
         </style>
     </head>
     <body>
-        <header class="site">
-            <div class="site-inner">
-                <a href="/" class="logo"><span>◒</span> OpenSwells</a>
-                <div class="nav-actions">
-                    <a href="/about" class="back-link">About</a>
-                    <a href="/map" class="back-link">Open map →</a>
-                </div>
+        <header class="site-header">
+            <div class="site-header-inner">
+                <a href="/" class="site-logo">
+                    <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 20c4 0 4-4 8-4s4 4 8 4 4-4 8-4" fill="none" stroke="#3b82f6" stroke-width="3.5" stroke-linecap="round"/></svg>
+                    OpenSwells
+                </a>
+                <nav class="site-nav" aria-label="Primary">
+                    <a href="/map" class="nav-link">Map</a>
+                    <a href="/surf-forecasts" class="nav-link nav-hide-sm">Spots</a>
+                    <a href="/research" class="nav-link">Research</a>
+                    <a href="/about" class="nav-link">About</a>
+                </nav>
             </div>
         </header>
         <main>
@@ -262,7 +275,7 @@
 
                 <textarea class="code-box" rows="3" readonly aria-label="Embed HTML snippet" data-wb-code></textarea>
                 <div class="btn-row">
-                    <button type="button" class="btn" data-wb-copy>Copy embed code</button>
+                    <button type="button" class="button" data-wb-copy>Copy embed code</button>
                     <a data-wb-open href="/surf-spots/{{.ExampleSpotID}}">View full spot page →</a>
                 </div>
             </div>
