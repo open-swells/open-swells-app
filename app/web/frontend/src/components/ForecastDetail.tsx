@@ -1,6 +1,7 @@
 import { Show, createEffect, createSignal } from 'solid-js';
 import type { BuoyDetailResponse, SpotDetailResponse } from '../types';
 import { createForecastClock } from '../lib/forecastClock';
+import { canNativeShare, shareOrCopy, withViewParams } from '../lib/share';
 import { appStore } from '../store/appStore';
 import { ForecastChart } from './ForecastChart';
 import { OptionsMenu } from './OptionsMenu';
@@ -46,6 +47,7 @@ export function ForecastDetail(props: {
   const [loading, setLoading] = createSignal(true);
   const [error, setError] = createSignal<string | null>(null);
   const [copied, setCopied] = createSignal(false);
+  let rootRef!: HTMLDivElement;
 
   createEffect(() => {
     const kind = props.kind;
@@ -111,17 +113,26 @@ export function ForecastDetail(props: {
     await appStore.toggleFavorite(props.kind, props.id);
   }
 
+  // The shared link keeps the model and the forecast day the viewer has
+  // selected (not the first day, which the page opens on anyway).
+  function activeDay(): string | null {
+    const cards = rootRef?.querySelectorAll<HTMLElement>('.forecastcard[data-date]');
+    const selected = rootRef?.querySelector<HTMLElement>('.forecastcard.selectedforecast[data-date]');
+    return selected && cards && selected !== cards[0] ? selected.dataset.date || null : null;
+  }
+
   async function handleCopyShare() {
     const d = data();
     if (!d?.shareUrl) return;
-    try {
-      await navigator.clipboard.writeText(d.shareUrl);
+    const model = new URLSearchParams(window.location.search).get('model');
+    const url = withViewParams(d.shareUrl, { model, day: activeDay() });
+    const result = await shareOrCopy(url, d.name);
+    if (result === 'copied') {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1600);
-    } catch {
-      /* clipboard unavailable */
     }
   }
+  const shareLabel = canNativeShare() ? 'Share' : 'Copy link';
 
   // Reactive unit formatters (depend on appStore.unitSystem())
   const fmtHeight = (ft: string) => {
@@ -158,7 +169,7 @@ export function ForecastDetail(props: {
   };
 
   return (
-    <div class="forecast-detail-scroll flex-1 overflow-y-auto bg-[#0e0f12] text-[#edeef1]">
+    <div ref={rootRef} class="forecast-detail-scroll flex-1 overflow-y-auto bg-[#0e0f12] text-[#edeef1]">
       <Show when={loading()}>
         <div class="flex items-center justify-center h-full min-h-[260px] text-xs text-[#a6aab2]">
           Loading forecast...
@@ -226,8 +237,8 @@ export function ForecastDetail(props: {
                     type="button"
                     class="page-header-action page-open-button"
                     onClick={handleCopyShare}
-                    title={copied() ? 'Link copied' : 'Copy link'}
-                    aria-label={copied() ? 'Link copied' : 'Copy link'}
+                    title={copied() ? 'Link copied' : shareLabel}
+                    aria-label={copied() ? 'Link copied' : shareLabel}
                   >
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                       <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
