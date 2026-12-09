@@ -648,7 +648,7 @@
         const list = document.getElementById('spotSearchResults');
         if (!input || !list) return;
         const LIMIT = 8;
-        let spots = null, loading = null, matches = [], active = -1;
+        let spots = null, loading = null, matches = [], active = -1, blurTimer = 0;
 
         const escapeHTML = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
         const fold = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -679,6 +679,7 @@
         }
 
         function open(on) {
+            clearTimeout(blurTimer);
             list.hidden = !on;
             input.setAttribute('aria-expanded', String(on));
             if (!on) setActive(-1);
@@ -734,7 +735,12 @@
                 if (!list.hidden) { e.preventDefault(); open(false); } else input.blur();
             }
         });
-        input.addEventListener('blur', () => setTimeout(() => open(false), 120));
+        input.addEventListener('blur', () => {
+            clearTimeout(blurTimer);
+            blurTimer = setTimeout(() => {
+                if (!searchRoot || !searchRoot.contains(document.activeElement)) open(false);
+            }, 120);
+        });
         list.addEventListener('mousedown', e => e.preventDefault()); // keep focus so the click lands
 
         // Near me: the closest spots with their surf now, in the same list.
