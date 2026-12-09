@@ -96,11 +96,9 @@ export function MapView(props: { active: boolean; onEngineReady?: (engine: MapEn
     appStore.loadCatalog();
 
     // Wire popup favorite buttons to shared store
+    // Signed-out visitors save to this device (see appStore), so a star
+    // click always saves rather than detouring through sign-in.
     window.toggleFavorite = async (stationId: string) => {
-      if (!appStore.user()) {
-        appStore.setSignInModalOpen(true);
-        return;
-      }
       const isFav = appStore.userBuoys().includes(stationId);
       if (isFav && !window.confirm('Remove this buoy from your favorites?')) return;
       const ok = await appStore.toggleFavorite('buoy', stationId);
@@ -108,10 +106,6 @@ export function MapView(props: { active: boolean; onEngineReady?: (engine: MapEn
     };
 
     window.toggleSpotFavorite = async (spotId: string) => {
-      if (!appStore.user()) {
-        appStore.setSignInModalOpen(true);
-        return;
-      }
       const isFav = appStore.userSpots().includes(spotId);
       if (isFav && !window.confirm('Remove this beach from your favorites?')) return;
       const ok = await appStore.toggleFavorite('spot', spotId);

@@ -1,4 +1,4 @@
-import { createSignal } from 'solid-js';
+import { batch, createSignal } from 'solid-js';
 import type {
   BuoyItem,
   ForecastModelInfo,
@@ -10,6 +10,16 @@ import type {
   UnitSystem,
 } from '../types';
 import { navigate } from './router';
+import {
+  GUEST_FAVORITES_KEY,
+  clearGuestFavorites,
+  guestFavoriteCount,
+  guestSummaryQuery,
+  readGuestFavorites,
+  withGuestFavorite,
+  writeGuestFavorites,
+  type FavoriteKind,
+} from '../lib/guestFavorites';
 
 // --- Auth ---
 const [user, setUser] = createSignal<FirebaseUser | null>(null);
@@ -114,8 +124,12 @@ function setForecastModel(id: string) {
   if (id !== 'noaa') url.searchParams.set('model', id);
   else url.searchParams.delete('model');
   window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
-  setSummaryDirty(true);
-  void loadFavoritesSummary(true);
+  // Batched so the Favorites view's dirty-tracking effect runs after this
+  // forced load has started, and joins it instead of racing it.
+  batch(() => {
+    setSummaryDirty(true);
+    void loadFavoritesSummary(true);
+  });
 }
 
 const [summaryHtml, setSummaryHtml] = createSignal<string>('');
@@ -132,13 +146,57 @@ async function authFetch(url: string, options: RequestInit = {}): Promise<Respon
   return window.openSwellsAuth.authFetch(url, options);
 }
 
+// Signed out (or on a server without sign-in), favorites live in this
+// browser's localStorage; see lib/guestFavorites.ts.
+const isGuest = () => !user() || !authEnabled();
+
+function loadGuestFavorites() {
+  const favs = readGuestFavorites();
+  setUserBuoys(favs.buoys);
+  setUserSpots(favs.spots);
+  setFavoritesLoaded(true);
+}
+
+function noteFavoriteSaved() {
+  // Lets the install prompt (static/pwa.js) know the visitor saved something.
+  try {
+    window.dispatchEvent(new CustomEvent('openswells:favorite-saved'));
+  } catch {
+    /* ignore */
+  }
+}
+
+// Set while guest favorites are being copied into a newly signed-in account,
+// so account reads wait for the merged list.
+let mergeInFlight: Promise<void> | null = null;
+
+async function mergeGuestFavorites(): Promise<void> {
+  const local = readGuestFavorites();
+  if (!guestFavoriteCount(local)) return;
+  try {
+    const res = await authFetch('/api/favorites', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(local),
+    });
+    if (!res.ok) throw new Error(`Merge failed: ${res.status}`);
+    // Only clear the device copy once the account has it.
+    clearGuestFavorites();
+    const data = (await res.json()) as { buoys?: string[]; spots?: string[] };
+    setUserBuoys(data.buoys || []);
+    setUserSpots(data.spots || []);
+  } catch (err) {
+    // Keep the local copy; the next sign-in retries.
+    console.error('Error merging saved favorites into account:', err);
+  }
+}
+
 async function loadUserFavorites(): Promise<void> {
-  if (!user() || !authEnabled()) {
-    setUserBuoys([]);
-    setUserSpots([]);
-    setFavoritesLoaded(true);
+  if (isGuest()) {
+    loadGuestFavorites();
     return;
   }
+  if (mergeInFlight) await mergeInFlight;
   try {
     const res = await authFetch('/api/favorites');
     if (!res.ok) throw new Error('Failed to load user favorites');
@@ -155,7 +213,11 @@ async function loadUserFavorites(): Promise<void> {
 }
 
 async function loadFavoritesSummary(force = false): Promise<void> {
-  if (!user() || !authEnabled()) {
+  const guest = isGuest();
+  if (guest && !userBuoys().length && !userSpots().length) {
+    // Nothing saved on this device: the view shows its own empty state.
+    summaryToken++;
+    summaryInFlight = null;
     setSummaryHtml('');
     setSummaryLoading(false);
     setSummaryError(false);
@@ -173,15 +235,24 @@ async function loadFavoritesSummary(force = false): Promise<void> {
   const task = (async () => {
     try {
       const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
-      const [favRes, sumRes] = await Promise.all([
-        authFetch('/api/favorites'),
-        authFetch(
-          `/forecast-summary?detailed=1&tz=${encodeURIComponent(tz)}&model=${encodeURIComponent(model)}`,
-        ),
-      ]);
-      if (!favRes.ok || !sumRes.ok) throw new Error('Favorites request failed');
-      const data = (await favRes.json()) as { buoys?: string[]; spots?: string[] };
-      const html = await sumRes.text();
+      const params = `detailed=1&tz=${encodeURIComponent(tz)}&model=${encodeURIComponent(model)}`;
+      let data: { buoys?: string[]; spots?: string[] };
+      let html: string;
+      if (guest) {
+        data = { buoys: userBuoys(), spots: userSpots() };
+        const sumRes = await fetch(`/forecast-summary/guest?${guestSummaryQuery({ buoys: data.buoys!, spots: data.spots! })}&${params}`);
+        if (!sumRes.ok) throw new Error('Favorites request failed');
+        html = await sumRes.text();
+      } else {
+        if (mergeInFlight) await mergeInFlight;
+        const [favRes, sumRes] = await Promise.all([
+          authFetch('/api/favorites'),
+          authFetch(`/forecast-summary?${params}`),
+        ]);
+        if (!favRes.ok || !sumRes.ok) throw new Error('Favorites request failed');
+        data = (await favRes.json()) as { buoys?: string[]; spots?: string[] };
+        html = await sumRes.text();
+      }
       // A newer request (e.g. a model switch) owns the summary now.
       if (token !== summaryToken) return;
       setUserBuoys(data.buoys || []);
@@ -206,51 +277,64 @@ async function loadFavoritesSummary(force = false): Promise<void> {
   return task;
 }
 
-async function addFavorite(type: 'buoy' | 'spot', id: string): Promise<boolean> {
-  if (!user()) {
-    setSignInModalOpen(true);
+function saveGuestFavorite(type: FavoriteKind, id: string, saved: boolean): boolean {
+  const next = withGuestFavorite(readGuestFavorites(), type, id, saved);
+  if (!next) {
+    window.alert('Favorites are limited to 50 locations.');
     return false;
   }
-  const url =
-    type === 'buoy'
-      ? `/api/favorites/${encodeURIComponent(id)}`
-      : `/api/spot-favorites/${encodeURIComponent(id)}`;
-  const res = await authFetch(url, { method: 'POST' });
-  if (!res.ok) return false;
-  if (type === 'buoy') {
-    if (!userBuoys().includes(id)) setUserBuoys([...userBuoys(), id]);
+  if (!writeGuestFavorites(next)) {
+    // Storage is blocked (e.g. some private modes): an account still works.
+    if (authEnabled()) setSignInModalOpen(true);
+    return false;
+  }
+  setUserBuoys(next.buoys);
+  setUserSpots(next.spots);
+  return true;
+}
+
+async function addFavorite(type: FavoriteKind, id: string): Promise<boolean> {
+  if (isGuest()) {
+    if (!saveGuestFavorite(type, id, true)) return false;
   } else {
-    if (!userSpots().includes(id)) setUserSpots([...userSpots(), id]);
+    const url =
+      type === 'buoy'
+        ? `/api/favorites/${encodeURIComponent(id)}`
+        : `/api/spot-favorites/${encodeURIComponent(id)}`;
+    const res = await authFetch(url, { method: 'POST' });
+    if (!res.ok) return false;
+    if (type === 'buoy') {
+      if (!userBuoys().includes(id)) setUserBuoys([...userBuoys(), id]);
+    } else {
+      if (!userSpots().includes(id)) setUserSpots([...userSpots(), id]);
+    }
+  }
+  setSummaryDirty(true);
+  noteFavoriteSaved();
+  return true;
+}
+
+async function removeFavorite(type: FavoriteKind, id: string): Promise<boolean> {
+  if (isGuest()) {
+    if (!saveGuestFavorite(type, id, false)) return false;
+  } else {
+    const url =
+      type === 'buoy'
+        ? `/api/favorites/${encodeURIComponent(id)}`
+        : `/api/spot-favorites/${encodeURIComponent(id)}`;
+    const res = await authFetch(url, { method: 'DELETE' });
+    if (!res.ok) return false;
+    if (type === 'buoy') {
+      setUserBuoys(userBuoys().filter((b) => b !== id));
+    } else {
+      setUserSpots(userSpots().filter((s) => s !== id));
+    }
   }
   setSummaryDirty(true);
   return true;
 }
 
-async function removeFavorite(type: 'buoy' | 'spot', id: string): Promise<boolean> {
-  if (!user()) {
-    setSignInModalOpen(true);
-    return false;
-  }
-  const url =
-    type === 'buoy'
-      ? `/api/favorites/${encodeURIComponent(id)}`
-      : `/api/spot-favorites/${encodeURIComponent(id)}`;
-  const res = await authFetch(url, { method: 'DELETE' });
-  if (!res.ok) return false;
-  if (type === 'buoy') {
-    setUserBuoys(userBuoys().filter((b) => b !== id));
-  } else {
-    setUserSpots(userSpots().filter((s) => s !== id));
-  }
-  setSummaryDirty(true);
-  return true;
-}
-
-async function toggleFavorite(type: 'buoy' | 'spot', id: string): Promise<boolean> {
-  if (!user()) {
-    setSignInModalOpen(true);
-    return false;
-  }
+async function toggleFavorite(type: FavoriteKind, id: string): Promise<boolean> {
   const isFav = type === 'buoy' ? userBuoys().includes(id) : userSpots().includes(id);
   return isFav ? removeFavorite(type, id) : addFavorite(type, id);
 }
@@ -272,6 +356,12 @@ function openForecast(stationId: string, stationName = '', initialDay?: string |
 
 function openSpot(spotId: string, spotName = '', initialDay?: string | null) {
   if (!spotId) return;
+  try {
+    // Counts toward showing the install prompt (static/pwa.js).
+    window.dispatchEvent(new CustomEvent('openswells:spot-viewed', { detail: { id: spotId } }));
+  } catch {
+    /* ignore */
+  }
   setModalForecast({
     kind: 'spot',
     id: spotId,
@@ -323,8 +413,8 @@ async function signIn() {
 async function signOut() {
   if (!window.openSwellsAuth) return;
   await window.openSwellsAuth.signOut();
-  setUserBuoys([]);
-  setUserSpots([]);
+  // Account favorites stay with the account; the device list starts empty.
+  loadGuestFavorites();
   setSummaryHtml('');
   setSummaryDirty(true);
 }
@@ -356,6 +446,14 @@ function initAppStore() {
   // Bind Firebase auth listener
   if (window.openSwellsAuth?.auth) {
     window.openSwellsAuth.auth.onAuthStateChanged(async (nextUser) => {
+      if (nextUser && authEnabled()) {
+        // Fold anything saved while signed out into the account first.
+        const merge = mergeGuestFavorites();
+        mergeInFlight = merge;
+        void merge.finally(() => {
+          if (mergeInFlight === merge) mergeInFlight = null;
+        });
+      }
       setUser(nextUser);
       setAuthReady(true);
       setSignInModalOpen(false);
@@ -363,16 +461,21 @@ function initAppStore() {
       if (nextUser) {
         await loadUserFavorites();
       } else {
-        setUserBuoys([]);
-        setUserSpots([]);
         setSummaryHtml('');
-        setFavoritesLoaded(true);
+        loadGuestFavorites();
       }
     });
   } else {
     setAuthReady(true);
-    setFavoritesLoaded(true);
+    loadGuestFavorites();
   }
+
+  // Another tab (or a spot page) changed the device's favorites.
+  window.addEventListener('storage', (e: StorageEvent) => {
+    if (e.key !== GUEST_FAVORITES_KEY || !isGuest() || !authReady()) return;
+    loadGuestFavorites();
+    setSummaryDirty(true);
+  });
 }
 
 export const appStore = {
@@ -398,6 +501,7 @@ export const appStore = {
   catalogError,
   loadCatalog,
 
+  isGuest,
   userBuoys,
   userSpots,
   favoritesLoaded,
