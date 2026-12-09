@@ -180,7 +180,7 @@ func cardDay(spot Spot, day string, now time.Time) (string, time.Time) {
 	if !date.After(start) || date.After(start.AddDate(0, 0, 16)) {
 		return "", now
 	}
-	return day, date.Add(12 * time.Hour)
+	return day, time.Date(date.Year(), date.Month(), date.Day(), 12, 0, 0, 0, loc)
 }
 
 // spotCardInfo is what a spot card says and draws: the panel, the swells
@@ -219,7 +219,7 @@ func spotCardContent(staticDir string, spot Spot, day string, now time.Time) spo
 				continue
 			}
 			date, _ := time.ParseInLocation("2006-01-02", day, loc)
-			info.Day, info.At = day, date.Add(12*time.Hour)
+			info.Day, info.At = day, time.Date(date.Year(), date.Month(), date.Day(), 12, 0, 0, 0, loc)
 			info.Panel.Label = strings.ToUpper(date.Format("Mon, Jan 2"))
 			info.Panel.Big, info.Panel.Rating = surfFeet(d.WaveHeight), d.Condition
 			if c, ok := conditionNearTime(conditions, info.At); ok && c.HasWind {
@@ -236,8 +236,11 @@ func spotCardContent(staticDir string, spot Spot, day string, now time.Time) spo
 		info.Panel.Label = "SURF NOW"
 		info.Panel.Big, info.Panel.Rating = surfFeet(snap.Surf), snap.Rating
 		if mph, err := strconv.ParseFloat(snap.WindMph, 64); err == nil {
-			dir, _ := strconv.ParseFloat(snap.WindDir, 64)
-			info.Panel.Lines = append(info.Panel.Lines, windLine(mph, dir))
+			if dir, err := strconv.ParseFloat(snap.WindDir, 64); err == nil {
+				info.Panel.Lines = append(info.Panel.Lines, windLine(mph, dir))
+			} else {
+				info.Panel.Lines = append(info.Panel.Lines, fmt.Sprintf("Wind %.0f mph", mph))
+			}
 		}
 	}
 	if report, ok := spotReport(staticDir, spot, forecastData); ok {

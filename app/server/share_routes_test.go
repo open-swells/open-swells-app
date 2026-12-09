@@ -160,6 +160,20 @@ func TestCardDay(t *testing.T) {
 			t.Errorf("cardDay(%q) shows %v, want the spot's midday", day, at)
 		}
 	}
+	// DST spring-forward and fall-back days still target local 12:00 midday.
+	dstSpot := Spot{ID: "ca", Lat: 33.1, Lon: -117.3, TimeZone: "America/Los_Angeles"}
+	for _, tc := range []struct {
+		now time.Time
+		day string
+	}{
+		{time.Date(2026, 3, 7, 20, 0, 0, 0, time.UTC), "2026-03-08"},
+		{time.Date(2026, 10, 31, 20, 0, 0, 0, time.UTC), "2026-11-01"},
+	} {
+		got, at := cardDay(dstSpot, tc.day, tc.now)
+		if got != tc.day || at.In(spotLocation(dstSpot)).Hour() != 12 {
+			t.Errorf("DST cardDay(%q) = (%q, %v), want local 12:00", tc.day, got, at.In(spotLocation(dstSpot)))
+		}
+	}
 	if p := SpotCardPath("", "waimea-bay", "2026-12-09"); p != "/surf-spots/waimea-bay/card.jpg?day=2026-12-09" {
 		t.Errorf("SpotCardPath = %q", p)
 	}
