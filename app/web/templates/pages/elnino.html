@@ -1,16 +1,17 @@
 {{/* El Niño tracker (/el-nino). Takes ENSOPageData. The charts are drawn
      in the browser from .Charts at the width they get; everything else
-     is in the markup. */}}
+     is in the markup. The site header and footer match the about,
+     research and developers pages. */}}
 <!DOCTYPE html>
 <html lang="en" class="dark">
     <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
 {{template "seometa" .SEO}}
+        <meta name="theme-color" content="#0e0f12">
         {{template "analytics"}}
-        <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+        <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
         <link rel="stylesheet" href="{{themecss}}">
-        <script src="{{unitsjs}}"></script>
         <style>
             :root {
                 /* Categorical series, in fixed order (validated on --panel). */
@@ -24,425 +25,562 @@
                 --cool: #338ced;
                 --neutral: #4b4e56;
             }
-            body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font-sans); }
-            a { color: inherit; }
-            .crumbs { margin-bottom: 12px; color: var(--text-3); font-size: 11px; }
-            .crumbs a { color: var(--text-2); text-decoration: underline; text-underline-offset: 2px; }
-            .enso-header { padding-bottom: 14px; border-bottom: 1px solid var(--line); }
-            .enso-header h1 { margin: 0; font-size: 22px; font-weight: 600; color: #fff; }
-            .enso-header .station-meta { margin-top: 6px; }
+            body { min-height: 100vh; display: flex; flex-direction: column; line-height: 1.72; font-size: 15px; }
 
-            .status { display: grid; grid-template-columns: auto 1fr; gap: 16px; align-items: start; margin-top: 16px; padding: 14px 16px; border: 1px solid var(--line); background: var(--panel); }
+            /* Site header: shared with the about, research and developers pages. */
+            .brand-mark { width: 18px; height: 18px; flex: none; }
+            .site-header { border-bottom: 1px solid var(--line); background: var(--bg); }
+            .site-header-inner {
+                max-width: 860px; margin: 0 auto; padding: 0 24px; height: 56px;
+                display: flex; align-items: center; justify-content: space-between; gap: 12px;
+            }
+            .site-logo { display: inline-flex; align-items: center; gap: 8px; color: #fff; font-size: 14px; font-weight: 600; }
+            .site-nav { display: flex; align-items: center; gap: 4px; }
+            .nav-link {
+                height: 32px; display: inline-flex; align-items: center; padding: 0 10px;
+                font-size: 13px; color: var(--text-2); transition: color 120ms ease;
+            }
+            .nav-link:hover, .nav-link[aria-current="page"] { color: #fff; }
+            /* Five links: on narrow phones the wave mark stands in for the wordmark. */
+            @media (max-width: 420px) {
+                .site-logo-text { display: none; }
+                .site-nav { gap: 0; }
+                .nav-link { padding: 0 8px; }
+            }
+
+            main { max-width: 860px; width: 100%; margin: 0 auto; padding: 48px 24px 88px; flex: 1; }
+            .page-header { padding-bottom: 24px; border-bottom: 1px solid var(--line); }
+            h1 {
+                margin: 0; font-size: clamp(24px, 3.6vw, 32px); font-weight: 600;
+                letter-spacing: -0.02em; line-height: 1.22; color: #fff;
+            }
+            .subtitle {
+                margin-top: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px;
+                font-size: 13px; color: var(--text-2);
+            }
+            .subtitle a { color: var(--accent-soft); text-decoration: underline; text-underline-offset: 2px; }
+            .subtitle a:hover { color: #fff; }
+
+            h2 {
+                margin: 0 0 12px; font-size: 19px; font-weight: 600;
+                letter-spacing: -0.015em; color: #fff;
+            }
+            h3 { margin: 26px 0 8px; font-size: 15px; font-weight: 600; color: var(--text); }
+            p { margin: 12px 0 0; color: var(--text-1); }
+            h2 + p { margin-top: 0; }
+            a { color: var(--accent-soft); text-decoration: none; transition: color 120ms ease; }
+            p a { text-decoration: underline; text-underline-offset: 2px; }
+            a:hover { color: #fff; }
+            strong { color: #fff; font-weight: 600; }
+
+            /* Current status: a flat grey panel with no border, like the
+               research abstract. */
+            .status {
+                margin-top: 28px; padding: 18px 20px;
+                display: grid; grid-template-columns: auto 1fr; gap: 20px; align-items: start;
+                background: var(--btn-bg); border-radius: var(--radius-float);
+            }
             .phase { display: inline-flex; flex-direction: column; gap: 4px; min-width: 150px; }
-            .phase-name { font-size: 18px; font-weight: 600; color: #fff; }
-            .phase-name::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 8px; border-radius: 50%; background: var(--neutral); vertical-align: 1px; }
+            .phase-name { font-size: 19px; font-weight: 600; line-height: 1.3; color: #fff; }
+            .phase-name::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 8px; border-radius: 50%; background: var(--neutral); vertical-align: 2px; }
             .phase.warm .phase-name::before { background: var(--warm); }
             .phase.cool .phase-name::before { background: var(--cool); }
-            .phase-status { font-family: var(--font-mono); font-size: 10px; letter-spacing: .05em; text-transform: uppercase; color: var(--text-3); }
-            .status p { margin: 0 0 6px; color: var(--text-2); font-size: 13px; line-height: 1.6; max-width: 80ch; }
+            .phase-status { font-size: 12px; font-weight: 500; color: var(--text-2); }
+            .status p { margin: 0 0 8px; font-size: 14px; line-height: 1.65; color: var(--text-2); }
             .status p.synopsis { color: var(--text-1); }
-            .status .meta { font-size: 11px; color: var(--text-3); }
-            .status .meta a { color: var(--accent-soft); }
+            .status .meta { font-size: 12px; color: var(--text-3); }
+            .status .meta a { text-decoration: underline; text-underline-offset: 2px; }
 
-            .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 8px; margin: 16px 0 0; padding: 0; list-style: none; }
-            .tile { padding: 10px 12px; border: 1px solid var(--line); background: var(--raised); border-left: 3px solid var(--neutral); }
-            .tile.warm { border-left-color: var(--warm); }
-            .tile.cool { border-left-color: var(--cool); }
-            .tile-label { font-family: var(--font-mono); font-size: 10px; letter-spacing: .05em; text-transform: uppercase; color: var(--text-3); }
-            .tile-value { margin-top: 4px; font-size: 24px; font-weight: 600; color: #fff; font-variant-numeric: tabular-nums; }
+            /* Index tiles: flat fills; the dot carries the warm/cool tone. */
+            .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; margin: 8px 0 0; padding: 0; list-style: none; }
+            .tile { padding: 12px 14px; background: var(--panel); border-radius: var(--radius-float); }
+            .tile-label { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; line-height: 1.4; color: var(--text-2); }
+            .tile-label::before { content: ""; width: 6px; height: 6px; flex: none; border-radius: 50%; background: var(--neutral); }
+            .tile.warm .tile-label::before { background: var(--warm); }
+            .tile.cool .tile-label::before { background: var(--cool); }
+            .tile-value { margin-top: 4px; font-size: 24px; font-weight: 600; line-height: 1.3; color: #fff; font-variant-numeric: tabular-nums; }
             .tile-value small { margin-left: 2px; font-size: 13px; font-weight: 500; color: var(--text-2); }
-            .tile-note { margin-top: 2px; font-size: 11px; color: var(--text-2); }
+            .tile-note { margin-top: 2px; font-size: 12px; line-height: 1.5; color: var(--text-3); }
 
-            .section { margin-top: 32px; }
-            .section h2 { margin: 0 0 4px; color: #fff; font-size: 15px; font-weight: 600; }
-            .section .lede { margin: 0 0 12px; max-width: 80ch; color: var(--text-2); font-size: 13px; line-height: 1.6; }
-            .section .source { margin-top: 6px; font-size: 11px; color: var(--text-3); }
-            .section .source a { color: var(--text-2); }
-            .split { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+            .section { margin-top: 48px; }
+            .section .source { margin-top: 10px; font-size: 12.5px; line-height: 1.55; color: var(--text-3); }
+            .section .source a { color: var(--text-2); text-decoration: underline; text-underline-offset: 2px; }
+            .section .source a:hover { color: #fff; }
+            .split { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+            .split .chart { margin-top: 14px; }
 
-            .figure { position: relative; border: 1px solid var(--line); background: var(--panel); }
+            .figure { position: relative; overflow: hidden; margin-top: 16px; background: var(--panel); border-radius: var(--radius-float); }
             .figure img { display: block; width: 100%; height: auto; }
-            .map-link:hover .figure, .figure:hover { border-color: var(--line-strong); }
-            .map-tag { position: absolute; left: 8px; bottom: 8px; padding: 3px 7px; background: rgba(14, 15, 18, .82); color: var(--text-2); font-family: var(--font-mono); font-size: 10px; letter-spacing: .03em; }
-            .sst-legend { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-family: var(--font-mono); font-size: 10px; color: var(--text-3); }
-            .sst-legend .bar { flex: 1; max-width: 420px; height: 8px; background: linear-gradient(90deg, #5a0060 0%, #3020a8 10%, #0010c0 20%, #0050ff 30%, #00c8ff 40%, #d9d9d9 48%, #d9d9d9 52%, #f5e600 55%, #f5a800 65%, #ff6a00 75%, #e01000 85%, #600000 100%); }
+            .map-link { display: block; }
+            .map-link:hover .map-tag { color: #fff; }
+            .map-tag {
+                position: absolute; left: 10px; bottom: 10px; padding: 4px 8px;
+                background: rgba(14, 15, 18, .82); border-radius: var(--radius-inner);
+                color: var(--text-2); font-size: 12px; font-weight: 500; transition: color 120ms ease;
+            }
+            .sst-legend { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-family: var(--font-mono); font-size: 11px; color: var(--text-3); }
+            .sst-legend .bar { flex: 1; max-width: 420px; height: 8px; border-radius: 4px; background: linear-gradient(90deg, #5a0060 0%, #3020a8 10%, #0010c0 20%, #0050ff 30%, #00c8ff 40%, #d9d9d9 48%, #d9d9d9 52%, #f5e600 55%, #f5a800 65%, #ff6a00 75%, #e01000 85%, #600000 100%); }
 
-            .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0 0 8px; padding: 0; list-style: none; font-size: 11px; color: var(--text-2); }
+            .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 16px 0 10px; padding: 0; list-style: none; font-size: 12px; line-height: 1.5; color: var(--text-2); }
             .legend li { display: inline-flex; align-items: center; gap: 6px; }
-            .legend .sw { width: 14px; height: 3px; border-radius: 2px; }
+            .legend .sw { width: 16px; height: 3px; border-radius: 2px; }
             .legend .sw.box { width: 10px; height: 10px; border-radius: 2px; }
-            .chart { position: relative; height: 260px; border: 1px solid var(--line); background: var(--panel); touch-action: pan-y; }
+            .chart { position: relative; height: 260px; background: var(--panel); border-radius: var(--radius-float); touch-action: pan-y; }
             .chart.short { height: 200px; }
             .chart svg { display: block; width: 100%; height: 100%; }
             .chart text { font-family: var(--font-mono); font-size: 10px; fill: var(--text-3); }
             .chart .lbl { font-family: var(--font-sans); font-size: 11px; font-weight: 500; fill: var(--text-1); }
             .chart .ref { font-size: 9px; }
-            .tip { position: absolute; z-index: 2; pointer-events: none; min-width: 120px; padding: 6px 8px; border: 1px solid var(--line-strong); background: rgba(23, 24, 27, .96); font-size: 11px; color: var(--text-1); white-space: nowrap; }
+            /* Tooltip: floating chrome, so it keeps the one hairline edge. */
+            .tip {
+                position: absolute; z-index: 2; pointer-events: none; min-width: 120px; padding: 7px 9px;
+                background: var(--raised); border: 1px solid var(--edge); border-radius: var(--radius-float);
+                box-shadow: var(--shadow-pop); font-size: 12px; line-height: 1.5; color: var(--text-1); white-space: nowrap;
+            }
             .tip b { display: block; margin-bottom: 3px; font-weight: 600; color: #fff; }
             .tip div { display: flex; align-items: center; gap: 6px; }
             .tip span.v { margin-left: auto; padding-left: 10px; font-variant-numeric: tabular-nums; color: #fff; }
             .tip i { width: 8px; height: 8px; border-radius: 2px; }
 
-            .table { width: 100%; border-collapse: collapse; font-size: 12px; }
-            .table th { padding: 6px 8px; border-bottom: 1px solid var(--line-strong); text-align: left; font-family: var(--font-mono); font-size: 10px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--text-3); }
-            .table td { padding: 7px 8px; border-bottom: 1px solid var(--line); color: var(--text-2); font-variant-numeric: tabular-nums; }
-            .table td.num, .table th.num { text-align: right; }
+            .summary { margin: 0 0 12px; font-size: 14px; line-height: 1.65; color: var(--text-1); }
+
+            .table-wrap { margin-top: 10px; overflow-x: auto; background: var(--panel); border-radius: var(--radius-float); }
+            .table { width: 100%; border-collapse: collapse; font-size: 13px; line-height: 1.5; }
+            .table th {
+                padding: 9px 12px; border-bottom: 1px solid var(--line-strong);
+                text-align: left; font-size: 12px; font-weight: 600; color: var(--text-2); white-space: nowrap;
+            }
+            .table td { padding: 8px 12px; border-bottom: 1px solid var(--line); color: var(--text-2); font-variant-numeric: tabular-nums; }
+            .table tr:last-child td { border-bottom: 0; }
+            .table td.num, .table th.num { text-align: right; font-family: var(--font-mono); font-size: 12px; white-space: nowrap; }
             .table td.name { color: var(--text-1); font-weight: 500; }
-            .table tr.current td { background: var(--raised); }
-            .table tr.current td.name::after { content: "now"; margin-left: 6px; padding: 1px 5px; background: var(--warm); color: #0e0f12; font-size: 9px; font-weight: 600; text-transform: uppercase; }
+            .table tr.current td { background: color-mix(in srgb, var(--warm) 10%, transparent); }
+            .table tr.current td.name::after {
+                content: "now"; margin-left: 6px; padding: 1px 6px; vertical-align: 1px;
+                background: var(--warm); border-radius: var(--radius-inner);
+                color: #0e0f12; font-size: 10px; font-weight: 600; text-transform: uppercase;
+            }
             .table .warm { color: #f3a0a0; }
             .table .cool { color: #8fc2f5; }
-            details { margin-top: 10px; }
-            summary { cursor: pointer; font-size: 12px; color: var(--accent-soft); }
+            details { margin-top: 12px; }
+            summary { cursor: pointer; width: fit-content; font-size: 13px; font-weight: 500; color: var(--accent-soft); transition: color 120ms ease; }
+            summary:hover { color: #fff; }
 
-            .summary { margin: 0 0 10px; max-width: 80ch; color: var(--text-1); font-size: 13px; line-height: 1.6; }
-            h3.sub { margin: 18px 0 8px; font-size: 13px; font-weight: 600; color: #fff; }
-            .faq { display: grid; gap: 8px; margin-top: 10px; }
-            .faq-item { padding: 12px 14px; border: 1px solid var(--line); background: var(--raised); }
-            .faq-item h3 { margin: 0 0 4px; font-size: 13px; font-weight: 600; color: #fff; }
-            .faq-item p { margin: 0; max-width: 85ch; font-size: 13px; line-height: 1.6; color: var(--text-2); }
-            .impacts { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
-            .impacts li { padding: 10px 12px; border: 1px solid var(--line); background: var(--raised); font-size: 12px; line-height: 1.55; color: var(--text-2); }
-            .impacts b { display: block; margin-bottom: 3px; color: var(--text-1); font-size: 13px; font-weight: 600; }
-            .note { margin-top: 12px; font-size: 12px; color: var(--text-3); }
-            .links { margin-top: 32px; font-size: 12px; }
-            .links a { color: var(--accent-soft); text-decoration: underline; text-underline-offset: 2px; }
+            .impacts { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+            .impacts li { padding: 14px 16px; background: var(--btn-bg); border-radius: var(--radius-float); font-size: 13.5px; line-height: 1.6; color: var(--text-2); }
+            .impacts b { display: block; margin-bottom: 4px; color: #fff; font-size: 14px; font-weight: 600; }
+            .note {
+                margin: 18px 0 0; padding: 13px 16px;
+                border-left: 2px solid var(--accent-bright);
+                background: var(--btn-bg); font-size: 13.5px; line-height: 1.65; color: var(--text-2);
+            }
+            .faq { display: grid; gap: 8px; }
+            .faq-item { padding: 16px 20px; background: var(--btn-bg); border-radius: var(--radius-float); }
+            .faq-item h3 { margin: 0 0 4px; font-size: 15px; }
+            .faq-item p { margin: 0; font-size: 14px; line-height: 1.65; color: var(--text-2); }
+
+            .page-actions { margin-top: 40px; display: flex; flex-wrap: wrap; gap: 8px; }
+            .page-actions .cta-button, .page-actions .ghost-button { height: 32px; padding: 0 12px; font-size: 13px; }
+
+            .site-footer {
+                border-top: 1px solid var(--line); background: var(--bg);
+                font-size: 12px; color: var(--text-3);
+            }
+            .site-footer-inner {
+                max-width: 860px; margin: 0 auto; padding: 20px 24px;
+                display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+            }
+            .site-footer-links { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+            .site-footer-brand { display: inline-flex; align-items: center; gap: 6px; color: var(--text-1); font-weight: 500; }
+            .site-footer a { color: var(--text-2); }
+            .site-footer a:hover { color: #fff; }
+
             @media (max-width: 760px) {
-                .status { grid-template-columns: 1fr; }
+                .status { grid-template-columns: 1fr; gap: 12px; }
                 .split { grid-template-columns: 1fr; gap: 0; }
                 .chart { height: 220px; }
                 .table .hide-sm { display: none; }
             }
+            @media (max-width: 640px) {
+                main { padding: 32px 16px 64px; }
+                .site-header-inner, .site-footer-inner { padding-left: 16px; padding-right: 16px; }
+                .nav-hide-sm { display: none; }
+                .status { padding: 16px; }
+                .section { margin-top: 40px; }
+            }
         </style>
     </head>
     <body>
-      {{template "stationnav" "/map"}}
-      <main class="station-shell">
-        <nav class="crumbs" aria-label="Breadcrumb"><a href="/">OpenSwells</a> <span aria-hidden="true">›</span> <span aria-current="page">El Niño tracker</span></nav>
-        <header class="enso-header">
-            <h1>{{.Heading}}</h1>
-            <div class="station-meta">PACIFIC SEA SURFACE TEMPERATURES &middot; ENSO INDICES FROM NOAA{{if .Updated}} &middot; UPDATED <time datetime="{{.UpdatedISO}}">{{.Updated}}</time>{{end}}</div>
+        <header class="site-header">
+            <div class="site-header-inner">
+                <a href="/" class="site-logo" aria-label="OpenSwells home">
+                    <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 20c4 0 4-4 8-4s4 4 8 4 4-4 8-4" fill="none" stroke="#3b82f6" stroke-width="3.5" stroke-linecap="round"/></svg>
+                    <span class="site-logo-text">OpenSwells</span>
+                </a>
+                <nav class="site-nav" aria-label="Primary">
+                    <a href="/map" class="nav-link">Map</a>
+                    <a href="/favorites" class="nav-link nav-hide-sm">Favorites</a>
+                    <a href="/developers" class="nav-link">Developers</a>
+                    <a href="/research" class="nav-link">Research</a>
+                    <a href="/about" class="nav-link">About</a>
+                </nav>
+            </div>
         </header>
-
-        {{if not .Ready}}
-        <p class="note">The El Niño data is still loading from NOAA after a restart; refresh in a minute.</p>
-        {{else}}
-        <section class="status" aria-label="Current ENSO status">
-            <div class="phase {{.PhaseTone}}">
-                <span class="phase-name">{{.Phase}}</span>
-                {{if .Status}}<span class="phase-status">NOAA: {{.Status}}</span>{{end}}
-            </div>
-            <div>
-                {{if .Synopsis}}<p class="synopsis">{{.Synopsis}}</p>{{end}}
-                <p>{{.Headline}}</p>
-                {{if .Issued}}<div class="meta">From NOAA's <a href="https://www.cpc.ncep.noaa.gov/products/analysis_monitoring/enso_advisory/ensodisc.shtml">ENSO diagnostic discussion</a> of {{.Issued}}{{if .Next}}; the next is due {{.Next}}{{end}}.</div>{{end}}
-            </div>
-        </section>
-
-        <ul class="tiles">
-            {{range .Tiles}}
-            <li class="tile {{.Tone}}">
-                <div class="tile-label">{{.Label}}</div>
-                <div class="tile-value">{{.Value}}{{if .Unit}}<small>{{.Unit}}</small>{{end}}</div>
-                <div class="tile-note">{{.Note}}</div>
-            </li>
-            {{end}}
-        </ul>
-
-        {{if .SSTMap}}
-        <section class="section" aria-labelledby="sst-heading">
-            <h2 id="sst-heading">Sea surface temperature anomaly</h2>
-            <p class="lede">How much warmer or cooler than average the ocean surface is today. El Niño shows as a tongue of warm water along the equator from the date line to South America; the Niño 3.4 box (5°N–5°S, 170°W–120°W) is the one NOAA uses to call it.</p>
-            <div class="figure">
-                <img src="{{.SSTMap}}" width="850" height="368" alt="{{.SSTAlt}}">
-            </div>
-            <div class="sst-legend" aria-hidden="true"><span>−5°C</span><span class="bar"></span><span>+5°C</span></div>
-            <p class="source">Daily 5km SST anomaly, 105°E–70°W, from <a href="https://coralreefwatch.noaa.gov/product/5km/index_5km_ssta.php">NOAA Coral Reef Watch</a>.</p>
-        </section>
-        {{end}}
-
-        <section class="section" aria-labelledby="weekly-heading">
-            <h2 id="weekly-heading">Niño region temperatures, past year</h2>
-            <p class="lede">Weekly sea surface temperature anomalies in the four Niño boxes, from west (Niño 4, central Pacific) to east (Niño 1+2, off Peru). Past +0.5°C in Niño 3.4 is El Niño territory.</p>
-            <ul class="legend">
-                {{range $i, $s := .Charts.Weekly.Series}}<li><span class="sw" style="background: var(--series-{{inc $i}})"></span>{{$s.Name}}</li>{{end}}
-            </ul>
-            {{if .WeeklySummary}}<p class="summary">{{.WeeklySummary}}</p>{{end}}
-            <div class="chart" data-chart="weekly" data-kind="line" data-unit="°C" data-refs="0.5,-0.5" role="img" aria-label="Line chart of weekly Niño region SST anomalies over the past year"></div>
-            <details>
-                <summary>Recent weeks as a table</summary>
-                <table class="table">
-                    <thead><tr><th scope="col">Week of</th>{{range .RegionName}}<th scope="col" class="num">{{.}}</th>{{end}}</tr></thead>
-                    <tbody>
-                    {{range $r := .Weeks}}<tr><td>{{$r.Date}}</td>{{range $i, $a := $r.Anom}}<td class="num {{index $r.Tone $i}}">{{$a}}°C</td>{{end}}</tr>{{end}}
-                    </tbody>
-                </table>
-            </details>
-            <p class="source">Weekly OISST.v2 anomalies vs. 1991–2020, from <a href="https://www.cpc.ncep.noaa.gov/data/indices/">NOAA CPC</a>.</p>
-        </section>
-
-        {{if .EventNames}}
-        <section class="section" aria-labelledby="events-heading">
-            <h2 id="events-heading">How this event compares</h2>
-            <p class="lede">The Oceanic Niño Index (the 3-month mean of Niño 3.4) through each event, from spring of the year it formed into the spring after, beside the strongest El Niños on record.</p>
-            <ul class="legend">
-                {{range $i, $n := .EventNames}}<li><span class="sw" style="background: var(--series-{{inc $i}})"></span>{{$n}}</li>{{end}}
-            </ul>
-            {{if .EventSummary}}<p class="summary">{{.EventSummary}}</p>{{end}}
-            <div class="chart" data-chart="events" data-kind="line" data-unit="°C" data-refs="0.5,1.5,2" role="img" aria-label="Line chart comparing the ONI through this El Niño with the strongest past events"></div>
-            <h3 class="sub">Strongest El Niños since 1950</h3>
-            <table class="table">
-                <thead><tr><th scope="col">Event</th><th scope="col" class="num">Peak ONI</th><th scope="col" class="hide-sm">Peak</th><th scope="col">Strength</th><th scope="col" class="hide-sm">Span</th></tr></thead>
-                <tbody>
-                {{range .Events}}<tr{{if .Current}} class="current"{{end}}><td class="name">{{.Name}}</td><td class="num {{.Tone}}">{{.Peak}}°C</td><td class="hide-sm">{{.PeakSeason}}</td><td>{{.Strength}}</td><td class="hide-sm">{{.Span}}</td></tr>{{end}}
-                </tbody>
-            </table>
-            <p class="source">ONI from <a href="https://www.cpc.ncep.noaa.gov/products/analysis_monitoring/ensostuff/ONI_v5.php">NOAA CPC</a>. An El Niño is five or more overlapping seasons at +0.5°C or above; an ongoing event is listed as it stands.</p>
-        </section>
-        {{end}}
-
-        <section class="section" aria-labelledby="oni-heading">
-            <h2 id="oni-heading">El Niño and La Niña since 1950</h2>
-            <p class="lede">Every 3-month season of the ONI. Red bars are El Niño conditions (+0.5°C and up), blue La Niña (−0.5°C and below), gray neutral.</p>
-            <ul class="legend">
-                <li><span class="sw box" style="background: var(--warm)"></span>El Niño</li>
-                <li><span class="sw box" style="background: var(--neutral)"></span>Neutral</li>
-                <li><span class="sw box" style="background: var(--cool)"></span>La Niña</li>
-            </ul>
-            {{if .ONISummary}}<p class="summary">{{.ONISummary}}</p>{{end}}
-            <div class="chart" data-chart="oni" data-kind="bar" data-unit="°C" data-refs="0.5,-0.5,2" role="img" aria-label="Bar chart of the Oceanic Niño Index since 1950"></div>
-        </section>
-
-        <div class="split">
-            <section class="section" aria-labelledby="heat-heading">
-                <h2 id="heat-heading">Heat below the surface</h2>
-                <p class="lede">Temperature anomaly of the top 300m along the equator, 180°–100°W. Warm water at depth feeds the surface; when it fades, El Niño usually follows.</p>
-                {{if .HeatSummary}}<p class="summary">{{.HeatSummary}}</p>{{end}}
-                <div class="chart short" data-chart="heat" data-kind="bar" data-unit="°C" data-refs="0.5,-0.5" role="img" aria-label="Bar chart of equatorial upper-ocean heat content anomaly over three years"></div>
-                <p class="source">Monthly, from <a href="https://www.cpc.ncep.noaa.gov/products/analysis_monitoring/ocean/index/heat_content_index.txt">NOAA CPC</a>.</p>
-            </section>
-            <section class="section" aria-labelledby="soi-heading">
-                <h2 id="soi-heading">Southern Oscillation</h2>
-                <p class="lede">Air pressure at Tahiti minus Darwin, standardized. The atmosphere's half of ENSO: a lasting negative SOI means weaker trade winds and El Niño.</p>
-                {{if .SOISummary}}<p class="summary">{{.SOISummary}}</p>{{end}}
-                <div class="chart short" data-chart="soi" data-kind="bar" data-refs="0.5,-0.5" role="img" aria-label="Bar chart of the monthly Southern Oscillation Index over three years"></div>
-                <p class="source">Monthly, from <a href="https://www.cpc.ncep.noaa.gov/data/indices/soi">NOAA CPC</a>. Negative bars are shaded red as El Niño-like.</p>
-            </section>
-        </div>
-        {{end}}
-
-        <section class="section" aria-labelledby="swell-heading">
-            <h2 id="swell-heading">Pacific swell now</h2>
-            <p class="lede">Significant wave height across the Pacific from the GFS-Wave model this hour, with every surf spot marked.</p>
-            <a class="map-link" href="/map" title="Open the interactive swell map">
-                <div class="figure">
-                    <img src="{{.SwellMap}}" width="1600" height="900" loading="lazy" alt="Map of the current swell height across the Pacific Ocean with each surf spot marked">
-                    <span class="map-tag">Swell height now &middot; tap for the interactive map</span>
+        <main>
+            <header class="page-header">
+                <h1>{{.Heading}}</h1>
+                <div class="subtitle">
+                    <span>Pacific sea surface temperatures and ENSO indices from NOAA</span>
+                    {{if .Updated}}<span>&middot;</span>
+                    <span>Updated <time datetime="{{.UpdatedISO}}">{{.Updated}}</time></span>{{end}}
+                    <span>&middot;</span>
+                    <a href="https://www.cpc.ncep.noaa.gov/products/analysis_monitoring/lanina/enso_evolution-status-fcsts-web.pdf">NOAA weekly update</a>
                 </div>
-            </a>
-            <h3 class="sub">What El Niño tends to mean for surf</h3>
-            <ul class="impacts">
-                <li><b>North Pacific winters</b>The jet stream stretches east and south, so winter storms form closer to Hawaii and the U.S. West Coast, often bringing bigger, more frequent and more westerly swell.</li>
-                <li><b>California</b>More west swell and more storms: bigger surf, but also more onshore wind, rain and beach erosion than a typical winter.</li>
-                <li><b>Peru and Ecuador</b>Warm coastal water and a weaker Humboldt Current; the surf often stays consistent, but the water can be several degrees warmer.</li>
-                <li><b>Tropical storms</b>The eastern Pacific hurricane season tends to be busier (south swells for Mexico and Southern California) while the Atlantic's tends to be quieter.</li>
+            </header>
+
+            {{if not .Ready}}
+            <p class="note">The El Niño data is still loading from NOAA after a restart; refresh in a minute.</p>
+            {{else}}
+            <section class="status" aria-label="Current ENSO status">
+                <div class="phase {{.PhaseTone}}">
+                    <span class="phase-name">{{.Phase}}</span>
+                    {{if .Status}}<span class="phase-status">NOAA: {{.Status}}</span>{{end}}
+                </div>
+                <div>
+                    {{if .Synopsis}}<p class="synopsis">{{.Synopsis}}</p>{{end}}
+                    <p>{{.Headline}}</p>
+                    {{if .Issued}}<div class="meta">From NOAA's <a href="https://www.cpc.ncep.noaa.gov/products/analysis_monitoring/enso_advisory/ensodisc.shtml">ENSO diagnostic discussion</a> of {{.Issued}}{{if .Next}}; the next is due {{.Next}}{{end}}.</div>{{end}}
+                </div>
+            </section>
+
+            <ul class="tiles">
+                {{range .Tiles}}
+                <li class="tile {{.Tone}}">
+                    <div class="tile-label">{{.Label}}</div>
+                    <div class="tile-value">{{.Value}}{{if .Unit}}<small>{{.Unit}}</small>{{end}}</div>
+                    <div class="tile-note">{{.Note}}</div>
+                </li>
+                {{end}}
             </ul>
-            <p class="note">These are tendencies across past events, not a forecast for any one swell. For the surf at a spot, see its 16-day forecast.</p>
-        </section>
 
-        {{if .FAQ}}
-        <section class="section" aria-labelledby="faq-heading">
-            <h2 id="faq-heading">El Niño questions</h2>
-            <div class="faq">
-                {{range .FAQ}}<div class="faq-item"><h3>{{.Q}}</h3><p>{{.A}}</p></div>{{end}}
+            {{if .SSTMap}}
+            <section class="section" aria-labelledby="sst-heading">
+                <h2 id="sst-heading">Sea surface temperature anomaly</h2>
+                <p>How much warmer or cooler than average the ocean surface is today. El Niño shows as a tongue of warm water along the equator from the date line to South America; the Niño 3.4 box (5°N–5°S, 170°W–120°W) is the one NOAA uses to call it.</p>
+                <div class="figure">
+                    <img src="{{.SSTMap}}" width="850" height="368" alt="{{.SSTAlt}}">
+                </div>
+                <div class="sst-legend" aria-hidden="true"><span>−5°C</span><span class="bar"></span><span>+5°C</span></div>
+                <p class="source">Daily 5km SST anomaly, 105°E–70°W, from <a href="https://coralreefwatch.noaa.gov/product/5km/index_5km_ssta.php">NOAA Coral Reef Watch</a>.</p>
+            </section>
+            {{end}}
+
+            <section class="section" aria-labelledby="weekly-heading">
+                <h2 id="weekly-heading">Niño region temperatures, past year</h2>
+                <p>Weekly sea surface temperature anomalies in the four Niño boxes, from west (Niño 4, central Pacific) to east (Niño 1+2, off Peru). Past +0.5°C in Niño 3.4 is El Niño territory.</p>
+                <ul class="legend">
+                    {{range $i, $s := .Charts.Weekly.Series}}<li><span class="sw" style="background: var(--series-{{inc $i}})"></span>{{$s.Name}}</li>{{end}}
+                </ul>
+                {{if .WeeklySummary}}<p class="summary">{{.WeeklySummary}}</p>{{end}}
+                <div class="chart" data-chart="weekly" data-kind="line" data-unit="°C" data-refs="0.5,-0.5" role="img" aria-label="Line chart of weekly Niño region SST anomalies over the past year"></div>
+                <details>
+                    <summary>Recent weeks as a table</summary>
+                    <div class="table-wrap">
+                        <table class="table">
+                            <thead><tr><th scope="col">Week of</th>{{range .RegionName}}<th scope="col" class="num">{{.}}</th>{{end}}</tr></thead>
+                            <tbody>
+                            {{range $r := .Weeks}}<tr><td>{{$r.Date}}</td>{{range $i, $a := $r.Anom}}<td class="num {{index $r.Tone $i}}">{{$a}}°C</td>{{end}}</tr>{{end}}
+                            </tbody>
+                        </table>
+                    </div>
+                </details>
+                <p class="source">Weekly OISST.v2 anomalies vs. 1991–2020, from <a href="https://www.cpc.ncep.noaa.gov/data/indices/">NOAA CPC</a>.</p>
+            </section>
+
+            {{if .EventNames}}
+            <section class="section" aria-labelledby="events-heading">
+                <h2 id="events-heading">How this event compares</h2>
+                <p>The Oceanic Niño Index (the 3-month mean of Niño 3.4) through each event, from spring of the year it formed into the spring after, beside the strongest El Niños on record.</p>
+                <ul class="legend">
+                    {{range $i, $n := .EventNames}}<li><span class="sw" style="background: var(--series-{{inc $i}})"></span>{{$n}}</li>{{end}}
+                </ul>
+                {{if .EventSummary}}<p class="summary">{{.EventSummary}}</p>{{end}}
+                <div class="chart" data-chart="events" data-kind="line" data-unit="°C" data-refs="0.5,1.5,2" role="img" aria-label="Line chart comparing the ONI through this El Niño with the strongest past events"></div>
+                <h3>Strongest El Niños since 1950</h3>
+                <div class="table-wrap">
+                    <table class="table">
+                        <thead><tr><th scope="col">Event</th><th scope="col" class="num">Peak ONI</th><th scope="col" class="hide-sm">Peak</th><th scope="col">Strength</th><th scope="col" class="hide-sm">Span</th></tr></thead>
+                        <tbody>
+                        {{range .Events}}<tr{{if .Current}} class="current"{{end}}><td class="name">{{.Name}}</td><td class="num {{.Tone}}">{{.Peak}}°C</td><td class="hide-sm">{{.PeakSeason}}</td><td>{{.Strength}}</td><td class="hide-sm">{{.Span}}</td></tr>{{end}}
+                        </tbody>
+                    </table>
+                </div>
+                <p class="source">ONI from <a href="https://www.cpc.ncep.noaa.gov/products/analysis_monitoring/ensostuff/ONI_v5.php">NOAA CPC</a>. An El Niño is five or more overlapping seasons at +0.5°C or above; an ongoing event is listed as it stands.</p>
+            </section>
+            {{end}}
+
+            <section class="section" aria-labelledby="oni-heading">
+                <h2 id="oni-heading">El Niño and La Niña since 1950</h2>
+                <p>Every 3-month season of the ONI. Red bars are El Niño conditions (+0.5°C and up), blue La Niña (−0.5°C and below), gray neutral.</p>
+                <ul class="legend">
+                    <li><span class="sw box" style="background: var(--warm)"></span>El Niño</li>
+                    <li><span class="sw box" style="background: var(--neutral)"></span>Neutral</li>
+                    <li><span class="sw box" style="background: var(--cool)"></span>La Niña</li>
+                </ul>
+                {{if .ONISummary}}<p class="summary">{{.ONISummary}}</p>{{end}}
+                <div class="chart" data-chart="oni" data-kind="bar" data-unit="°C" data-refs="0.5,-0.5,2" role="img" aria-label="Bar chart of the Oceanic Niño Index since 1950"></div>
+            </section>
+
+            <div class="split">
+                <section class="section" aria-labelledby="heat-heading">
+                    <h2 id="heat-heading">Heat below the surface</h2>
+                    <p>Temperature anomaly of the top 300m along the equator, 180°–100°W. Warm water at depth feeds the surface; when it fades, El Niño usually follows.</p>
+                    {{if .HeatSummary}}<p class="summary">{{.HeatSummary}}</p>{{end}}
+                    <div class="chart short" data-chart="heat" data-kind="bar" data-unit="°C" data-refs="0.5,-0.5" role="img" aria-label="Bar chart of equatorial upper-ocean heat content anomaly over three years"></div>
+                    <p class="source">Monthly, from <a href="https://www.cpc.ncep.noaa.gov/products/analysis_monitoring/ocean/index/heat_content_index.txt">NOAA CPC</a>.</p>
+                </section>
+                <section class="section" aria-labelledby="soi-heading">
+                    <h2 id="soi-heading">Southern Oscillation</h2>
+                    <p>Air pressure at Tahiti minus Darwin, standardized. The atmosphere's half of ENSO: a lasting negative SOI means weaker trade winds and El Niño.</p>
+                    {{if .SOISummary}}<p class="summary">{{.SOISummary}}</p>{{end}}
+                    <div class="chart short" data-chart="soi" data-kind="bar" data-refs="0.5,-0.5" role="img" aria-label="Bar chart of the monthly Southern Oscillation Index over three years"></div>
+                    <p class="source">Monthly, from <a href="https://www.cpc.ncep.noaa.gov/data/indices/soi">NOAA CPC</a>. Negative bars are shaded red as El Niño-like.</p>
+                </section>
             </div>
-        </section>
+            {{end}}
+
+            <section class="section" aria-labelledby="swell-heading">
+                <h2 id="swell-heading">Pacific swell now</h2>
+                <p>Significant wave height across the Pacific from the GFS-Wave model this hour, with every surf spot marked.</p>
+                <a class="map-link" href="/map" title="Open the interactive swell map">
+                    <div class="figure">
+                        <img src="{{.SwellMap}}" width="1600" height="900" loading="lazy" alt="Map of the current swell height across the Pacific Ocean with each surf spot marked">
+                        <span class="map-tag">Swell height now &middot; open the interactive map</span>
+                    </div>
+                </a>
+                <h3>What El Niño tends to mean for surf</h3>
+                <ul class="impacts">
+                    <li><b>North Pacific winters</b>The jet stream stretches east and south, so winter storms form closer to Hawaii and the U.S. West Coast, often bringing bigger, more frequent and more westerly swell.</li>
+                    <li><b>California</b>More west swell and more storms: bigger surf, but also more onshore wind, rain and beach erosion than a typical winter.</li>
+                    <li><b>Peru and Ecuador</b>Warm coastal water and a weaker Humboldt Current; the surf often stays consistent, but the water can be several degrees warmer.</li>
+                    <li><b>Tropical storms</b>The eastern Pacific hurricane season tends to be busier (south swells for Mexico and Southern California) while the Atlantic's tends to be quieter.</li>
+                </ul>
+                <p class="note">These are tendencies across past events, not a forecast for any one swell. For the surf at a spot, see its 16-day forecast.</p>
+            </section>
+
+            {{if .FAQ}}
+            <section class="section" aria-labelledby="faq-heading">
+                <h2 id="faq-heading">El Niño questions</h2>
+                <div class="faq">
+                    {{range .FAQ}}<div class="faq-item"><h3>{{.Q}}</h3><p>{{.A}}</p></div>{{end}}
+                </div>
+            </section>
+            {{end}}
+
+            <div class="page-actions">
+                <a href="/map" class="cta-button">Open the swell map &rarr;</a>
+                <a href="/surf-forecasts" class="ghost-button">Surf forecasts by country</a>
+            </div>
+        </main>
+
+        <footer class="site-footer">
+            <div class="site-footer-inner">
+                <div class="site-footer-links">
+                    <span class="site-footer-brand">
+                        <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 20c4 0 4-4 8-4s4 4 8 4 4-4 8-4" fill="none" stroke="#3b82f6" stroke-width="3.5" stroke-linecap="round"/></svg>
+                        OpenSwells
+                    </span>
+                    <a href="/map">Map</a>
+                    <a href="/surf-forecasts">Spots</a>
+                    <a href="/research">Research</a>
+                    <a href="/about">About</a>
+                    <a href="https://github.com/open-swells/open-swells-app">GitHub</a>
+                </div>
+                <span>ENSO indices from NOAA CPC</span>
+            </div>
+        </footer>
+
+        {{if .Ready}}
+        <script>
+        (function () {
+            const DATA = {{json .Charts}};
+            const NS = 'http://www.w3.org/2000/svg';
+            const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+            const SERIES = [1, 2, 3, 4].map(i => css('--series-' + i));
+
+            function el(tag, attrs, parent) {
+                const e = document.createElementNS(NS, tag);
+                for (const k in attrs) e.setAttribute(k, attrs[k]);
+                if (parent) parent.appendChild(e);
+                return e;
+            }
+            function fmt(v, unit) {
+                if (v == null) return '–';
+                const s = (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(Math.abs(v) < 10 ? 2 : 1);
+                return s + (unit || '');
+            }
+            // Round axis bounds out to a step of 0.5 or 1.
+            function niceBounds(values, refs) {
+                let lo = Math.min(0, ...refs), hi = Math.max(0, ...refs);
+                for (const v of values) if (v != null) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
+                const step = hi - lo > 4 ? 1 : 0.5;
+                return { lo: Math.floor(lo / step) * step, hi: Math.ceil(hi / step) * step, step };
+            }
+            function warmth(v, flip) {
+                const w = flip ? -v : v;
+                return w >= 0.5 ? css('--warm') : w <= -0.5 ? css('--cool') : css('--neutral');
+            }
+
+            function draw(node) {
+                const chart = DATA[node.dataset.chart];
+                if (!chart || !chart.labels || !chart.labels.length) return;
+                const kind = node.dataset.kind;
+                const unit = node.dataset.unit || '';
+                const refs = (node.dataset.refs || '').split(',').filter(Boolean).map(Number);
+                const W = node.clientWidth, H = node.clientHeight;
+                const n = chart.labels.length;
+                const narrow = W < 520;
+                const m = { top: 12, right: kind === 'line' ? (narrow ? 58 : 74) : 10, bottom: 22, left: 36 };
+                const pw = W - m.left - m.right, ph = H - m.top - m.bottom;
+                const all = chart.series.flatMap(s => s.values);
+                const b = niceBounds(all, refs);
+                const y = v => m.top + (b.hi - v) / (b.hi - b.lo) * ph;
+                const slot = pw / n;
+                const x = i => kind === 'bar' ? m.left + (i + 0.5) * slot : m.left + (n === 1 ? pw / 2 : i / (n - 1) * pw);
+
+                node.innerHTML = '';
+                const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, 'aria-hidden': 'true' }, node);
+                // Grid and y labels.
+                for (let v = b.lo; v <= b.hi + 1e-9; v += b.step) {
+                    if (Math.abs(v) < 1e-9) continue;
+                    el('line', { x1: m.left, x2: W - m.right, y1: y(v), y2: y(v), stroke: css('--line'), 'stroke-width': 1 }, svg);
+                }
+                const yLabelEvery = (b.hi - b.lo) / b.step > 8 ? 2 : 1;
+                let k = 0;
+                for (let v = b.lo; v <= b.hi + 1e-9; v += b.step, k++) {
+                    if (k % yLabelEvery) continue;
+                    const t = el('text', { x: m.left - 6, y: y(v) + 3, 'text-anchor': 'end' }, svg);
+                    t.textContent = (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v);
+                }
+                // Threshold lines.
+                for (const r of refs) {
+                    el('line', { x1: m.left, x2: W - m.right, y1: y(r), y2: y(r), stroke: css('--line-strong'), 'stroke-dasharray': '3 3', 'stroke-width': 1 }, svg);
+                }
+                // Zero line.
+                el('line', { x1: m.left, x2: W - m.right, y1: y(0), y2: y(0), stroke: css('--text-3'), 'stroke-width': 1 }, svg);
+                // X ticks.
+                let lastTickX = -Infinity;
+                for (const tk of chart.ticks || []) {
+                    const tx = x(tk.i);
+                    if (tx - lastTickX < (narrow ? 34 : 28)) continue;
+                    lastTickX = tx;
+                    el('line', { x1: tx, x2: tx, y1: H - m.bottom, y2: H - m.bottom + 4, stroke: css('--line-strong') }, svg);
+                    const t = el('text', { x: tx, y: H - 6, 'text-anchor': 'middle' }, svg);
+                    t.textContent = tk.label;
+                }
+
+                if (kind === 'bar') {
+                    const vals = chart.series[0].values;
+                    const gap = slot >= 6 ? 2 : 0;
+                    const bw = Math.max(slot - gap, 0.6);
+                    const r = bw >= 6 ? 2 : 0;
+                    vals.forEach((v, i) => {
+                        if (v == null) return;
+                        const x0 = m.left + i * slot + gap / 2, y0 = y(0), y1 = y(v);
+                        const top = Math.min(y0, y1), h = Math.max(Math.abs(y1 - y0), 0.5);
+                        // Round only the data end.
+                        let d;
+                        if (r && h > r) {
+                            d = v >= 0
+                                ? `M${x0},${y0}V${top + r}Q${x0},${top} ${x0 + r},${top}H${x0 + bw - r}Q${x0 + bw},${top} ${x0 + bw},${top + r}V${y0}Z`
+                                : `M${x0},${y0}V${top + h - r}Q${x0},${top + h} ${x0 + r},${top + h}H${x0 + bw - r}Q${x0 + bw},${top + h} ${x0 + bw},${top + h - r}V${y0}Z`;
+                        } else {
+                            d = `M${x0},${top}h${bw}v${h}h${-bw}Z`;
+                        }
+                        el('path', { d, fill: warmth(v, chart.flip) }, svg);
+                    });
+                } else {
+                    // Lines, lead series on top; direct labels at each line's end.
+                    const order = chart.series.map((s, i) => i).reverse();
+                    const ends = [];
+                    for (const si of order) {
+                        const s = chart.series[si];
+                        let d = '', pen = false, lastI = -1;
+                        s.values.forEach((v, i) => {
+                            if (v == null) { pen = false; return; }
+                            d += (pen ? 'L' : 'M') + x(i).toFixed(1) + ',' + y(v).toFixed(1);
+                            pen = true; lastI = i;
+                        });
+                        if (!d) continue;
+                        el('path', { d, fill: 'none', stroke: SERIES[si], 'stroke-width': s.lead ? 2.5 : 1.5, 'stroke-linejoin': 'round', 'stroke-linecap': 'round', opacity: s.lead || chart.series.length < 2 ? 1 : 0.9 }, svg);
+                        el('circle', { cx: x(lastI), cy: y(s.values[lastI]), r: s.lead ? 4 : 3, fill: SERIES[si], stroke: css('--panel'), 'stroke-width': 2 }, svg);
+                        ends.push({ si, x: x(lastI), y: y(s.values[lastI]), name: s.name });
+                    }
+                    // Lines that reach the right edge are labeled in the
+                    // margin, spread apart vertically; one that stops short
+                    // (an event still under way) is labeled where it ends.
+                    const edge = ends.filter(e => e.x >= W - m.right - 1).sort((a, b) => a.y - b.y);
+                    for (let i = 1; i < edge.length; i++) if (edge[i].y - edge[i - 1].y < 12) edge[i].y = edge[i - 1].y + 12;
+                    for (const e of ends) {
+                        const atEdge = edge.includes(e);
+                        const t = el('text', { x: e.x + 8, y: atEdge ? e.y + 4 : e.y - 8, class: 'lbl' }, svg);
+                        t.textContent = e.name;
+                    }
+                }
+
+                // Hover: crosshair and tooltip at the nearest point.
+                const cross = el('line', { y1: m.top, y2: H - m.bottom, stroke: css('--text-3'), 'stroke-width': 1, visibility: 'hidden' }, svg);
+                const tip = document.createElement('div');
+                tip.className = 'tip';
+                tip.hidden = true;
+                node.appendChild(tip);
+                function show(ev) {
+                    const rect = node.getBoundingClientRect();
+                    const px = ev.clientX - rect.left;
+                    let i = kind === 'bar' ? Math.floor((px - m.left) / slot) : Math.round((px - m.left) / pw * (n - 1));
+                    i = Math.max(0, Math.min(n - 1, i));
+                    const cx = x(i);
+                    cross.setAttribute('x1', cx); cross.setAttribute('x2', cx);
+                    cross.setAttribute('visibility', 'visible');
+                    tip.innerHTML = '';
+                    const head = document.createElement('b');
+                    head.textContent = chart.labels[i];
+                    tip.appendChild(head);
+                    chart.series.forEach((s, si) => {
+                        const row = document.createElement('div');
+                        const sw = document.createElement('i');
+                        const v = s.values[i];
+                        sw.style.background = kind === 'bar' ? (v == null ? 'transparent' : warmth(v, chart.flip)) : SERIES[si];
+                        const name = document.createElement('span');
+                        name.textContent = s.name;
+                        const val = document.createElement('span');
+                        val.className = 'v';
+                        val.textContent = fmt(v, unit);
+                        row.append(sw, name, val);
+                        tip.appendChild(row);
+                    });
+                    tip.hidden = false;
+                    const tw = tip.offsetWidth;
+                    let left = cx + 12;
+                    if (left + tw > W - 4) left = cx - tw - 12;
+                    tip.style.left = Math.max(4, left) + 'px';
+                    tip.style.top = m.top + 'px';
+                }
+                node.onpointermove = show;
+                node.onpointerdown = show;
+                node.onpointerleave = () => { tip.hidden = true; cross.setAttribute('visibility', 'hidden'); };
+            }
+
+            const charts = document.querySelectorAll('[data-chart]');
+            charts.forEach(draw);
+            let lastW = window.innerWidth;
+            window.addEventListener('resize', () => {
+                if (window.innerWidth === lastW) return;
+                lastW = window.innerWidth;
+                charts.forEach(draw);
+            });
+        })();
+        </script>
         {{end}}
-
-        <p class="links"><a href="/map">Interactive swell map</a> &middot; <a href="/surf-forecasts">Surf forecasts by country</a> &middot; <a href="https://www.cpc.ncep.noaa.gov/products/analysis_monitoring/lanina/enso_evolution-status-fcsts-web.pdf">NOAA's weekly ENSO update</a></p>
-      </main>
-
-      {{if .Ready}}
-      <script>
-      (function () {
-          const DATA = {{json .Charts}};
-          const NS = 'http://www.w3.org/2000/svg';
-          const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-          const SERIES = [1, 2, 3, 4].map(i => css('--series-' + i));
-
-          function el(tag, attrs, parent) {
-              const e = document.createElementNS(NS, tag);
-              for (const k in attrs) e.setAttribute(k, attrs[k]);
-              if (parent) parent.appendChild(e);
-              return e;
-          }
-          function fmt(v, unit) {
-              if (v == null) return '–';
-              const s = (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(Math.abs(v) < 10 ? 2 : 1);
-              return s + (unit || '');
-          }
-          // Round axis bounds out to a step of 0.5 or 1.
-          function niceBounds(values, refs) {
-              let lo = Math.min(0, ...refs), hi = Math.max(0, ...refs);
-              for (const v of values) if (v != null) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
-              const step = hi - lo > 4 ? 1 : 0.5;
-              return { lo: Math.floor(lo / step) * step, hi: Math.ceil(hi / step) * step, step };
-          }
-          function warmth(v, flip) {
-              const w = flip ? -v : v;
-              return w >= 0.5 ? css('--warm') : w <= -0.5 ? css('--cool') : css('--neutral');
-          }
-
-          function draw(node) {
-              const chart = DATA[node.dataset.chart];
-              if (!chart || !chart.labels || !chart.labels.length) return;
-              const kind = node.dataset.kind;
-              const unit = node.dataset.unit || '';
-              const refs = (node.dataset.refs || '').split(',').filter(Boolean).map(Number);
-              const W = node.clientWidth, H = node.clientHeight;
-              const n = chart.labels.length;
-              const narrow = W < 520;
-              const m = { top: 12, right: kind === 'line' ? (narrow ? 58 : 74) : 10, bottom: 22, left: 36 };
-              const pw = W - m.left - m.right, ph = H - m.top - m.bottom;
-              const all = chart.series.flatMap(s => s.values);
-              const b = niceBounds(all, refs);
-              const y = v => m.top + (b.hi - v) / (b.hi - b.lo) * ph;
-              const slot = pw / n;
-              const x = i => kind === 'bar' ? m.left + (i + 0.5) * slot : m.left + (n === 1 ? pw / 2 : i / (n - 1) * pw);
-
-              node.innerHTML = '';
-              const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, 'aria-hidden': 'true' }, node);
-              // Grid and y labels.
-              for (let v = b.lo; v <= b.hi + 1e-9; v += b.step) {
-                  if (Math.abs(v) < 1e-9) continue;
-                  el('line', { x1: m.left, x2: W - m.right, y1: y(v), y2: y(v), stroke: css('--line'), 'stroke-width': 1 }, svg);
-              }
-              const yLabelEvery = (b.hi - b.lo) / b.step > 8 ? 2 : 1;
-              let k = 0;
-              for (let v = b.lo; v <= b.hi + 1e-9; v += b.step, k++) {
-                  if (k % yLabelEvery) continue;
-                  const t = el('text', { x: m.left - 6, y: y(v) + 3, 'text-anchor': 'end' }, svg);
-                  t.textContent = (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v);
-              }
-              // Threshold lines.
-              for (const r of refs) {
-                  el('line', { x1: m.left, x2: W - m.right, y1: y(r), y2: y(r), stroke: css('--line-strong'), 'stroke-dasharray': '3 3', 'stroke-width': 1 }, svg);
-              }
-              // Zero line.
-              el('line', { x1: m.left, x2: W - m.right, y1: y(0), y2: y(0), stroke: css('--text-3'), 'stroke-width': 1 }, svg);
-              // X ticks.
-              let lastTickX = -Infinity;
-              for (const tk of chart.ticks || []) {
-                  const tx = x(tk.i);
-                  if (tx - lastTickX < (narrow ? 34 : 28)) continue;
-                  lastTickX = tx;
-                  el('line', { x1: tx, x2: tx, y1: H - m.bottom, y2: H - m.bottom + 4, stroke: css('--line-strong') }, svg);
-                  const t = el('text', { x: tx, y: H - 6, 'text-anchor': 'middle' }, svg);
-                  t.textContent = tk.label;
-              }
-
-              if (kind === 'bar') {
-                  const vals = chart.series[0].values;
-                  const gap = slot >= 6 ? 2 : 0;
-                  const bw = Math.max(slot - gap, 0.6);
-                  const r = bw >= 6 ? 2 : 0;
-                  vals.forEach((v, i) => {
-                      if (v == null) return;
-                      const x0 = m.left + i * slot + gap / 2, y0 = y(0), y1 = y(v);
-                      const top = Math.min(y0, y1), h = Math.max(Math.abs(y1 - y0), 0.5);
-                      // Round only the data end.
-                      let d;
-                      if (r && h > r) {
-                          d = v >= 0
-                              ? `M${x0},${y0}V${top + r}Q${x0},${top} ${x0 + r},${top}H${x0 + bw - r}Q${x0 + bw},${top} ${x0 + bw},${top + r}V${y0}Z`
-                              : `M${x0},${y0}V${top + h - r}Q${x0},${top + h} ${x0 + r},${top + h}H${x0 + bw - r}Q${x0 + bw},${top + h} ${x0 + bw},${top + h - r}V${y0}Z`;
-                      } else {
-                          d = `M${x0},${top}h${bw}v${h}h${-bw}Z`;
-                      }
-                      el('path', { d, fill: warmth(v, chart.flip) }, svg);
-                  });
-              } else {
-                  // Lines, lead series on top; direct labels at each line's end.
-                  const order = chart.series.map((s, i) => i).reverse();
-                  const ends = [];
-                  for (const si of order) {
-                      const s = chart.series[si];
-                      let d = '', pen = false, lastI = -1;
-                      s.values.forEach((v, i) => {
-                          if (v == null) { pen = false; return; }
-                          d += (pen ? 'L' : 'M') + x(i).toFixed(1) + ',' + y(v).toFixed(1);
-                          pen = true; lastI = i;
-                      });
-                      if (!d) continue;
-                      el('path', { d, fill: 'none', stroke: SERIES[si], 'stroke-width': s.lead ? 2.5 : 1.5, 'stroke-linejoin': 'round', 'stroke-linecap': 'round', opacity: s.lead || chart.series.length < 2 ? 1 : 0.9 }, svg);
-                      el('circle', { cx: x(lastI), cy: y(s.values[lastI]), r: s.lead ? 4 : 3, fill: SERIES[si], stroke: css('--panel'), 'stroke-width': 2 }, svg);
-                      ends.push({ si, x: x(lastI), y: y(s.values[lastI]), name: s.name });
-                  }
-                  // Lines that reach the right edge are labeled in the
-                  // margin, spread apart vertically; one that stops short
-                  // (an event still under way) is labeled where it ends.
-                  const edge = ends.filter(e => e.x >= W - m.right - 1).sort((a, b) => a.y - b.y);
-                  for (let i = 1; i < edge.length; i++) if (edge[i].y - edge[i - 1].y < 12) edge[i].y = edge[i - 1].y + 12;
-                  for (const e of ends) {
-                      const atEdge = edge.includes(e);
-                      const t = el('text', { x: e.x + 8, y: atEdge ? e.y + 4 : e.y - 8, class: 'lbl' }, svg);
-                      t.textContent = e.name;
-                  }
-              }
-
-              // Hover: crosshair and tooltip at the nearest point.
-              const cross = el('line', { y1: m.top, y2: H - m.bottom, stroke: css('--text-3'), 'stroke-width': 1, visibility: 'hidden' }, svg);
-              const tip = document.createElement('div');
-              tip.className = 'tip';
-              tip.hidden = true;
-              node.appendChild(tip);
-              function show(ev) {
-                  const rect = node.getBoundingClientRect();
-                  const px = ev.clientX - rect.left;
-                  let i = kind === 'bar' ? Math.floor((px - m.left) / slot) : Math.round((px - m.left) / pw * (n - 1));
-                  i = Math.max(0, Math.min(n - 1, i));
-                  const cx = x(i);
-                  cross.setAttribute('x1', cx); cross.setAttribute('x2', cx);
-                  cross.setAttribute('visibility', 'visible');
-                  tip.innerHTML = '';
-                  const head = document.createElement('b');
-                  head.textContent = chart.labels[i];
-                  tip.appendChild(head);
-                  chart.series.forEach((s, si) => {
-                      const row = document.createElement('div');
-                      const sw = document.createElement('i');
-                      const v = s.values[i];
-                      sw.style.background = kind === 'bar' ? (v == null ? 'transparent' : warmth(v, chart.flip)) : SERIES[si];
-                      const name = document.createElement('span');
-                      name.textContent = s.name;
-                      const val = document.createElement('span');
-                      val.className = 'v';
-                      val.textContent = fmt(v, unit);
-                      row.append(sw, name, val);
-                      tip.appendChild(row);
-                  });
-                  tip.hidden = false;
-                  const tw = tip.offsetWidth;
-                  let left = cx + 12;
-                  if (left + tw > W - 4) left = cx - tw - 12;
-                  tip.style.left = Math.max(4, left) + 'px';
-                  tip.style.top = m.top + 'px';
-              }
-              node.onpointermove = show;
-              node.onpointerdown = show;
-              node.onpointerleave = () => { tip.hidden = true; cross.setAttribute('visibility', 'hidden'); };
-          }
-
-          const charts = document.querySelectorAll('[data-chart]');
-          charts.forEach(draw);
-          let lastW = window.innerWidth;
-          window.addEventListener('resize', () => {
-              if (window.innerWidth === lastW) return;
-              lastW = window.innerWidth;
-              charts.forEach(draw);
-          });
-      })();
-      </script>
-      {{end}}
     </body>
 </html>
