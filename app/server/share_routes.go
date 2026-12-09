@@ -6,6 +6,9 @@ package main
 import (
 	"bytes"
 	"fmt"
+	"image"
+	"image/color"
+	"image/draw"
 	"image/png"
 	"log"
 	"math"
@@ -316,6 +319,67 @@ func spotHeatmapHandler(staticDir string) gin.HandlerFunc {
 		} else {
 			c.Header("Cache-Control", "public, max-age=300")
 		}
+		c.Data(http.StatusOK, "image/png", body)
+	}
+}
+
+// --- Exposure map coastline ------------------------------------------------
+
+// The spot page's exposure map is a north-up square of land and water
+// around the beach, under the page's SVG wedge and arrows. Drawn here from
+// the share cards' Natural Earth land, it replaces a live MapLibre map
+// (its library, style, tiles and fonts) with one small PNG.
+const (
+	exposureSpanDeg = 0.3 // the 1:10m coast stays recognizable down to about here
+	exposurePx      = 448 // the square shows at up to 280 CSS px
+)
+
+var (
+	exposureWater = color.RGBA{0xd4, 0xda, 0xdc, 0xff} // the page's .exposure-map background
+	exposureLand  = cardLand                           // the app map's land
+	exposureCache = newImageCache(1000)                // ~8KB each
+)
+
+func renderExposureMap(spot Spot) ([]byte, error) {
+	view := viewAt(spot.Lon, spot.Lat, exposureSpanDeg, exposurePx, exposurePx, 0.5, 0.5)
+	rgba := image.NewRGBA(image.Rect(0, 0, view.W, view.H))
+	draw.Draw(rgba, rgba.Bounds(), image.NewUniform(exposureWater), image.Point{}, draw.Src)
+	landStore.Draw(rgba, view, exposureLand)
+	// Two colors and their blends: a 16-color palette is a third the size.
+	img := image.NewPaletted(rgba.Bounds(), exposurePalette())
+	draw.Draw(img, img.Bounds(), rgba, image.Point{}, draw.Src)
+	var buf bytes.Buffer
+	enc := png.Encoder{CompressionLevel: png.BestCompression}
+	err := enc.Encode(&buf, img)
+	return buf.Bytes(), err
+}
+
+// exposurePalette is water to land in 16 steps, enough for the
+// antialiased coast.
+func exposurePalette() color.Palette {
+	p := make(color.Palette, 16)
+	mix := func(a, b uint8, t float64) uint8 { return uint8(math.Round(float64(a) + (float64(b)-float64(a))*t)) }
+	for i := range p {
+		t := float64(i) / float64(len(p)-1)
+		p[i] = color.RGBA{mix(exposureWater.R, exposureLand.R, t), mix(exposureWater.G, exposureLand.G, t), mix(exposureWater.B, exposureLand.B, t), 0xff}
+	}
+	return p
+}
+
+func spotExposureMapHandler() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		spot, ok := spotStore.Get(c.Param("slug"))
+		if !ok {
+			c.Status(http.StatusNotFound)
+			return
+		}
+		body, err := exposureCache.getOrRender(spot.ID, func() ([]byte, error) { return renderExposureMap(spot) })
+		if err != nil {
+			c.Status(http.StatusInternalServerError)
+			return
+		}
+		// Coastlines change only with a deploy of new land data.
+		c.Header("Cache-Control", "public, max-age=604800")
 		c.Data(http.StatusOK, "image/png", body)
 	}
 }

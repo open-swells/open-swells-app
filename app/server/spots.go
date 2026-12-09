@@ -19,6 +19,7 @@ import (
 	"log"
 	"math"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"sort"
@@ -1040,6 +1041,9 @@ type SpotPageData struct {
 	Facing         string // e.g. "SW 225°", empty when unknown
 	Exposure       SpotExposure
 	HasExposure    bool
+	// ExposureMapURL is the exposure map's server-drawn coastline
+	// (spotExposureMapHandler), under the wedge and arrows.
+	ExposureMapURL string
 	PageHeading    string
 	Coordinates    string
 	Latitude       float64
@@ -1167,6 +1171,7 @@ func spotPageDataForModel(baseForecastDir string, zones *SurfZoneStore, siteURL 
 		Facing:          facing,
 		Exposure:        exposure,
 		HasExposure:     hasExposure,
+		ExposureMapURL:  "/surf-spots/" + url.PathEscape(spot.ID) + "/exposure.png",
 		PageHeading:     seo.OpenGraphTitle,
 		Coordinates:     coordinateLabel(spot.Lat, spot.Lon),
 		Latitude:        spot.Lat,

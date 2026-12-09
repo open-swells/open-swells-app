@@ -16,10 +16,6 @@
     {{template "analytics"}}
     {{if .Live.HasSpot}}
     <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
-    {{if .Live.Spot.HasExposure}}
-    <script src="https://unpkg.com/maplibre-gl@3.3.1/dist/maplibre-gl.js" defer></script>
-    <link href="https://unpkg.com/maplibre-gl@3.3.1/dist/maplibre-gl.css" rel="stylesheet">
-    {{end}}
     {{end}}
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{themecss}}">

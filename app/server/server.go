@@ -1410,6 +1410,7 @@ func run() {
 	router.GET("/surf-spots/:slug", expensiveConcurrency, spotPageHandler(tmpl, forecastDir, surfZoneStore, siteURL))
 	router.GET("/surf-spots/:slug/card.jpg", expensiveConcurrency, spotCardHandler(forecastDir))
 	router.GET("/surf-spots/:slug/heatmap.png", expensiveConcurrency, spotHeatmapHandler(forecastDir))
+	router.GET("/surf-spots/:slug/exposure.png", staticLimiter.middleware(clientIPKey), spotExposureMapHandler())
 	regionPages := regionHandler(tmpl, forecastDir, siteURL, regionTree)
 	router.GET(regionIndexPath, expensiveConcurrency, regionPages)
 	router.GET(regionIndexPath+"/*path", expensiveConcurrency, regionPages)

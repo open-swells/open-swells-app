@@ -1,8 +1,8 @@
 {{/* The spot page's report: the "now" column (rating, surf, swell, wind,
      tide), today's lanes, and the swell exposure map. Takes SpotPageData;
      shared by the spot page and the landing page's live report card. It
-     uses the page's d3 (and maplibre when .HasExposure) and document-level
-     selectors, so a page can hold only one. */}}
+     uses the page's d3 and document-level selectors, so a page can hold
+     only one. */}}
 {{define "spotnow"}}
 {{template "sunscript" .}}
 <div class="section-label mb-2 min-w-0">Report {{if .HasReport}}<span class="normal-case font-normal tracking-normal text-[#8b9099]">&middot; model, valid <span data-local-time="{{.Report.ValidUnixMs}}">{{.Report.Valid}}</span></span>{{end}}</div>
@@ -47,14 +47,13 @@
     .today-chart .hover-line { stroke: #fff; stroke-opacity: .5; stroke-width: 1; }
 
     .exposure-map { position: relative; width: 216px; aspect-ratio: 1; overflow: hidden; background: #d4dadc; border: 1px solid var(--line); }
-    .exposure-basemap { position: absolute; inset: 0; }
+    .exposure-basemap { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
     .exposure-arc { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
     .exposure-arc .open { fill: color-mix(in srgb, var(--swell) 28%, transparent); stroke: var(--swell); stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
     .exposure-arc .beach { fill: var(--kind-beach); stroke: #111214; stroke-width: 1.5; vector-effect: non-scaling-stroke; }
     .exposure-arc .swell-arrow { stroke: #fff; stroke-width: 1.5; stroke-linejoin: round; paint-order: stroke; vector-effect: non-scaling-stroke; }
     .exposure-arc .swell-arrow.primary { fill: var(--swell); }
     .exposure-arc .swell-arrow.secondary { fill: var(--swell-2); }
-    .exposure-map .maplibregl-ctrl-attrib { font-size: 9px; }
 
     /* tablets: now and the map side by side, today beneath */
     @media (max-width: 1023px) {
@@ -72,7 +71,6 @@
         .rp-now { grid-area: now; align-self: center; margin-bottom: 0; }
         .rp-map-col { grid-area: map; align-self: center; justify-self: end; }
         .exposure-map { width: 112px; }
-        .exposure-map .maplibregl-ctrl-attrib { transform: scale(.7); transform-origin: 100% 100%; }
         .rp-height { font-size: 30px; }
         .rp-props { grid-area: props; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
         .rp-today-col { grid-area: today; margin-top: 20px; }
@@ -159,7 +157,7 @@
     {{if .HasExposure}}
     <section class="rp-map-col" aria-label="Swell exposure">
         <div class="exposure-map" role="img" aria-label="Map of the beach showing the swell directions it is open to and the swells arriving">
-            <div class="exposure-basemap" data-exposure-map data-lat="{{.Latitude}}" data-lon="{{.Longitude}}"></div>
+            <img class="exposure-basemap" src="{{.ExposureMapURL}}" alt="" width="448" height="448" loading="lazy" decoding="async">
             <svg class="exposure-arc" viewBox="0 0 100 100" aria-hidden="true">
                 {{if .Exposure.ArcPath}}<path class="open" d="{{.Exposure.ArcPath}}"/>{{end}}
                 {{range .Exposure.Arrows}}<path class="swell-arrow {{.Kind}}" d="{{.Path}}"/>{{end}}
@@ -170,41 +168,6 @@
     {{end}}
 </div>
 
-{{if .HasExposure}}
-<script>
-    // A fixed, north-up view of the app map's basemap around the
-    // spot, without labels: just the coastline under the wedge.
-    window.addEventListener('DOMContentLoaded', () => {
-        const el = document.querySelector('[data-exposure-map]');
-        if (!el || !window.maplibregl) return;
-        const map = new maplibregl.Map({
-            container: el,
-            style: 'https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json',
-            center: [Number(el.dataset.lon), Number(el.dataset.lat)],
-            zoom: 11,
-            interactive: false,
-            attributionControl: false,
-        });
-        map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-right');
-        el.closest('.exposure-map')._map = map; // resized with the row, see fitMap
-        // Compact attribution opens expanded once the map loads;
-        // fold it back to the (i) button.
-        map.once('load', () => el.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show'));
-        // Match the main map's land color while keeping the basemap water.
-        const LAND = '#26282e';
-        map.on('style.load', () => {
-            const layers = map.getStyle().layers;
-            for (const layer of layers) {
-                if (layer.type === 'background') {
-                    map.setPaintProperty(layer.id, 'background-color', LAND);
-                } else if (layer.type === 'symbol' || (layer.type === 'fill' && /landcover|landuse|park|aeroway|wood|grass/.test(layer.id))) {
-                    map.setLayoutProperty(layer.id, 'visibility', 'none');
-                }
-            }
-        });
-    });
-</script>
-{{end}}
 
 <script>
     // Side by side, the map square is as tall as the taller of
@@ -228,7 +191,6 @@
             const next = size ? `${size}px` : '';
             if (mapBox.style.width === next) return;
             mapBox.style.width = next;
-            mapBox._map?.resize();
         };
         new ResizeObserver(fitMap).observe(document.querySelector('.report'));
         cols.forEach(col => [...col.children].forEach(child => new ResizeObserver(fitMap).observe(child)));
