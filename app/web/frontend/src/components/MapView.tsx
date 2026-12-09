@@ -1,7 +1,6 @@
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount } from 'solid-js';
 import { createMapEngine, type MapEngineHandle } from '../lib/mapEngine';
 import { foldText } from '../lib/search';
-import { fetchNearby, formatDistance, locate, locateErrorMessage, type NearSpot } from '../lib/nearMe';
 import { shareOrCopy } from '../lib/share';
 import { appStore } from '../store/appStore';
 import { OptionsMenu } from './OptionsMenu';
@@ -20,50 +19,13 @@ export function MapView(props: { active: boolean; onEngineReady?: (engine: MapEn
   const [mobileSearchOpen, setMobileSearchOpen] = createSignal(false);
   const [userPopupOpen, setUserPopupOpen] = createSignal(false);
 
-  // Near me: nothing is asked of the browser until the button is tapped.
-  type NearState = { status: 'closed' } | { status: 'locating' } | { status: 'error'; message: string } | { status: 'ready'; spots: NearSpot[] };
-  const [near, setNear] = createSignal<NearState>({ status: 'closed' });
   const [toast, setToast] = createSignal('');
   let toastTimer = 0;
-  let nearToken = 0;
-  let nearBoxRef!: HTMLDivElement;
 
   function showToast(text: string) {
     setToast(text);
     clearTimeout(toastTimer);
     toastTimer = window.setTimeout(() => setToast(''), 2000);
-  }
-
-  async function openNearMe() {
-    if (near().status === 'locating') return;
-    const token = ++nearToken;
-    setNear({ status: 'locating' });
-    let pos;
-    try {
-      pos = await locate();
-    } catch (err) {
-      if (token === nearToken) setNear({ status: 'error', message: locateErrorMessage(err) });
-      return;
-    }
-    if (token !== nearToken) return;
-    engine?.showUserLocation(pos.lat, pos.lon);
-    engine?.flyTo(pos.lat, pos.lon, 9);
-    try {
-      const spots = await fetchNearby(pos);
-      if (token === nearToken) setNear({ status: 'ready', spots });
-    } catch {
-      if (token === nearToken) setNear({ status: 'error', message: 'Could not load spots near you. Try again.' });
-    }
-  }
-
-  function closeNearMe() {
-    nearToken++;
-    setNear({ status: 'closed' });
-  }
-
-  function selectNearSpot(spot: NearSpot) {
-    closeNearMe();
-    engine?.focusMatch({ type: 'spot', id: spot.id, name: spot.name, region: spot.region || '', lat: spot.lat, lon: spot.lon });
   }
 
   async function shareView() {
@@ -183,7 +145,6 @@ export function MapView(props: { active: boolean; onEngineReady?: (engine: MapEn
         else searchInputRef?.focus();
       } else if (e.key === 'Escape') {
         closeMobileSearch();
-        closeNearMe();
         setUserPopupOpen(false);
         if (document.activeElement === searchInputRef) {
           setSearchTerm('');
@@ -200,9 +161,6 @@ export function MapView(props: { active: boolean; onEngineReady?: (engine: MapEn
     const onDocClick = (e: MouseEvent) => {
       if (searchBoxRef && !searchBoxRef.contains(e.target as Node)) {
         setSearchFocused(false);
-      }
-      if (nearBoxRef && !e.composedPath().includes(nearBoxRef) && near().status !== 'closed') {
-        closeNearMe();
       }
     };
 
@@ -225,7 +183,6 @@ export function MapView(props: { active: boolean; onEngineReady?: (engine: MapEn
     if (!props.active) {
       setUserPopupOpen(false);
       closeMobileSearch();
-      closeNearMe();
     }
   });
 
@@ -304,7 +261,7 @@ export function MapView(props: { active: boolean; onEngineReady?: (engine: MapEn
         <div
           id="searchBox"
           ref={searchBoxRef}
-          class={`searchbox relative w-full max-w-[396px] ${mobileSearchOpen() ? 'mobile-open' : ''}`}
+          class={`searchbox relative w-full max-w-[440px] ${mobileSearchOpen() ? 'mobile-open' : ''}`}
           onClick={(e) => {
             if (e.target === e.currentTarget) closeMobileSearch();
           }}
@@ -365,90 +322,6 @@ export function MapView(props: { active: boolean; onEngineReady?: (engine: MapEn
               </Show>
             </Show>
           </div>
-        </div>
-
-        {/* Near me: a one-tap jump to the viewer's coast */}
-        <div ref={nearBoxRef} class="relative shrink-0">
-          <button
-            type="button"
-            id="nearMeBtn"
-            class="map-surface map-chip near-me-btn"
-            onClick={() => (near().status === 'closed' || near().status === 'error' ? openNearMe() : closeNearMe())}
-            aria-expanded={near().status !== 'closed'}
-            aria-controls="nearMePanel"
-            title="Surf spots near me"
-            aria-label="Surf spots near me"
-          >
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-              <circle cx="12" cy="12" r="4" />
-              <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
-            </svg>
-          </button>
-          <Show when={near().status !== 'closed'}>
-            <div id="nearMePanel" class="map-surface near-me-panel" role="dialog" aria-label="Surf spots near you">
-              <div class="near-head">
-                <span>Near you</span>
-                <button type="button" class="icon-button close-button !w-6 !h-6" onClick={closeNearMe} aria-label="Close">
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="m18 6-12 12M6 6l12 12" />
-                  </svg>
-                </button>
-              </div>
-              <Show when={near().status === 'locating'}>
-                <div class="near-status">Finding your location…</div>
-              </Show>
-              <Show when={(() => { const n = near(); return n.status === 'error' ? n.message : ''; })()}>
-                {(message) => (
-                  <div class="near-status">
-                    {message()}
-                    <div class="mt-2">
-                      <button
-                        type="button"
-                        class="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          openNearMe();
-                        }}
-                      >
-                        Try again
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </Show>
-              <Show when={(() => { const n = near(); return n.status === 'ready' ? n.spots : null; })()}>
-                {(spots) => (
-                  <Show when={spots().length} fallback={<div class="near-status">No surf spots found nearby.</div>}>
-                    <ul class="near-list">
-                      <For each={spots()}>
-                        {(spot) => (
-                          <li>
-                            <button type="button" class="near-row" onClick={() => selectNearSpot(spot)}>
-                              <span class="near-name">
-                                <b>{spot.name}</b>
-                                <span>
-                                  {formatDistance(spot.distanceMi, appStore.unitSystem() === 'metric')}
-                                  {spot.region ? ` · ${spot.region}` : ''}
-                                </span>
-                              </span>
-                              <Show when={spot.surf}>
-                                <span class="near-surf">
-                                  {(void appStore.unitSystem(), window.Units ? window.Units.surf(spot.surf!) : spot.surf)}
-                                </span>
-                              </Show>
-                              <Show when={spot.rating}>
-                                <span class="rating-pill" data-rating={spot.rating}>{spot.rating}</span>
-                              </Show>
-                            </button>
-                          </li>
-                        )}
-                      </For>
-                    </ul>
-                  </Show>
-                )}
-              </Show>
-            </div>
-          </Show>
         </div>
 
         {/* Top-right controls */}

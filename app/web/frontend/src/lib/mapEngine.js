@@ -1896,21 +1896,6 @@ export function createMapEngine(opts) {
       return `${window.location.origin}/map${mapSearch(`?${params}`, currentView(), viewTime(), activeModel.id)}`;
   }
 
-  // --- Near me ------------------------------------------------------------
-  let userMarker = null;
-  function showUserLocation(lat, lon) {
-      if (!userMarker) {
-          const el = document.createElement('div');
-          el.className = 'user-location-marker';
-          el.title = 'Your location';
-          userMarker = new maplibregl.Marker({ element: el });
-      }
-      userMarker.setLngLat([lon, lat]).addTo(map);
-  }
-  function flyToView(lat, lon, zoom) {
-      map.flyTo({ center: [lon, lat], zoom, essential: true });
-  }
-
   function syncPlayButton() {
       playButton.innerHTML = isPlaying ? PAUSE_ICON : PLAY_ICON;
       playButton.title = isPlaying ? 'Pause forecast (Space)' : 'Play forecast (Space)';
@@ -2550,8 +2535,6 @@ export function createMapEngine(opts) {
       refreshFavoriteMapMarkers();
     },
     focusMatch,
-    showUserLocation,
-    flyTo: flyToView,
     shareUrl,
     destroy() {
       clearTimeout(urlSyncTimer);

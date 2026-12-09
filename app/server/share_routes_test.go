@@ -2,8 +2,6 @@ package main
 
 import (
 	"bytes"
-	"encoding/json"
-	"fmt"
 	"image/jpeg"
 	"image/png"
 	"net/http"
@@ -98,42 +96,6 @@ func TestSpotReportExposureMapIsAnImage(t *testing.T) {
 	}
 	if bytes.Contains(page.Bytes(), []byte("maplibre")) {
 		t.Error("spot page still loads MapLibre")
-	}
-}
-
-func TestSpotsNearbyAPI(t *testing.T) {
-	store, spot := setupEmbedTestStore(t)
-	gin.SetMode(gin.TestMode)
-	r := gin.New()
-	r.GET("/api/spots-nearby", store.nearbyHandler(""))
-
-	get := func(query string) (*httptest.ResponseRecorder, []NearMeSpot) {
-		w := httptest.NewRecorder()
-		r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/spots-nearby?"+query, nil))
-		var body struct{ Spots []NearMeSpot }
-		_ = json.Unmarshal(w.Body.Bytes(), &body)
-		return w, body.Spots
-	}
-
-	w, spots := get(fmt.Sprintf("lat=%.2f&lon=%.2f&limit=3", spot.Lat, spot.Lon))
-	if w.Code != http.StatusOK || len(spots) != 3 {
-		t.Fatalf("got %d with %d spots: %s", w.Code, len(spots), w.Body.String())
-	}
-	if spots[0].ID != spot.ID || spots[0].Rating != "good" || spots[0].Surf != "3–4ft" {
-		t.Errorf("nearest spot = %+v, want %s rated good at 3–4ft", spots[0], spot.ID)
-	}
-	for i := 1; i < len(spots); i++ {
-		if spots[i].DistanceMi < spots[i-1].DistanceMi {
-			t.Errorf("spots out of distance order: %+v", spots)
-		}
-	}
-	if _, spots := get(fmt.Sprintf("lat=%f&lon=%f&limit=500", spot.Lat, spot.Lon)); len(spots) != nearMeMax {
-		t.Errorf("limit not capped: %d spots", len(spots))
-	}
-	for _, bad := range []string{"", "lat=91&lon=0", "lat=abc&lon=1", "lat=10"} {
-		if w, _ := get(bad); w.Code != http.StatusBadRequest {
-			t.Errorf("%q: got %d", bad, w.Code)
-		}
 	}
 }
 

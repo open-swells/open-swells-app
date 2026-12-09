@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_MAP_VIEW,
+  GUESSED_VIEW_ZOOM,
+  guessViewFromTimeZone,
   MAP_VIEW_STORAGE_KEY,
   formatTimeParam,
   initialMapView,
@@ -85,12 +87,23 @@ describe('remembered map view', () => {
     expect(readStoredView(null)).toBeNull();
   });
 
-  it('opens on a linked view, else the remembered one, else the default', () => {
+  it('opens on a linked view, else the remembered one, else a time zone guess, else the default', () => {
     const storage = memoryStorage({ [MAP_VIEW_STORAGE_KEY]: JSON.stringify({ lat: 43.6, lng: -1.4, zoom: 9 }) });
-    expect(initialMapView('?lat=21.6&lng=-158&z=10', storage)).toEqual({ lat: 21.6, lng: -158, zoom: 10 });
-    expect(initialMapView('', storage)).toEqual({ lat: 43.6, lng: -1.4, zoom: 9 });
-    expect(initialMapView('', memoryStorage())).toEqual(DEFAULT_MAP_VIEW);
-    expect(initialMapView('', throwingStorage)).toEqual(DEFAULT_MAP_VIEW);
+    expect(initialMapView('?lat=21.6&lng=-158&z=10', storage, 'Europe/Lisbon')).toEqual({ lat: 21.6, lng: -158, zoom: 10 });
+    expect(initialMapView('', storage, 'Europe/Lisbon')).toEqual({ lat: 43.6, lng: -1.4, zoom: 9 });
+    expect(initialMapView('', memoryStorage(), 'Europe/Lisbon')).toEqual({ lat: 38.7, lng: -9.1, zoom: GUESSED_VIEW_ZOOM });
+    expect(initialMapView('', memoryStorage(), null)).toEqual(DEFAULT_MAP_VIEW);
+    expect(initialMapView('', throwingStorage, 'UTC')).toEqual(DEFAULT_MAP_VIEW);
+  });
+
+  it('guesses a region from the time zone, including old aliases', () => {
+    expect(guessViewFromTimeZone('America/Los_Angeles')).toEqual({ lat: 34.1, lng: -118.2, zoom: GUESSED_VIEW_ZOOM });
+    expect(guessViewFromTimeZone('US/Pacific')).toEqual(guessViewFromTimeZone('America/Los_Angeles'));
+    expect(guessViewFromTimeZone('Asia/Calcutta')).toEqual(guessViewFromTimeZone('Asia/Kolkata'));
+    expect(guessViewFromTimeZone('Etc/UTC')).toBeNull();
+    expect(guessViewFromTimeZone('Not/AZone')).toBeNull();
+    expect(guessViewFromTimeZone('constructor')).toBeNull();
+    expect(guessViewFromTimeZone(null)).toBeNull();
   });
 });
 

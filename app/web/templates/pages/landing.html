@@ -74,16 +74,6 @@
         .spot-search-results .name mark { background: none; color: #fff; font-weight: 600; }
         .spot-search-results .region { flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-mono); font-size: 10px; color: var(--text-3); }
         .spot-search-results .empty { padding: 10px 12px; font-size: 12px; color: var(--text-2); }
-        .spot-search-results .near-row { padding: 7px 12px; }
-        .spot-search-results .near-map { display: block; padding: 8px 12px; border-top: 1px solid var(--line); font-size: 12px; color: var(--accent-soft); }
-        /* "Near me" sits in the field, a step lighter than it. */
-        .spot-near-btn {
-            flex: none; height: 28px; display: inline-flex; align-items: center; gap: 6px; padding: 0 9px;
-            border: 0; border-radius: var(--radius-inner); background: var(--btn-bg-hover); color: var(--btn-text);
-            font-size: 12px; font-weight: 500; cursor: pointer; transition: background 120ms ease, color 120ms ease;
-        }
-        .spot-near-btn:hover, .spot-near-btn[aria-busy="true"] { background: #36363b; color: #fff; }
-        .spot-near-btn svg { color: var(--btn-icon); }
 
         /* iOS Safari zooms focused inputs below 16px. */
         @media (pointer: coarse) {
@@ -281,10 +271,6 @@
                         <input id="spotSearch" type="search" placeholder="Search {{formatcount .SpotCount}} surf spots" autocomplete="off" spellcheck="false"
                             role="combobox" aria-label="Search surf spots" aria-autocomplete="list" aria-expanded="false" aria-controls="spotSearchResults">
                         <kbd aria-hidden="true">/</kbd>
-                        <button type="button" class="spot-near-btn" data-near-me title="Surf spots near me" aria-controls="spotSearchResults">
-                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
-                            Near me
-                        </button>
                     </div>
                     <ul id="spotSearchResults" class="spot-search-results" role="listbox" aria-label="Matching surf spots" hidden></ul>
                 </div>
@@ -648,7 +634,7 @@
         const list = document.getElementById('spotSearchResults');
         if (!input || !list) return;
         const LIMIT = 8;
-        let spots = null, loading = null, matches = [], active = -1, blurTimer = 0;
+        let spots = null, loading = null, matches = [], active = -1;
 
         const escapeHTML = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
         const fold = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -679,7 +665,6 @@
         }
 
         function open(on) {
-            clearTimeout(blurTimer);
             list.hidden = !on;
             input.setAttribute('aria-expanded', String(on));
             if (!on) setActive(-1);
@@ -735,69 +720,8 @@
                 if (!list.hidden) { e.preventDefault(); open(false); } else input.blur();
             }
         });
-        input.addEventListener('blur', () => {
-            clearTimeout(blurTimer);
-            blurTimer = setTimeout(() => {
-                if (!searchRoot || !searchRoot.contains(document.activeElement)) open(false);
-            }, 120);
-        });
+        input.addEventListener('blur', () => setTimeout(() => open(false), 120));
         list.addEventListener('mousedown', e => e.preventDefault()); // keep focus so the click lands
-
-        // Near me: the closest spots with their surf now, in the same list.
-        // The browser is asked for its position only on this tap, and the
-        // server gets it rounded to ~1km.
-        const nearBtn = document.querySelector('[data-near-me]');
-        const searchRoot = document.querySelector('[data-spot-search]');
-        let nearToken = 0;
-        function nearRows(spots, pos) {
-            const metric = window.Units && Units.metric;
-            const dist = mi => { const v = metric ? mi * 1.609344 : mi; return `${v < 10 ? v.toFixed(1) : Math.round(v)} ${metric ? 'km' : 'mi'}`; };
-            const surf = s => (window.Units ? Units.surf(s) : s);
-            matches = spots;
-            list.innerHTML = '<li class="near-head" role="presentation">Near you</li>' + spots.map((spot, i) =>
-                `<li id="spot-opt-${i}" role="option" aria-selected="false"><a class="near-row" href="/surf-spots/${encodeURIComponent(spot.id)}" tabindex="-1">` +
-                `<span class="near-name"><b>${escapeHTML(spot.name)}</b><span>${dist(spot.distanceMi)}${spot.region ? ' · ' + escapeHTML(spot.region) : ''}</span></span>` +
-                (spot.surf ? `<span class="near-surf">${escapeHTML(surf(spot.surf))}</span>` : '') +
-                (spot.rating ? `<span class="rating-pill" data-rating="${escapeHTML(spot.rating)}">${escapeHTML(spot.rating)}</span>` : '') +
-                `</a></li>`
-            ).join('') +
-                `<li role="presentation"><a class="near-map" href="/map?lat=${pos.lat}&amp;lng=${pos.lon}&amp;z=9">Show these on the map &rarr;</a></li>`;
-            open(true);
-            setActive(-1);
-        }
-        function nearMe() {
-            const token = ++nearToken;
-            input.value = '';
-            if (!navigator.geolocation) { showMessage('This browser cannot share its location.'); return; }
-            showMessage('Finding your location…');
-            nearBtn.setAttribute('aria-busy', 'true');
-            const done = () => { if (token === nearToken) nearBtn.removeAttribute('aria-busy'); };
-            navigator.geolocation.getCurrentPosition(p => {
-                if (token !== nearToken) return;
-                const pos = { lat: Math.round(p.coords.latitude * 100) / 100, lon: Math.round(p.coords.longitude * 100) / 100 };
-                fetch(`/api/spots-nearby?lat=${pos.lat}&lon=${pos.lon}&limit=8`)
-                    .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
-                    .then(body => {
-                        if (token !== nearToken) return;
-                        const spots = body.spots || [];
-                        if (spots.length) nearRows(spots, pos); else showMessage('No surf spots found nearby.');
-                    })
-                    .catch(() => { if (token === nearToken) showMessage('Could not load spots near you. Try again.'); })
-                    .finally(done);
-            }, err => {
-                done();
-                if (token !== nearToken) return;
-                showMessage(err && err.code === 1
-                    ? 'Location is turned off for this site. Allow it in your browser to find spots near you.'
-                    : 'Could not find your location. Try again.');
-            }, { enableHighAccuracy: false, timeout: 15000, maximumAge: 600000 });
-        }
-        if (nearBtn) {
-            nearBtn.addEventListener('mousedown', e => e.preventDefault()); // a focused search stays focused
-            nearBtn.addEventListener('click', nearMe);
-            input.addEventListener('input', () => { nearToken++; nearBtn.removeAttribute('aria-busy'); });
-            document.addEventListener('click', e => { if (searchRoot && !searchRoot.contains(e.target)) open(false); });
-        }
         document.addEventListener('keydown', e => {
             const t = e.target;
             if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return;

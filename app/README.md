@@ -69,8 +69,10 @@ Main routes:
 - App shell: `/map`, `/favorites`, `/favorites/search` render
   `app_shell.html`, which loads the Vite bundle. The map keeps its view in
   the URL (`?lat=&lng=&z=`, `&t=` for an hour other than now, `&model=`) and
-  remembers the last one in localStorage.
-- JSON: `/api/spots`, `/api/spots-nearby?lat=&lon=` (the Near me buttons), `/api/buoys`, `/api/beaches`, `/api/models`,
+  remembers the last one in localStorage. A first visit opens on the
+  region of the browser's time zone (no location prompt, nothing sent);
+  `web/frontend/scripts/gen-tz-locations.mjs` regenerates that table.
+- JSON: `/api/spots`, `/api/buoys`, `/api/beaches`, `/api/models`,
   `/api/wind/:stationId`, `/api/detail/{spot,buoy}/...`, `/api/realtime/...`,
   and the authenticated `/api/favorites`, `/api/spot-favorites`,
   `/forecast-summary`.

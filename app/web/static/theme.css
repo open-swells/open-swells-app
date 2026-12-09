@@ -591,41 +591,6 @@ a.forecastcard { display: block; color: #fff; }
     letter-spacing: 0.03em;
     margin-top: 2px;
 }
-/* A rating as a small filled pill, colored by data-rating. */
-.rating-pill {
-    display: inline-block; flex: none;
-    padding: 2px 5px 1px; border-radius: 2px;
-    background: var(--rating-color, var(--text-3)); color: var(--bg);
-    font-family: var(--font-mono); font-size: 9px; font-weight: 700; line-height: 1.4;
-    letter-spacing: .05em; text-transform: uppercase;
-}
-.rating-pill[data-rating="poor"] { --rating-color: var(--cond-poor); }
-.rating-pill[data-rating="fair"] { --rating-color: var(--cond-fair); }
-.rating-pill[data-rating="good"] { --rating-color: var(--cond-good); }
-.rating-pill[data-rating="epic"] { --rating-color: var(--cond-epic); }
-
-/* "Near me": the closest spots, each with its surf and rating now. Shared
-   by the map's Near me panel and the landing page's search. */
-.near-list { margin: 0; padding: 4px 0; list-style: none; }
-.near-head {
-    display: flex; align-items: center; justify-content: space-between; gap: 8px;
-    padding: 6px 12px 4px;
-    font-family: var(--font-mono); font-size: 10px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase;
-    color: var(--text-3);
-}
-.near-row {
-    display: flex; align-items: center; gap: 10px; width: 100%;
-    padding: 7px 12px; border: 0; background: transparent; text-align: left; cursor: pointer;
-    color: var(--text);
-}
-.near-row:hover, [aria-selected="true"] > .near-row { background: var(--hover); }
-.near-name { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.near-name b, .near-name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.near-name b { font-size: 13px; font-weight: 500; color: var(--text); }
-.near-name span { font-family: var(--font-mono); font-size: 10px; color: var(--text-3); }
-.near-surf { flex: none; font-size: 13px; font-weight: 600; color: #fff; font-variant-numeric: tabular-nums; }
-.near-status { padding: 10px 12px; font-size: 12px; line-height: 1.45; color: var(--text-2); }
-
 /* hover readout: time, then the headline (surf + rating), then a
    small key/value subheader */
 .readout-time { color: var(--text-3); font-size: 10px; letter-spacing: .03em; }

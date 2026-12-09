@@ -17,7 +17,9 @@ export interface MapUrlState {
 
 export const MAP_VIEW_STORAGE_KEY = 'openswells:map-view';
 
-// Southern California, the map's first view for a new visitor.
+import { TZ_LOCATIONS } from './tzLocations';
+
+// Southern California, the map's first view when nothing better is known.
 export const DEFAULT_MAP_VIEW: MapView = { lat: 33.101608, lng: -119.069824, zoom: 3 };
 
 const MAX_LAT = 85;
@@ -136,8 +138,32 @@ export function storeView(view: MapView, storage: StorageLike | null = defaultSt
   }
 }
 
-// The view the map opens on: a linked view, else the last one here, else
-// the default.
-export function initialMapView(search: string, storage: StorageLike | null = defaultStorage()): MapView {
-  return parseMapUrl(search).view || readStoredView(storage) || DEFAULT_MAP_VIEW;
+// Zoom for a guessed region: wide enough to reach the coast from an inland
+// zone city (Chicago shows the Gulf), close enough to read as "near you".
+export const GUESSED_VIEW_ZOOM = 5;
+
+function browserTimeZone(): string | null {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || null;
+  } catch {
+    return null;
+  }
+}
+
+// A loose guess at where the viewer is, from the browser's time zone, with
+// no location prompt and nothing sent anywhere: the zone's principal city
+// (America/Los_Angeles -> Los Angeles). Null for UTC and unknown zones.
+export function guessViewFromTimeZone(timeZone: string | null = browserTimeZone()): MapView | null {
+  const loc = timeZone && Object.prototype.hasOwnProperty.call(TZ_LOCATIONS, timeZone) ? TZ_LOCATIONS[timeZone] : undefined;
+  return loc ? { lat: loc[0], lng: loc[1], zoom: GUESSED_VIEW_ZOOM } : null;
+}
+
+// The view the map opens on: a linked view, else the last one here, else a
+// guess from the time zone, else the default.
+export function initialMapView(
+  search: string,
+  storage: StorageLike | null = defaultStorage(),
+  timeZone: string | null = browserTimeZone(),
+): MapView {
+  return parseMapUrl(search).view || readStoredView(storage) || guessViewFromTimeZone(timeZone) || DEFAULT_MAP_VIEW;
 }

@@ -16,8 +16,6 @@ export interface MapEngineHandle {
   setCatalog(buoys: BuoyItem[], spots: SpotItem[]): void;
   focusMatch(match: MapEngineMatch): void;
   /** Marks the viewer's position (from "Near me") on the map. */
-  showUserLocation(lat: number, lon: number): void;
-  flyTo(lat: number, lon: number, zoom: number): void;
   /** A link to the current view: position, zoom, hour (when off "now") and model. */
   shareUrl(): string;
   destroy(): void;
