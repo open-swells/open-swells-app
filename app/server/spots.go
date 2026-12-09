@@ -19,6 +19,7 @@ import (
 	"log"
 	"math"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"sort"
@@ -205,6 +206,12 @@ func haversineMiles(aLat, aLon, bLat, bLon float64) float64 {
 }
 
 func (s *SpotStore) Nearby(spot Spot, limit int) []NearbySpot {
+	return s.nearest(spot.Lat, spot.Lon, limit, spot.ID)
+}
+
+// nearest is the limit spots closest to (lat, lon), nearest first, leaving
+// out the spot excludeID.
+func (s *SpotStore) nearest(lat, lon float64, limit int, excludeID string) []NearbySpot {
 	if s == nil || limit <= 0 {
 		return nil
 	}
@@ -216,12 +223,12 @@ func (s *SpotStore) Nearby(spot Spot, limit int) []NearbySpot {
 		return nearby[i].Distance < nearby[j].Distance
 	}
 	for _, candidate := range s.spots {
-		if candidate.ID == spot.ID {
+		if candidate.ID == excludeID {
 			continue
 		}
 		entry := NearbySpot{
 			ID: candidate.ID, Name: candidate.Name, Region: candidate.Region,
-			Distance: haversineMiles(spot.Lat, spot.Lon, candidate.Lat, candidate.Lon),
+			Distance: haversineMiles(lat, lon, candidate.Lat, candidate.Lon),
 		}
 		if len(nearby) < limit {
 			nearby = append(nearby, entry)
@@ -693,9 +700,14 @@ func gridSpotForecast(staticDir string, lat, lon float64) (ForecastData, []hourS
 	nwpsDomains := nwpsPointDomains(staticDir)
 	var samples []spotSample
 	for hour := 0; hour <= windMaxHour; hour += 3 {
+		if n := len(samples); n > 0 && hour-samples[n-1].hour > maxBridgeHours {
+			break // past the run's horizon, or a hole too long to bridge
+		}
 		p, ok, err := swellNearest(staticDir, hour, lat, lon)
 		if err != nil {
-			break // hour not generated — end of this run's horizon
+			// Hour not in this run: models with a coarser cadence (SFNO is
+			// 6-hourly) skip it and buildSpotForecast interpolates across.
+			continue
 		}
 		if !ok {
 			if len(samples) == 0 {
@@ -703,9 +715,6 @@ func gridSpotForecast(staticDir string, lat, lon float64) (ForecastData, []hourS
 			}
 			// A later frame can occasionally omit a coastal cell. Keep the
 			// valid leading run instead of discarding the entire forecast.
-			break
-		}
-		if len(samples) > 0 && hour != samples[len(samples)-1].hour+3 {
 			break
 		}
 		samples = append(samples, spotSample{
@@ -906,8 +915,14 @@ type SpotReport struct {
 // (rows are hourly, so there is almost always one on the current hour) and
 // the wind sample likewise.
 func spotReport(staticDir string, spot Spot, forecastData ForecastData) (SpotReport, bool) {
+	return spotReportAt(staticDir, spot, forecastData, time.Now())
+}
+
+// spotReportAt is spotReport for the hour nearest at (a share card for a
+// future day reports its midday).
+func spotReportAt(staticDir string, spot Spot, forecastData ForecastData, at time.Time) (SpotReport, bool) {
 	lat, lon := spot.samplePoint()
-	now := time.Now().UTC()
+	now := at.UTC()
 	var report SpotReport
 
 	best := -1
@@ -1038,6 +1053,9 @@ type SpotPageData struct {
 	Facing         string // e.g. "SW 225°", empty when unknown
 	Exposure       SpotExposure
 	HasExposure    bool
+	// ExposureMapURL is the exposure map's server-drawn coastline
+	// (spotExposureMapHandler), under the wedge and arrows.
+	ExposureMapURL string
 	PageHeading    string
 	Coordinates    string
 	Latitude       float64
@@ -1081,7 +1099,14 @@ func spotPageHandler(tmpl *template.Template, staticDir string, zones *SurfZoneS
 			c.JSON(http.StatusNotFound, gin.H{"error": "Unknown spot"})
 			return
 		}
-		renderTemplate(c, tmpl, "spot.html", spotPageDataForModel(staticDir, zones, siteURL, spot, c.Query("model")))
+		data := spotPageDataForModel(staticDir, zones, siteURL, spot, c.Query("model"))
+		// A link to a forecast day previews that day's card.
+		if day, _ := cardDay(spot, c.Query("day"), time.Now()); day != "" {
+			data.SEO.ImageURL = siteURL + SpotCardPath(staticDir, spot.ID, day)
+			date, _ := time.Parse("2006-01-02", day)
+			data.SEO.ImageAlt = fmt.Sprintf("Surf forecast for %s on %s, on a swell height map", spotStore.SEOName(spot), date.Format("Monday, January 2"))
+		}
+		renderTemplate(c, tmpl, "spot.html", data)
 	}
 }
 
@@ -1144,7 +1169,7 @@ func spotPageDataForModel(baseForecastDir string, zones *SurfZoneStore, siteURL 
 		Nearby: nearby, HasTide: hasTide, Loc: loc,
 	})
 	seo.OGDescription = text.Summary
-	seo.ImageURL = siteURL + SpotCardPath(baseForecastDir, spot.ID)
+	seo.ImageURL = siteURL + SpotCardPath(baseForecastDir, spot.ID, "")
 	seo.ImageAlt = fmt.Sprintf("Swell height map around %s with the swells arriving there now", spotStore.SEOName(spot))
 	return SpotPageData{
 		TimeZone:        loc.String(),
@@ -1165,6 +1190,7 @@ func spotPageDataForModel(baseForecastDir string, zones *SurfZoneStore, siteURL 
 		Facing:          facing,
 		Exposure:        exposure,
 		HasExposure:     hasExposure,
+		ExposureMapURL:  "/surf-spots/" + url.PathEscape(spot.ID) + "/exposure.png",
 		PageHeading:     seo.OpenGraphTitle,
 		Coordinates:     coordinateLabel(spot.Lat, spot.Lon),
 		Latitude:        spot.Lat,

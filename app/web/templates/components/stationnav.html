@@ -45,6 +45,8 @@
     let stations = null;
     let loading = null;
     let active = -1;
+    // Case- and accent-insensitive, like the landing page's search.
+    const fold = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
     function load() {
         if (!loading) {
@@ -53,12 +55,12 @@
                 stations = [
                     ...(buoys || []).map(b => ({
                         type: 'buoy', name: b.name || b.stationId, sub: b.stationId,
-                        key: `${b.name || ''} ${b.stationId}`.toLowerCase(),
+                        key: fold(`${b.name || ''} ${b.stationId}`),
                         href: `/forecast/${encodeURIComponent(b.stationId)}`,
                     })),
                     ...(spots || []).map(s => ({
                         type: 'spot', name: s.name, sub: s.region || '',
-                        key: `${s.name || ''} ${s.region || ''}`.toLowerCase(),
+                        key: fold(`${s.name || ''} ${s.region || ''}`),
                         href: `/surf-spots/${encodeURIComponent(s.id)}`,
                     })),
                 ];
@@ -83,7 +85,7 @@
     }
 
     function render() {
-        const term = input.value.trim().toLowerCase();
+        const term = fold(input.value.trim());
         if (!term || document.activeElement !== input) { close(); return; }
         results.hidden = false;
         active = -1;
@@ -93,7 +95,7 @@
         }
         const matches = stations
             .filter(s => s.key.includes(term))
-            .sort((a, b) => Number(!a.name.toLowerCase().startsWith(term)) - Number(!b.name.toLowerCase().startsWith(term)) || a.name.localeCompare(b.name))
+            .sort((a, b) => Number(!fold(a.name).startsWith(term)) - Number(!fold(b.name).startsWith(term)) || a.name.localeCompare(b.name))
             .slice(0, LIMIT);
         if (window.osTrackSearch) osTrackSearch('nav', term, matches.length);
         results.innerHTML = '';

@@ -7,20 +7,14 @@
     <title>{{.SEO.Title}}</title>
     <meta name="description" content="{{.SEO.Description}}">
     <link rel="canonical" href="{{.SEO.Canonical}}">
-    <meta name="theme-color" content="#0e0f12">
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230e0f12'/%3E%3Cpath d='M4 20c4 0 4-4 8-4s4 4 8 4 4-4 8-4' fill='none' stroke='%233b82f6' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
     <meta property="og:title" content="{{.SEO.OpenGraphTitle}}">
     <meta property="og:description" content="{{.SEO.Description}}">
     <meta property="og:url" content="{{.SEO.Canonical}}">
     <meta property="og:type" content="website">
     {{template "analytics"}}
-    <script src="https://cdn.tailwindcss.com"></script>
     {{if .Live.HasSpot}}
     <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
-    {{if .Live.Spot.HasExposure}}
-    <script src="https://unpkg.com/maplibre-gl@3.3.1/dist/maplibre-gl.js" defer></script>
-    <link href="https://unpkg.com/maplibre-gl@3.3.1/dist/maplibre-gl.css" rel="stylesheet">
-    {{end}}
     {{end}}
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{themecss}}">
@@ -211,6 +205,9 @@
             });
         });
     </script>
+    {{template "pwameta"}}
+    <!-- Compiled Tailwind (web/frontend/tailwind.pages.config.cjs), last in <head> as the Play CDN injected it -->
+    <link rel="stylesheet" href="{{pagescss}}">
 </head>
 <body class="min-h-screen flex flex-col">
     <!-- Header -->
@@ -221,8 +218,8 @@
             </a>
             <nav class="site-nav flex items-center gap-1">
                 <a href="/map" class="nav-link">Map</a>
-                <a href="/developers" class="nav-link hidden sm:inline-flex">Developers</a>
                 <a href="/favorites" class="nav-link hidden sm:inline-flex">Favorites</a>
+                <a href="/developers" class="nav-link hidden sm:inline-flex">Developers</a>
                 <a href="/research" class="nav-link">Research</a>
                 <a href="/about" class="nav-link hidden sm:inline-flex">About</a>
                 <!-- Recent menu: on screens without the sidebar, an icon in the header
@@ -265,7 +262,7 @@
                 OpenSwells
             </h1>
             <p class="hero-pitch mt-4 max-w-xl mx-auto text-[15px] md:text-base leading-relaxed text-[#b7bac1] [text-wrap:balance]">
-                <strong>Free, open-source</strong> surf forecasts: <strong>16-day swell outlooks</strong> for <strong>{{formatcount .SpotCount}} surf spots</strong>{{if .BuoyCount}} and <strong>live readings</strong> from {{formatcount .BuoyCount}} buoys{{end}}, with no subscription.
+                <strong>Free, 16-day swell forecasts</strong> for {{formatcount .SpotCount}} surf spots{{if .BuoyCount}} and {{formatcount .BuoyCount}} live buoys{{end}}. Open-source, no subscription.
             </p>
             <div class="hero-actions mt-6 max-w-xl mx-auto flex items-center gap-2">
                 <div class="spot-search" data-spot-search>

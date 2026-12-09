@@ -86,6 +86,16 @@
         return fetch(url, requestOptions);
     }
 
+    // A marker for pages that load Firebase lazily (favoritecontrol): '1'
+    // while signed in, '0' once known to be signed out, and absent only
+    // before this build has run here (so existing signed-in users still get
+    // detected on spot/buoy pages).
+    auth.onAuthStateChanged(user => {
+        try {
+            localStorage.setItem('open-swells-signed-in', user ? '1' : '0');
+        } catch (_) { /* storage unavailable */ }
+    });
+
     window.openSwellsAuth = {
         auth,
         ready: redirectReady,

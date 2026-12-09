@@ -10,14 +10,19 @@ package main
 //
 // No consent banner is needed anywhere because nothing is stored on, or read
 // from, the visitor's device for analytics: no cookies, no localStorage, no
-// ids of any kind in the browser. Instead the server derives a visitor key
-// from a hash of IP address + user agent + a random salt that lives only in
-// memory and is replaced every UTC day (the approach Plausible and Fathom
-// use). IP addresses and user agents are never written down, and once the
-// day's salt is gone the keys cannot be linked back to anyone or to the
-// next day's keys. The trade-off: a "visitor" is one browser for one day, so
-// sessions and same-day funnels work but returning visitors across days are
-// not countable.
+// ids of any kind in the browser.
+//
+// Events are grouped into sessions by a random id the server assigns (see
+// sessionIDs). The stored id comes from crypto/rand, so it carries no
+// information about the person: it is not derived from their IP address or
+// browser and cannot be reversed or recomputed. To give a browser the same
+// id for its next event, the server keeps an in-memory table from a salted
+// hash of IP + user agent to that random id; the salt is random, lives only
+// in memory, and is replaced every UTC day, and entries vanish after 30
+// minutes of inactivity. Nothing in that table is ever written to disk or
+// logged, so once a session ends no link remains between it and anyone.
+// The trade-off: sessions cannot be joined to each other, so returning
+// visitors are not countable.
 
 import (
 	"context"
@@ -62,7 +67,9 @@ var analyticsEventNames = map[string]bool{
 	"embed_view":      true, // server-side: an embed loaded on another site; props.host
 	"model_switch":    true, // props.to
 	"unit_switch":     true, // props.to
-	"pwa_install":     true,
+	"pwa_prompt":      true, // install banner/hint shown; props.kind, props.forced (from menu)
+	"pwa_choice":      true, // browser install dialog answered; props.outcome
+	"pwa_install":     true, // app installed (appinstalled)
 }
 
 const (
@@ -74,7 +81,7 @@ const (
 	analyticsBatchSize     = 200
 	analyticsFlushEvery    = 2 * time.Second
 	analyticsPruneEvery    = 24 * time.Hour
-	analyticsServerVisitor = "server" // visitor for events recorded server-side
+	analyticsServerSession = "server" // session for events recorded server-side
 	analyticsTimeFormat    = "2006-01-02 15:04:05"
 	defaultRetentionDays   = 400
 )
@@ -92,7 +99,7 @@ var (
 type analyticsEvent struct {
 	TS       time.Time
 	Name     string
-	Visitor  string // daily-salted hash; see analyticsVisitorKeys
+	Session  string // random per-session id; see sessionIDs
 	SignedIn bool
 	Path     string
 	Props    string // JSON object
@@ -121,13 +128,13 @@ func openAnalyticsDB(path string) (*sql.DB, error) {
 				id        INTEGER PRIMARY KEY,
 				ts        TEXT    NOT NULL,
 				name      TEXT    NOT NULL,
-				visitor   TEXT    NOT NULL, -- daily-salted hash, not stable across days
+				session   TEXT    NOT NULL, -- random id, one per 30-minute browsing session
 				signed_in INTEGER NOT NULL DEFAULT 0 CHECK (signed_in IN (0, 1)),
 				path      TEXT    NOT NULL DEFAULT '',
 				props     TEXT    NOT NULL DEFAULT '{}'
 			)`,
 			`CREATE INDEX IF NOT EXISTS events_name_ts ON events (name, ts)`,
-			`CREATE INDEX IF NOT EXISTS events_visitor_ts ON events (visitor, ts)`,
+			`CREATE INDEX IF NOT EXISTS events_session_ts ON events (session, ts)`,
 			`CREATE INDEX IF NOT EXISTS events_ts ON events (ts)`,
 		},
 	}
@@ -284,7 +291,7 @@ func (r *AnalyticsRecorder) write(batch []analyticsEvent) error {
 	if err != nil {
 		return err
 	}
-	stmt, err := tx.Prepare(`INSERT INTO events (ts, name, visitor, signed_in, path, props) VALUES (?, ?, ?, ?, ?, ?)`)
+	stmt, err := tx.Prepare(`INSERT INTO events (ts, name, session, signed_in, path, props) VALUES (?, ?, ?, ?, ?, ?)`)
 	if err != nil {
 		tx.Rollback()
 		return err
@@ -295,7 +302,7 @@ func (r *AnalyticsRecorder) write(batch []analyticsEvent) error {
 		if ev.SignedIn {
 			signedIn = 1
 		}
-		if _, err := stmt.Exec(ev.TS.UTC().Format(analyticsTimeFormat), ev.Name, ev.Visitor, signedIn, ev.Path, ev.Props); err != nil {
+		if _, err := stmt.Exec(ev.TS.UTC().Format(analyticsTimeFormat), ev.Name, ev.Session, signedIn, ev.Path, ev.Props); err != nil {
 			tx.Rollback()
 			return err
 		}
@@ -348,7 +355,7 @@ func analyticsEventHandler(siteHost string) gin.HandlerFunc {
 		if !ok {
 			return
 		}
-		ev.Visitor = analyticsVisitorKeys.key(c.ClientIP(), ua, ev.TS)
+		ev.Session = analyticsSessions.id(c.ClientIP(), ua, ev.TS)
 		analytics.Record(ev)
 	}
 }
@@ -480,44 +487,98 @@ func recordEmbedView(c *gin.Context, spotID, siteHost string) {
 	props, _ := json.Marshal(map[string]string{"host": truncateRunes(strings.ToLower(u.Host), analyticsMaxPropLen), "spot": spotID})
 	analytics.Record(analyticsEvent{
 		Name:    "embed_view",
-		Visitor: analyticsServerVisitor,
+		Session: analyticsServerSession,
 		Path:    "/embed/spot/" + spotID,
 		Props:   string(props),
 	})
 }
 
-// analyticsVisitorKeys turns (IP, user agent) into the day's visitor key.
-var analyticsVisitorKeys = &visitorKeys{}
+// analyticsSessions assigns the random session id each event is stored with.
+var analyticsSessions = newSessionIDs()
 
-// visitorKeys hashes request fingerprints with a random salt that exists only
-// in this process's memory and is replaced at each UTC day boundary (and on
-// restart). The salt is never logged or persisted, so yesterday's keys cannot
-// be recomputed or joined to today's.
-type visitorKeys struct {
-	mu   sync.Mutex
-	day  string
-	salt [32]byte
+const (
+	analyticsSessionIdle  = 30 * time.Minute
+	analyticsMaxSessions  = 100000 // in-memory entries; ~10 MB at the cap
+	analyticsSessionSweep = time.Minute
+)
+
+// sessionIDs hands out anonymous session ids. The id itself is 64 random
+// bits with no relation to the request. The only link from a browser to its
+// current id is the in-memory `live` map, keyed by sha256(salt, IP, UA)
+// with a salt that exists only in this process and is replaced each UTC day
+// (and on restart). Entries expire after analyticsSessionIdle without an
+// event, and the whole map is dropped when the salt changes. Neither the
+// salt, the map, IPs nor user agents are ever persisted or logged.
+type sessionIDs struct {
+	mu        sync.Mutex
+	day       string
+	salt      [32]byte
+	live      map[[32]byte]*liveSession
+	lastSweep time.Time
 }
 
-func (v *visitorKeys) key(ip, userAgent string, now time.Time) string {
-	day := now.UTC().Format("2006-01-02")
-	v.mu.Lock()
-	// Only move forward: a request timestamped just before midnight that
-	// arrives after rotation reuses the new salt instead of rotating back.
-	if day > v.day {
-		if _, err := rand.Read(v.salt[:]); err != nil {
-			// crypto/rand does not fail on supported platforms; never fall
-			// back to a predictable salt.
-			v.mu.Unlock()
-			return "unknown"
-		}
-		v.day = day
+type liveSession struct {
+	id       string
+	lastSeen time.Time
+}
+
+func newSessionIDs() *sessionIDs {
+	return &sessionIDs{live: make(map[[32]byte]*liveSession)}
+}
+
+func randomSessionID() string {
+	var b [8]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		// crypto/rand does not fail on supported platforms; never fall back
+		// to anything derived from the request.
+		return "unknown"
 	}
+	return hex.EncodeToString(b[:])
+}
+
+// id returns the session id for a browser's event at time now, starting a
+// new session after analyticsSessionIdle of inactivity.
+func (s *sessionIDs) id(ip, userAgent string, now time.Time) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	// Rotate the salt only forward: an event stamped just before midnight
+	// that arrives after rotation must not roll the salt back.
+	if day := now.UTC().Format("2006-01-02"); day > s.day {
+		if _, err := rand.Read(s.salt[:]); err != nil {
+			return randomSessionID()
+		}
+		s.day = day
+		s.live = make(map[[32]byte]*liveSession)
+	}
+	if now.Sub(s.lastSweep) >= analyticsSessionSweep {
+		for k, ls := range s.live {
+			if now.Sub(ls.lastSeen) > analyticsSessionIdle {
+				delete(s.live, k)
+			}
+		}
+		s.lastSweep = now
+	}
+
 	h := sha256.New()
-	h.Write(v.salt[:])
-	v.mu.Unlock()
+	h.Write(s.salt[:])
 	h.Write([]byte(ip))
 	h.Write([]byte{0})
 	h.Write([]byte(userAgent))
-	return hex.EncodeToString(h.Sum(nil)[:8])
+	var key [32]byte
+	copy(key[:], h.Sum(nil))
+
+	if ls, ok := s.live[key]; ok && now.Sub(ls.lastSeen) <= analyticsSessionIdle {
+		if now.After(ls.lastSeen) {
+			ls.lastSeen = now
+		}
+		return ls.id
+	}
+	id := randomSessionID()
+	if len(s.live) < analyticsMaxSessions {
+		s.live[key] = &liveSession{id: id, lastSeen: now}
+	}
+	// At the cap the event still gets a fresh random id; it just will not be
+	// grouped with this browser's next event.
+	return id
 }

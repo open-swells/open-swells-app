@@ -569,11 +569,9 @@ func newForecastSummaryPage(buoys []BuoyWithSummary, spots []SpotFavorite, detai
 }
 
 // renderForecastSummary renders the user's favorites. modelID picks the wave
-// model behind spot forecasts; buoy outlooks always come from the NOAA
-// bulletins, which have no per-model equivalent.
+// model behind the forecasts: the default model's buoy outlooks come from the
+// NOAA bulletins, while other models sample their own grid at the buoy.
 func renderForecastSummary(w http.ResponseWriter, tmpl *template.Template, cache *Cache, uid string, db *sql.DB, forecastDir string, modelID string, detailed bool, loc *time.Location) {
-	model := resolveModel(modelID)
-	staticDir := modelForecastDir(forecastDir, model.ID)
 	buoyIDs, err := getBuoysForUser(db, uid)
 	if err != nil {
 		log.Printf("Failed to get buoys for user: %v", err)
@@ -586,6 +584,15 @@ func renderForecastSummary(w http.ResponseWriter, tmpl *template.Template, cache
 		http.Error(w, "failed to load favorites", http.StatusInternalServerError)
 		return
 	}
+	renderFavoritesSummary(w, tmpl, cache, buoyIDs, spotIDs, forecastDir, modelID, detailed, loc)
+}
+
+// renderFavoritesSummary renders the outlook for a list of buoy and spot
+// IDs, from an account (renderForecastSummary) or a signed-out visitor's
+// browser (guestSummaryHandler).
+func renderFavoritesSummary(w http.ResponseWriter, tmpl *template.Template, cache *Cache, buoyIDs, spotIDs []string, forecastDir string, modelID string, detailed bool, loc *time.Location) {
+	model := resolveModel(modelID)
+	staticDir := modelForecastDir(forecastDir, model.ID)
 	// Bound the work even if an older database predates the write-time cap.
 	if len(buoyIDs) > maxFavoritesPerUser {
 		buoyIDs = buoyIDs[:maxFavoritesPerUser]
@@ -630,7 +637,7 @@ func renderForecastSummary(w http.ResponseWriter, tmpl *template.Template, cache
 				entry.WindReport = windReport
 			}
 
-			forecastData, err := getForecast(cache, buoyID)
+			forecastData, err := buoyForecastForModel(cache, staticDir, model, buoyID)
 			if err != nil {
 				log.Printf("Error fetching data for buoy %s: %v", buoyID, err)
 				entry.HasError = true
@@ -644,10 +651,28 @@ func renderForecastSummary(w http.ResponseWriter, tmpl *template.Template, cache
 	}
 	wg.Wait()
 
-	err = tmpl.ExecuteTemplate(w, "forecastsummary", newForecastSummaryPage(buoys, spots, detailed, model.ID))
+	err := tmpl.ExecuteTemplate(w, "forecastsummary", newForecastSummaryPage(buoys, spots, detailed, model.ID))
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
+}
+
+// buoyForecastForModel returns a buoy's forecast from the selected model.
+// NOAA GFS-Wave uses the station's bulletin; alternate models have no
+// bulletins, so their grid is sampled at the buoy's location instead.
+func buoyForecastForModel(cache *Cache, staticDir string, model ForecastModel, buoyID string) (ForecastData, error) {
+	if model.Default {
+		return getForecast(cache, buoyID)
+	}
+	location, ok := stationStore.Location(buoyID)
+	if !ok {
+		return ForecastData{}, fmt.Errorf("no location for buoy %s", buoyID)
+	}
+	forecast, _ := gridSpotForecast(staticDir, location.Latitude, location.Longitude)
+	if len(forecast.Forecast) == 0 {
+		return ForecastData{}, fmt.Errorf("%s has no forecast near buoy %s", model.ID, buoyID)
+	}
+	return forecast, nil
 }
 
 func openDatabase(path string) *sql.DB {
@@ -870,11 +895,28 @@ func validBuoyID(id string) bool {
 // caches fetch it anew whenever it changes.
 var themeCSSURL = fmt.Sprintf("/assets/theme.css?v=%x", sha256.Sum256(webstatic.ThemeCSS))[:len("/assets/theme.css?v=")+12]
 
+// pagesCSSURL is the compiled Tailwind stylesheet's URL, versioned likewise.
+var pagesCSSURL = fmt.Sprintf("/assets/pages.css?v=%x", sha256.Sum256(webstatic.PagesCSS))[:len("/assets/pages.css?v=")+12]
+
 // unitsJSURL is versioned the same way as the theme stylesheet.
 var unitsJSURL = fmt.Sprintf("/assets/units.js?v=%x", sha256.Sum256(webstatic.UnitsJS))[:len("/assets/units.js?v=")+12]
 
 // eventsJSURL is the analytics beacon script's URL, versioned likewise.
 var eventsJSURL = fmt.Sprintf("/assets/events.js?v=%x", sha256.Sum256(webstatic.EventsJS))[:len("/assets/events.js?v=")+12]
+
+// firebaseAuthJSURL is versioned likewise so auth bootstrap updates reach
+// returning visitors immediately instead of waiting on a 1-hour cache.
+var firebaseAuthJSURL = fmt.Sprintf("/assets/firebase-auth.js?v=%x", sha256.Sum256(webstatic.FirebaseAuthJS))[:len("/assets/firebase-auth.js?v=")+12]
+
+// versionedAssetCacheControl caches an embedded asset for good when it is
+// asked for by its current versioned URL (the version is its content hash),
+// and briefly otherwise: a bare or stale URL may change on the next deploy.
+func versionedAssetCacheControl(rawQuery, currentURL string) string {
+	if rawQuery != "" && strings.HasSuffix(currentURL, "?"+rawQuery) {
+		return "public, max-age=31536000, immutable"
+	}
+	return "public, max-age=3600"
+}
 
 func loadTemplates(templateDir string) *template.Template {
 	tmpl := template.New("").Funcs(template.FuncMap{
@@ -896,10 +938,20 @@ func loadTemplates(templateDir string) *template.Template {
 		// content so a deploy never pairs new markup with a cached
 		// stylesheet that lacks its rules
 		"themecss": func() string { return themeCSSURL },
+		// pagescss is the compiled Tailwind stylesheet's URL, versioned
+		// the same way
+		"pagescss": func() string { return pagesCSSURL },
 		// unitsjs is the display-units script's URL, versioned likewise
 		"unitsjs": func() string { return unitsJSURL },
 		// eventsjs is the analytics beacon script's URL (analytics.html)
 		"eventsjs": func() string { return eventsJSURL },
+		// analyticson reports whether first-party analytics is recording;
+		// when it is off, pages do not load the beacon script at all
+		"analyticson": func() bool { return analytics != nil },
+		// firebaseauthjs is the Firebase auth bootstrap URL, versioned likewise
+		"firebaseauthjs": func() string { return firebaseAuthJSURL },
+		// pwajs is the service worker / install prompt script's URL
+		"pwajs": func() string { return pwaJSURL },
 		// modelquery is "?model=<id>", or "" for the default model
 		"modelquery": modelQuery,
 		// dict builds a map from key/value pairs, to hand a component
@@ -1332,6 +1384,9 @@ func run() {
 	)
 	expensiveConcurrency := concurrencyLimit(getenvPositiveInt("EXPENSIVE_MAX_CONCURRENT", 16))
 	summaryConcurrency := concurrencyLimit(getenvPositiveInt("SUMMARY_MAX_CONCURRENT", 4))
+	// Signed-out summaries are public, so they get their own slots and can
+	// never starve signed-in users of theirs.
+	guestSummaryConcurrency := concurrencyLimit(getenvPositiveInt("GUEST_SUMMARY_MAX_CONCURRENT", 2))
 
 	frontendAssets, err := webstatic.FrontendAssets()
 	if err != nil {
@@ -1358,22 +1413,29 @@ func run() {
 		frontendFileServer.ServeHTTP(c.Writer, c.Request)
 	})
 	router.GET("/assets/firebase-auth.js", staticLimiter.middleware(clientIPKey), func(c *gin.Context) {
-		c.Header("Cache-Control", "public, max-age=3600")
+		c.Header("Cache-Control", versionedAssetCacheControl(c.Request.URL.RawQuery, firebaseAuthJSURL))
 		c.Data(http.StatusOK, "application/javascript; charset=utf-8", webstatic.FirebaseAuthJS)
 	})
 	router.GET("/assets/theme.css", staticLimiter.middleware(clientIPKey), func(c *gin.Context) {
 		c.Header("Cache-Control", "public, max-age=3600")
 		c.Data(http.StatusOK, "text/css; charset=utf-8", webstatic.ThemeCSS)
 	})
+	router.GET("/assets/pages.css", staticLimiter.middleware(clientIPKey), func(c *gin.Context) {
+		c.Header("Cache-Control", versionedAssetCacheControl(c.Request.URL.RawQuery, pagesCSSURL))
+		c.Data(http.StatusOK, "text/css; charset=utf-8", webstatic.PagesCSS)
+	})
 	router.GET("/assets/units.js", staticLimiter.middleware(clientIPKey), func(c *gin.Context) {
 		c.Header("Cache-Control", "public, max-age=3600")
 		c.Data(http.StatusOK, "application/javascript; charset=utf-8", webstatic.UnitsJS)
 	})
 	router.GET("/assets/events.js", staticLimiter.middleware(clientIPKey), func(c *gin.Context) {
-		c.Header("Cache-Control", "public, max-age=3600")
+		c.Header("Cache-Control", versionedAssetCacheControl(c.Request.URL.RawQuery, eventsJSURL))
 		c.Data(http.StatusOK, "application/javascript; charset=utf-8", webstatic.EventsJS)
 	})
 	router.GET("/static/*filepath", staticLimiter.middleware(clientIPKey), staticHandler(forecastDir))
+	if err := registerPWARoutes(router, staticLimiter.middleware(clientIPKey)); err != nil {
+		log.Fatalf("Failed to set up PWA routes: %v", err)
+	}
 	router.GET("/robots.txt", seoIndex.handleRobots)
 	router.GET("/sitemap.xml", seoIndex.handleSitemapIndex)
 	router.GET("/sitemaps/:name", seoIndex.handleSitemap)
@@ -1405,6 +1467,7 @@ func run() {
 	router.GET("/surf-spots/:slug", expensiveConcurrency, spotPageHandler(tmpl, forecastDir, surfZoneStore, siteURL))
 	router.GET("/surf-spots/:slug/card.jpg", expensiveConcurrency, spotCardHandler(forecastDir))
 	router.GET("/surf-spots/:slug/heatmap.png", expensiveConcurrency, spotHeatmapHandler(forecastDir))
+	router.GET("/surf-spots/:slug/exposure.png", staticLimiter.middleware(clientIPKey), spotExposureMapHandler())
 	regionPages := regionHandler(tmpl, forecastDir, siteURL, regionTree)
 	router.GET(regionIndexPath, expensiveConcurrency, regionPages)
 	router.GET(regionIndexPath+"/*path", expensiveConcurrency, regionPages)
@@ -1462,18 +1525,16 @@ func run() {
 		})
 	})
 
+	// Favorites work without an account (they live in the browser until
+	// the visitor signs in), so the page renders even with sign-in off.
 	renderFavoritesPage := func(c *gin.Context) {
-		if authClient == nil {
-			c.String(http.StatusServiceUnavailable, "Favorites are unavailable: this server has no Firebase credentials configured.")
-			return
-		}
 		renderTemplate(c, tmpl, "app_shell.html", AppShellPageData{
 			SEO: SEOPage{
 				Title: "Favorites · OpenSwells",
 			},
 			JS:            frontendAssets.JS,
 			CSS:           frontendAssets.CSS,
-			AuthEnabled:   true,
+			AuthEnabled:   authClient != nil,
 			InitialView:   "favorites",
 			SearchView:    c.Request.URL.Path == "/favorites/search",
 			Models:        listForecastModels(forecastDir),
@@ -1574,6 +1635,7 @@ func run() {
 		c.Header("Content-Type", "text/html; charset=utf-8")
 		renderForecastSummary(c.Writer, tmpl, cache, c.GetString("uid"), db, forecastDir, c.Query("model"), c.Query("detailed") == "1", viewerLocation(c.Query("tz")))
 	})
+	router.GET("/forecast-summary/guest", summaryIPLimiter.middleware(clientIPKey), guestSummaryConcurrency, guestSummaryHandler(tmpl, cache, forecastDir))
 
 	realtimeHandler := func(c *gin.Context, extension string) {
 		stationId := c.Param("stationId")
@@ -1655,6 +1717,7 @@ func run() {
 		}
 		c.JSON(http.StatusOK, gin.H{"buoys": buoys, "spots": spots})
 	})
+	favorites.POST("", mergeFavoritesHandler(db))
 	favorites.POST("/:buoyID", func(c *gin.Context) {
 		buoyID := c.Param("buoyID")
 		if !validBuoyID(buoyID) {

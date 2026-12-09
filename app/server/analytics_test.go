@@ -100,13 +100,13 @@ func TestAnalyticsHandlerRecordsSanitizedEvent(t *testing.T) {
 		t.Fatalf("status = %d, want 204", code)
 	}
 	db := flush()
-	var name, visitor, path, props string
+	var name, session, path, props string
 	var signedIn int
-	if err := db.QueryRow(`SELECT name, visitor, signed_in, path, props FROM events`).Scan(&name, &visitor, &signedIn, &path, &props); err != nil {
+	if err := db.QueryRow(`SELECT name, session, signed_in, path, props FROM events`).Scan(&name, &session, &signedIn, &path, &props); err != nil {
 		t.Fatal(err)
 	}
-	if len(visitor) != 16 {
-		t.Fatalf("visitor = %q, want a 16-hex-char hash", visitor)
+	if len(session) != 16 {
+		t.Fatalf("session = %q, want a 16-hex-char id", session)
 	}
 	if name != "search" || signedIn != 1 || path != "/surf-spots/rincon" {
 		t.Fatalf("got name=%q signed_in=%d path=%q", name, signedIn, path)
@@ -187,17 +187,17 @@ func TestEmbedViewRecordsHostSite(t *testing.T) {
 		r.ServeHTTP(httptest.NewRecorder(), req)
 	}
 	db := flush()
-	rows, err := db.Query(`SELECT visitor, props FROM events WHERE name = 'embed_view'`)
+	rows, err := db.Query(`SELECT session, props FROM events WHERE name = 'embed_view'`)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer rows.Close()
 	var got []string
 	for rows.Next() {
-		var visitor, props string
-		rows.Scan(&visitor, &props)
-		if visitor != analyticsServerVisitor {
-			t.Errorf("visitor = %q", visitor)
+		var session, props string
+		rows.Scan(&session, &props)
+		if session != analyticsServerSession {
+			t.Errorf("session = %q", session)
 		}
 		got = append(got, props)
 	}
@@ -212,8 +212,8 @@ func TestAnalyticsPruneAndClosedRecorder(t *testing.T) {
 		t.Fatal(err)
 	}
 	rec := NewAnalyticsRecorder(db, 30)
-	old := analyticsEvent{TS: time.Now().AddDate(0, 0, -31), Name: "page_view", Visitor: "abcdefgh", Props: "{}"}
-	fresh := analyticsEvent{TS: time.Now(), Name: "page_view", Visitor: "abcdefgh", Props: "{}"}
+	old := analyticsEvent{TS: time.Now().AddDate(0, 0, -31), Name: "page_view", Session: "abcdefgh", Props: "{}"}
+	fresh := analyticsEvent{TS: time.Now(), Name: "page_view", Session: "abcdefgh", Props: "{}"}
 	if err := rec.write([]analyticsEvent{old, fresh}); err != nil {
 		t.Fatal(err)
 	}
@@ -228,28 +228,6 @@ func TestAnalyticsPruneAndClosedRecorder(t *testing.T) {
 	rec.Close() // idempotent
 	if rec.Record(fresh) {
 		t.Fatal("Record after Close should drop, not panic or queue")
-	}
-}
-
-func TestVisitorKeysRotateDaily(t *testing.T) {
-	v := &visitorKeys{}
-	day1 := time.Date(2026, 12, 9, 1, 0, 0, 0, time.UTC)
-	a := v.key("203.0.113.7", testBrowserUA, day1)
-	if b := v.key("203.0.113.7", testBrowserUA, day1.Add(20*time.Hour)); a != b {
-		t.Fatal("same browser, same UTC day: keys differ")
-	}
-	if c := v.key("203.0.113.8", testBrowserUA, day1); c == a {
-		t.Fatal("different IP produced the same key")
-	}
-	if d := v.key("203.0.113.7", testBrowserUA, day1.Add(24*time.Hour)); d == a {
-		t.Fatal("key did not change on the next UTC day")
-	}
-	// A fresh process (new salt) cannot reproduce an earlier key.
-	if e := (&visitorKeys{}).key("203.0.113.7", testBrowserUA, day1); e == a {
-		t.Fatal("key is reproducible without the in-memory salt")
-	}
-	if strings.Contains(a, "203.0.113.7") || len(a) != 16 {
-		t.Fatalf("unexpected key %q", a)
 	}
 }
 
@@ -292,12 +270,84 @@ func TestAnalyticsOriginFallbackAndRedaction(t *testing.T) {
 	}
 }
 
-func TestVisitorKeysNeverRotateBackward(t *testing.T) {
-	v := &visitorKeys{}
+func TestSessionIDsAreRandomAndExpire(t *testing.T) {
+	ids := newSessionIDs()
+	start := time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC)
+	const ip = "203.0.113.7"
+	a := ids.id(ip, testBrowserUA, start)
+	if len(a) != 16 || strings.Contains(a, "203") {
+		t.Fatalf("unexpected session id %q", a)
+	}
+	if b := ids.id(ip, testBrowserUA, start.Add(29*time.Minute)); b != a {
+		t.Fatal("same browser within 30 minutes got a new session")
+	}
+	// Activity keeps the session alive: 29 more minutes is still inside.
+	if b := ids.id(ip, testBrowserUA, start.Add(58*time.Minute)); b != a {
+		t.Fatal("session expired despite activity")
+	}
+	if c := ids.id(ip, testBrowserUA, start.Add(90*time.Minute)); c == a {
+		t.Fatal("session survived 32 idle minutes")
+	}
+	if d := ids.id("203.0.113.8", testBrowserUA, start.Add(91*time.Minute)); d == a {
+		t.Fatal("different browser shared a session")
+	}
+	// Ids are random, not derived from the request: a fresh process gives
+	// the same browser at the same instant a different id.
+	if e := newSessionIDs().id(ip, testBrowserUA, start); e == a {
+		t.Fatal("session id is reproducible from the request")
+	}
+}
+
+func TestSessionIDsResetAtUTCMidnight(t *testing.T) {
+	ids := newSessionIDs()
 	midnight := time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC)
-	after := v.key("203.0.113.7", testBrowserUA, midnight.Add(time.Millisecond))
-	v.key("203.0.113.9", testBrowserUA, midnight.Add(-time.Millisecond)) // straggler from the day before
-	if again := v.key("203.0.113.7", testBrowserUA, midnight.Add(time.Minute)); again != after {
-		t.Fatal("a late event from the previous day rotated the salt backward")
+	before := ids.id("203.0.113.7", testBrowserUA, midnight.Add(-time.Minute))
+	after := ids.id("203.0.113.7", testBrowserUA, midnight.Add(time.Minute))
+	if before == after {
+		t.Fatal("session continued across the daily salt change")
+	}
+	// A straggler stamped just before midnight must not roll the salt back.
+	ids.id("203.0.113.9", testBrowserUA, midnight.Add(-time.Millisecond))
+	if again := ids.id("203.0.113.7", testBrowserUA, midnight.Add(2*time.Minute)); again != after {
+		t.Fatal("a late event from the previous day reset today's sessions")
+	}
+	if len(ids.live) != 2 {
+		t.Fatalf("live table has %d entries, want 2 (yesterday's were dropped)", len(ids.live))
+	}
+}
+
+func TestSessionIDsCapStillReturnsRandomIDs(t *testing.T) {
+	ids := newSessionIDs()
+	now := time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC)
+	ids.id("198.51.100.1", testBrowserUA, now) // sets the day and salt
+	for i := 0; len(ids.live) < analyticsMaxSessions; i++ {
+		ids.live[[32]byte{byte(i), byte(i >> 8), byte(i >> 16), 1}] = &liveSession{id: "x", lastSeen: now}
+	}
+	a := ids.id("198.51.100.2", testBrowserUA, now)
+	b := ids.id("198.51.100.2", testBrowserUA, now)
+	if a == b || len(a) != 16 || len(ids.live) != analyticsMaxSessions {
+		t.Fatalf("at the cap: a=%q b=%q entries=%d", a, b, len(ids.live))
+	}
+}
+
+func TestPagesSkipBeaconWhenAnalyticsOff(t *testing.T) {
+	tmpl := loadTemplates("../web/templates")
+	render := func() string {
+		var b strings.Builder
+		if err := tmpl.ExecuteTemplate(&b, "analytics", nil); err != nil {
+			t.Fatal(err)
+		}
+		return b.String()
+	}
+	prev := analytics
+	defer func() { analytics = prev }()
+
+	analytics = nil
+	if strings.Contains(render(), "/assets/events.js") {
+		t.Fatal("beacon script loaded while analytics is off")
+	}
+	analytics = NewAnalyticsRecorder(nil, 0) // never run; only its presence matters
+	if !strings.Contains(render(), "/assets/events.js") {
+		t.Fatal("beacon script missing while analytics is on")
 	}
 }

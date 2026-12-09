@@ -170,7 +170,7 @@ func TestTemplatesRenderModelDropdownAndResearchPage(t *testing.T) {
 		`"id":"noaa"`,
 		`"name":"NOAA GFS-Wave"`,
 		`"id":"sfno"`,
-		`"name":"SFNO"`,
+		`"name":"OpenSwells SFNO"`,
 	} {
 		if !bytes.Contains(mapBuf.Bytes(), []byte(want)) {
 			t.Errorf("app_shell.html missing %q", want)

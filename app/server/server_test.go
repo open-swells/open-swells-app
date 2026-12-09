@@ -194,7 +194,7 @@ func TestLoadTemplates(t *testing.T) {
 	}
 	for _, want := range [][]byte{
 		[]byte("firebasejs/12.16.0/firebase-auth-compat.js"),
-		[]byte("/assets/firebase-auth.js"),
+		[]byte(firebaseAuthJSURL),
 		[]byte(entry.JS),
 		[]byte(entry.CSS[0]),
 		[]byte(`id="app"`),
@@ -206,6 +206,23 @@ func TestLoadTemplates(t *testing.T) {
 	for _, legacy := range [][]byte{[]byte("firebasejs/9."), []byte("firebasejs/11."), []byte("cdn.tailwindcss.com")} {
 		if bytes.Contains(appShell.Bytes(), legacy) {
 			t.Errorf("app_shell page still contains legacy dependency %q", legacy)
+		}
+	}
+	// No template may compile Tailwind in the browser: the server-rendered
+	// pages link the purged stylesheet built from the templates instead.
+	templateFiles, err := filepath.Glob(filepath.Join("..", "web", "templates", "*", "*.html"))
+	if err != nil || len(templateFiles) == 0 {
+		t.Fatalf("no template files found: %v", err)
+	}
+	for _, file := range templateFiles {
+		raw, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, cdn := range []string{"cdn.tailwindcss.com", "tailwind.config"} {
+			if bytes.Contains(raw, []byte(cdn)) {
+				t.Errorf("%s still loads the Tailwind Play CDN (%q)", file, cdn)
+			}
 		}
 	}
 	var landing bytes.Buffer
@@ -369,6 +386,26 @@ func TestEmbeddedFirebaseAuthAsset(t *testing.T) {
 	if !bytes.Contains(recorder.Body.Bytes(), []byte("window.openSwellsAuth")) {
 		t.Fatal("asset response is missing the Firebase auth bootstrap")
 	}
+	if !bytes.Contains(recorder.Body.Bytes(), []byte("localStorage.setItem('open-swells-signed-in', user ? '1' : '0')")) {
+		t.Fatal("firebase-auth.js must record explicit '1'/'0' signed-in state")
+	}
+	if got := versionedAssetCacheControl(strings.SplitN(firebaseAuthJSURL, "?", 2)[1], firebaseAuthJSURL); !strings.Contains(got, "immutable") {
+		t.Errorf("current versioned firebase-auth.js cached as %q", got)
+	}
+	if got := versionedAssetCacheControl("v=stale", firebaseAuthJSURL); strings.Contains(got, "immutable") {
+		t.Errorf("stale firebase-auth.js version cached as %q", got)
+	}
+
+	tmpl := loadTemplates("../web/templates")
+	var favControl bytes.Buffer
+	if err := tmpl.ExecuteTemplate(&favControl, "favoritecontrol", nil); err != nil {
+		t.Fatalf("favoritecontrol template failed to render: %v", err)
+	}
+	for _, want := range []string{firebaseAuthJSURL, "firebaseLocalStorageDb", "firebase:authUser:"} {
+		if !bytes.Contains(favControl.Bytes(), []byte(want)) {
+			t.Errorf("favoritecontrol is missing %q", want)
+		}
+	}
 }
 
 // Every page links /assets/theme.css for its palette and primitives, so a
@@ -398,6 +435,38 @@ func TestEmbeddedThemeAsset(t *testing.T) {
 		if !bytes.Contains(page.Bytes(), []byte(`href="/assets/theme.css?v=`)) {
 			t.Errorf("%s does not link the shared theme stylesheet", name)
 		}
+	}
+}
+
+// The server-rendered pages that use Tailwind utilities link the compiled
+// stylesheet, and it carries the utilities they rely on.
+func TestEmbeddedPagesCSS(t *testing.T) {
+	for _, want := range []string{"*,:after,:before{", ".max-w-6xl{", ".text-\\[\\#8b9099\\]{", ".md\\:text-6xl{"} {
+		if !bytes.Contains(webstatic.PagesCSS, []byte(want)) {
+			t.Errorf("compiled pages stylesheet is missing %q; run npm --prefix web/frontend run build", want)
+		}
+	}
+	tmpl := loadTemplates("../web/templates")
+	pages := map[string]interface{}{
+		"landing.html": LandingPageData{SpotCount: 1, BuoyCount: 1},
+		"spot.html":    SpotPageData{SpotName: "Test Spot", TimeZone: "UTC"},
+		"buoy.html":    BuoyPageData{BuoyName: "Test Buoy", SwellReport: SwellReport{StationId: "46268"}, HasForecastError: true},
+		"beach.html":   SurfZoneForecast{ZoneID: "caz043"},
+	}
+	for name, data := range pages {
+		var page bytes.Buffer
+		if err := tmpl.ExecuteTemplate(&page, name, data); err != nil {
+			t.Fatalf("%s failed to render: %v", name, err)
+		}
+		if !bytes.Contains(page.Bytes(), []byte(`<link rel="stylesheet" href="`+pagesCSSURL+`">`)) {
+			t.Errorf("%s does not link the compiled Tailwind stylesheet", name)
+		}
+	}
+	if got := versionedAssetCacheControl(strings.SplitN(pagesCSSURL, "?", 2)[1], pagesCSSURL); !strings.Contains(got, "immutable") {
+		t.Errorf("current versioned stylesheet cached as %q", got)
+	}
+	if got := versionedAssetCacheControl("v=stale", pagesCSSURL); strings.Contains(got, "immutable") {
+		t.Errorf("stale stylesheet version cached as %q", got)
 	}
 }
 

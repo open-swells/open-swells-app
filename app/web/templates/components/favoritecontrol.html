@@ -4,83 +4,254 @@
         const button = document.querySelector('[data-forecast-favorite]');
         if (!button || window.self !== window.top) return;
 
+        // Signed out, favorites are kept on this device under the same key
+        // and shape as the app (frontend/src/lib/guestFavorites.ts), and
+        // merged into the account at sign-in. A click never waits on, or
+        // is lost to, sign-in.
+        const GUEST_KEY = 'openswells:guest-favorites';
+        const GUEST_LIMIT = 50;
+        const kind = button.dataset.favoriteType;
+        const id = button.dataset.favoriteId;
+        const listKey = kind === 'spot' ? 'spots' : 'buoys';
+        let saved = false;
+        let signedIn = false;
+        let busy = false;
+        let syncEpoch = 0;
+        let authPromise = null;
+        let authSubscribed = false;
+        const loadedScripts = new Set();
+
+        function cleanList(value) {
+            return Array.isArray(value) ? value.filter((x, i) => typeof x === 'string' && x && value.indexOf(x) === i) : [];
+        }
+
+        function readGuest() {
+            try {
+                const data = JSON.parse(localStorage.getItem(GUEST_KEY) || 'null');
+                return { buoys: cleanList(data && data.buoys), spots: cleanList(data && data.spots) };
+            } catch (error) {
+                return { buoys: [], spots: [] };
+            }
+        }
+
+        function writeGuest(favs) {
+            try {
+                if (!favs.buoys.length && !favs.spots.length) localStorage.removeItem(GUEST_KEY);
+                else localStorage.setItem(GUEST_KEY, JSON.stringify(favs));
+                return true;
+            } catch (error) {
+                return false;
+            }
+        }
+
+        function render() {
+            button.textContent = '';
+            button.setAttribute('aria-pressed', String(saved));
+            button.classList.toggle('is-favorite', saved);
+            button.title = saved ? 'Remove from favorites' : 'Add to favorites';
+            button.setAttribute('aria-label', button.title);
+        }
+
+        function showGuestState() {
+            saved = readGuest()[listKey].includes(id);
+            render();
+        }
+
         function loadScript(src) {
+            if (loadedScripts.has(src)) return Promise.resolve();
             return new Promise((resolve, reject) => {
                 const script = document.createElement('script');
                 script.src = src;
-                script.onload = resolve;
-                script.onerror = () => reject(new Error(`Failed to load ${src}`));
+                script.onload = () => {
+                    loadedScripts.add(src);
+                    resolve();
+                };
+                script.onerror = () => {
+                    script.remove();
+                    reject(new Error(`Failed to load ${src}`));
+                };
                 document.head.appendChild(script);
             });
         }
 
-        async function initFavoriteControl() {
-            if (!window.openSwellsAuth) {
-                await loadScript('https://www.gstatic.com/firebasejs/12.16.0/firebase-app-compat.js');
-                await loadScript('https://www.gstatic.com/firebasejs/12.16.0/firebase-auth-compat.js');
-                await loadScript('/assets/firebase-auth.js');
-            }
+        function authFetch(url, options = {}) {
+            return window.openSwellsAuth.authFetch(url, options);
+        }
 
-            const kind = button.dataset.favoriteType;
-            const id = button.dataset.favoriteId;
-            let saved = false;
-
-            function render() {
-                button.textContent = '';
-                button.setAttribute('aria-pressed', String(saved));
-                button.classList.toggle('is-favorite', saved);
-                button.title = saved ? 'Remove from favorites' : 'Add to favorites';
-                button.setAttribute('aria-label', button.title);
-            }
-
-            async function authFetch(url, options = {}) {
-                return openSwellsAuth.authFetch(url, options);
-            }
-
-            async function refresh() {
-                const response = await authFetch('/api/favorites');
-                if (!response.ok) throw new Error('Could not load favorites');
-                const favorites = await response.json();
-                saved = kind === 'spot' ? (favorites.spots || []).includes(id) : (favorites.buoys || []).includes(id);
-                render();
-            }
-
-            button.addEventListener('click', async () => {
-                if (window.osTrack) osTrack('favorite_click', { kind, id, via: 'page' });
-                if (!openSwellsAuth.auth.currentUser) {
-                    try {
-                        await openSwellsAuth.signIn();
-                    } catch (error) {
-                        console.error('Sign-in failed:', error);
-                    }
-                    return;
-                }
-                if (saved && !window.confirm(`Remove this ${kind === 'spot' ? 'beach' : 'buoy'} from your favorites?`)) return;
-                const base = kind === 'spot' ? '/api/spot-favorites/' : '/api/favorites/';
-                try {
-                    const response = await authFetch(base + encodeURIComponent(id), { method: saved ? 'DELETE' : 'POST' });
-                    if (!response.ok) throw new Error('Favorite update failed');
-                    if (!saved && window.osTrack) osTrack('favorite_saved', { kind, id });
-                    saved = !saved;
-                    render();
-                } catch (error) {
-                    console.error(error);
-                    alert('Could not update this favorite. Please try again.');
-                }
+        async function mergeGuest() {
+            const local = readGuest();
+            if (!local.buoys.length && !local.spots.length) return;
+            const response = await authFetch('/api/favorites', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(local),
             });
-
-            openSwellsAuth.auth.onAuthStateChanged(user => {
-                if (!user) {
-                    saved = false;
-                    render();
-                    return;
-                }
-                refresh().catch(error => console.error(error));
+            if (!response.ok) throw new Error('Could not save device favorites to your account');
+            // Forget only what was sent: keep anything saved meanwhile.
+            const now = readGuest();
+            writeGuest({
+                buoys: now.buoys.filter(x => !local.buoys.includes(x)),
+                spots: now.spots.filter(x => !local.spots.includes(x)),
             });
+        }
+
+        async function refresh(epoch) {
+            const response = await authFetch('/api/favorites');
+            if (!response.ok) throw new Error('Could not load favorites');
+            const favorites = await response.json();
+            if (epoch !== syncEpoch) return;
+            saved = (favorites[listKey] || []).includes(id);
             render();
         }
 
-        initFavoriteControl().catch(error => console.error(error));
+        function initAuth() {
+            if (authPromise) return authPromise;
+            authPromise = (async () => {
+                if (!window.openSwellsAuth) {
+                    await loadScript('https://www.gstatic.com/firebasejs/12.16.0/firebase-app-compat.js');
+                    await loadScript('https://www.gstatic.com/firebasejs/12.16.0/firebase-auth-compat.js');
+                    await loadScript({{firebaseauthjs}});
+                }
+                if (authSubscribed) return;
+                authSubscribed = true;
+                await new Promise(resolve => {
+                    let settled = false;
+                    const finish = () => {
+                        if (settled) return;
+                        settled = true;
+                        resolve();
+                    };
+                    window.openSwellsAuth.auth.onAuthStateChanged(async user => {
+                        const epoch = ++syncEpoch;
+                        signedIn = Boolean(user);
+                        if (!user) {
+                            showGuestState();
+                            finish();
+                            return;
+                        }
+                        try {
+                            await mergeGuest();
+                        } catch (error) {
+                            console.error(error);
+                        }
+                        try {
+                            await refresh(epoch);
+                        } catch (error) {
+                            console.error(error);
+                        }
+                        finish();
+                    });
+                });
+            })().catch(error => {
+                authPromise = null;
+                throw error;
+            });
+            return authPromise;
+        }
+
+        // Detect a Firebase session persisted before this build started
+        // writing the open-swells-signed-in marker, without downloading the
+        // ~250KB SDK for brand-new visitors.
+        async function hasExistingFirebaseSession() {
+            try {
+                for (let i = 0; i < localStorage.length; i++) {
+                    const key = localStorage.key(i);
+                    if (key && key.startsWith('firebase:authUser:')) return true;
+                }
+            } catch (error) { /* storage unavailable */ }
+            try {
+                if (typeof indexedDB !== 'undefined' && typeof indexedDB.databases === 'function') {
+                    const dbs = await indexedDB.databases();
+                    if (Array.isArray(dbs) && dbs.some(db => db && db.name === 'firebaseLocalStorageDb')) {
+                        return true;
+                    }
+                }
+            } catch (error) { /* indexedDB unavailable */ }
+            return false;
+        }
+
+        function checkSession() {
+            let marker = null;
+            let hasReturn = false;
+            try {
+                marker = localStorage.getItem('open-swells-signed-in');
+                hasReturn = sessionStorage.getItem('open-swells-auth-return') !== null;
+            } catch (error) {
+                return null;
+            }
+            if (marker === '1' || hasReturn) {
+                return initAuth().catch(error => console.error(error));
+            }
+            if (marker === '0') return null;
+            return hasExistingFirebaseSession()
+                .then(found => (found ? initAuth() : undefined))
+                .catch(error => console.error(error));
+        }
+
+        const sessionCheckPromise = checkSession();
+
+        button.addEventListener('click', async () => {
+            if (busy) return;
+            busy = true;
+            if (window.osTrack) osTrack('favorite_click', { kind, id, via: 'page' });
+            try {
+                // Wait for any in-flight session check / account favorites load
+                // so a click acts on the real account state rather than racing
+                // with initial refresh.
+                if (sessionCheckPromise) {
+                    try { await sessionCheckPromise; } catch (error) { console.error(error); }
+                }
+                if (authPromise) {
+                    try { await authPromise; } catch (error) { console.error(error); }
+                }
+                if (saved && !window.confirm(`Remove this ${kind === 'spot' ? 'beach' : 'buoy'} from your favorites?`)) return;
+                const adding = !saved;
+                const epoch = ++syncEpoch;
+                if (!signedIn) {
+                    const favs = readGuest();
+                    const list = favs[listKey].filter(x => x !== id);
+                    if (adding) {
+                        if (favs.buoys.length + favs.spots.length >= GUEST_LIMIT) {
+                            alert(`Favorites are limited to ${GUEST_LIMIT} locations.`);
+                            return;
+                        }
+                        list.push(id);
+                    }
+                    favs[listKey] = list;
+                    if (!writeGuest(favs)) {
+                        alert('This browser is blocking storage, so favorites cannot be saved here. Sign in from the Favorites page to save them to an account.');
+                        return;
+                    }
+                } else {
+                    const base = kind === 'spot' ? '/api/spot-favorites/' : '/api/favorites/';
+                    try {
+                        const response = await authFetch(base + encodeURIComponent(id), { method: adding ? 'POST' : 'DELETE' });
+                        if (!response.ok) throw new Error('Favorite update failed');
+                    } catch (error) {
+                        console.error(error);
+                        alert('Could not update this favorite. Please try again.');
+                        return;
+                    }
+                }
+                if (epoch !== syncEpoch) return;
+                saved = adding;
+                render();
+                if (adding) window.dispatchEvent(new CustomEvent('openswells:favorite-saved'));
+                if (adding && window.osTrack) osTrack('favorite_saved', { kind, id, guest: !signedIn });
+            } finally {
+                busy = false;
+            }
+        });
+
+        // Another tab changed the device's favorites or signed in.
+        window.addEventListener('storage', event => {
+            if (event.key === GUEST_KEY && !signedIn) showGuestState();
+            if (event.key === 'open-swells-signed-in' && event.newValue === '1' && !signedIn) {
+                initAuth().catch(error => console.error(error));
+            }
+        });
+
+        showGuestState();
     });
 </script>
 {{end}}

@@ -3,6 +3,7 @@ import { enhanceSummary, type EnhancedSummaryHandle } from '../lib/outlookCharts
 import { appStore, buildSearchDirectory } from '../store/appStore';
 import { trackSearch } from '../lib/track';
 import { navigate, route } from '../store/router';
+import { foldText } from '../lib/search';
 import { OptionsMenu } from './OptionsMenu';
 import { ViewSwitch } from './ViewSwitch';
 import type { ForecastModelInfo } from '../types';
@@ -38,7 +39,7 @@ export function FavoritesView(props: { active: boolean }) {
 
   const searchMatches = createMemo(() => {
     if (!appStore.catalogLoaded()) return [];
-    const q = searchQuery().trim().toLowerCase();
+    const q = foldText(searchQuery().trim());
     const terms = q.split(/\s+/).filter(Boolean);
     return directory()
       .filter((item) => terms.every((term) => item.key.includes(term)))
@@ -104,15 +105,15 @@ export function FavoritesView(props: { active: boolean }) {
     }
   }
 
-  // Load summary when Favorites becomes active or auth changes while active
+  // Load the summary when Favorites becomes active, auth changes, or the
+  // saved list changes (signed in or saved on this device).
   createEffect(() => {
     const active = props.active;
-    const u = appStore.user();
+    appStore.user();
+    appStore.summaryDirty();
     const ready = appStore.authReady();
     if (!active || !ready) return;
-    if (u) {
-      appStore.loadFavoritesSummary(false);
-    }
+    appStore.loadFavoritesSummary(false);
   });
 
   // Load catalog when Add Location modal opens
@@ -163,12 +164,12 @@ export function FavoritesView(props: { active: boolean }) {
     window.toggleFavorite = async (id: string) => {
       if (!window.confirm('Remove this buoy from your favorites?')) return;
       const ok = await appStore.removeFavorite('buoy', id);
-      if (ok) appStore.loadFavoritesSummary(true);
+      if (ok) appStore.loadFavoritesSummary(false);
     };
     window.toggleSpotFavorite = async (id: string) => {
       if (!window.confirm('Remove this beach from your favorites?')) return;
       const ok = await appStore.removeFavorite('spot', id);
-      if (ok) appStore.loadFavoritesSummary(true);
+      if (ok) appStore.loadFavoritesSummary(false);
     };
   });
 
@@ -199,7 +200,7 @@ export function FavoritesView(props: { active: boolean }) {
       if (appStore.user()) window.alert('Could not add this location. Please try again.');
       return;
     }
-    appStore.loadFavoritesSummary(true);
+    appStore.loadFavoritesSummary(false);
   }
 
   return (
@@ -222,8 +223,8 @@ export function FavoritesView(props: { active: boolean }) {
                 <button
                   type="button"
                   class={`button fav-button profile-button ${appStore.user() ? 'is-user' : 'is-guest'}`}
-                  aria-label={appStore.user() ? 'Account' : 'Sign in'}
-                  title={appStore.user() ? 'Account' : 'Sign in'}
+                  aria-label={appStore.user() ? 'Account' : 'Sign in to sync favorites across devices'}
+                  title={appStore.user() ? 'Account' : 'Sync favorites across devices'}
                   onClick={() => {
                     if (appStore.user()) setUserMenuOpen((v) => !v);
                     else appStore.setSignInModalOpen(true);
@@ -272,33 +273,22 @@ export function FavoritesView(props: { active: boolean }) {
         </header>
 
         <main class="max-w-[1440px] mx-auto px-4 sm:px-6 py-5 sm:py-7">
-          <Show
-            when={appStore.authEnabled()}
-            fallback={
-              <div class="surface py-14 px-6 text-center">
-                <h2 class="text-sm font-semibold text-white">Favorites unavailable</h2>
-                <p class="mt-2 text-xs text-[#a6aab2]">This server has no Firebase credentials configured.</p>
-              </div>
-            }
-          >
-            <section>
+          <section>
               <div class="favorites-toolbar">
                 <div class="favorites-toolbar-left">
                   <p id="favoriteCount" class="mono text-[11px] uppercase tracking-wide text-[#a6aab2] truncate">
                     <Show when={appStore.authReady()} fallback="Loading saved locations…">
-                      <Show when={appStore.user()} fallback="Sign in to load saved locations">
-                        <Show
-                          when={!appStore.summaryLoading() || appStore.summaryHtml()}
-                          fallback="Loading saved locations…"
-                        >
-                          {totalCount()} saved
-                          <span class="favorite-count-noun"> {totalCount() === 1 ? 'location' : 'locations'}</span>
-                        </Show>
+                      <Show
+                        when={!appStore.summaryLoading() || appStore.summaryHtml()}
+                        fallback="Loading saved locations…"
+                      >
+                        {totalCount()} saved
+                        <span class="favorite-count-noun"> {totalCount() === 1 ? 'location' : 'locations'}</span>
                       </Show>
                     </Show>
                   </p>
 
-                  <Show when={appStore.user() && totalCount() > 0}>
+                  <Show when={totalCount() > 0}>
                     <div class="favorites-filter desktop-favorites-filter" role="group" aria-label="Filter saved locations">
                       <button
                         id="filterBuoys"
@@ -325,7 +315,7 @@ export function FavoritesView(props: { active: boolean }) {
                 </div>
 
                 <div class="favorites-toolbar-right">
-                  <Show when={appStore.user() && totalCount() > 0}>
+                  <Show when={totalCount() > 0}>
                     <div ref={mobileFilterRef} class="mobile-favorites-filter">
                       <button
                         id="mobileFilterTrigger"
@@ -403,7 +393,7 @@ export function FavoritesView(props: { active: boolean }) {
                     </div>
                   </Show>
 
-                  <Show when={appStore.user()}>
+                  <Show when={totalCount() > 0}>
                     <label class="model-select-wrap favorites-model-picker" title="Wave model for beach forecasts">
                       <span class="model-select-label">Model</span>
                       <select
@@ -440,25 +430,43 @@ export function FavoritesView(props: { active: boolean }) {
                 </div>
               </div>
 
-              <Show when={appStore.authReady() && !appStore.user()}>
-                <div id="signedOutState" class="surface py-14 px-6 text-center">
-                  <div class="mx-auto w-9 h-9 border border-[#565961] grid place-items-center text-[#3b82f6]">☆</div>
-                  <h2 class="mt-4 text-sm font-semibold text-white">Sign in to see your outlook</h2>
-                  <p class="mt-2 text-xs text-[#a6aab2]">Favorites stay synced to your OpenSwells account.</p>
-                  <button type="button" class="button fav-button button-primary mt-5" onClick={() => appStore.signIn()}>
-                    Sign in with Google
+              <Show when={appStore.authReady() && appStore.isGuest() && appStore.authEnabled() && totalCount() > 0}>
+                <div id="guestSyncNote" class="guest-sync-note" role="note">
+                  <span>Saved on this device. Sign in to sync your favorites across devices.</span>
+                  <button type="button" class="button fav-button" onClick={() => appStore.setSignInModalOpen(true)}>
+                    Sync across devices
                   </button>
                 </div>
               </Show>
 
-              <Show when={!appStore.authReady() || (appStore.user() && appStore.summaryLoading() && !appStore.summaryHtml())}>
+              <Show when={appStore.authReady() && appStore.favoritesLoaded() && totalCount() === 0 && !appStore.summaryLoading()}>
+                <div id="emptyFavoritesState" class="surface py-14 px-6 text-center">
+                  <div class="mx-auto w-9 h-9 grid place-items-center text-[#3b82f6]">☆</div>
+                  <h2 class="mt-2 text-sm font-semibold text-white">No saved locations yet</h2>
+                  <p class="mt-2 text-xs text-[#a6aab2]">
+                    Star a beach or buoy to build your forecast outlook{appStore.isGuest() ? '. No account needed.' : '.'}
+                  </p>
+                  <div class="mt-5 flex items-center justify-center gap-2 flex-wrap">
+                    <button type="button" class="button fav-button button-primary" onClick={openSearch}>
+                      Add location
+                    </button>
+                    <Show when={appStore.isGuest() && appStore.authEnabled()}>
+                      <button type="button" class="button fav-button" onClick={() => appStore.setSignInModalOpen(true)}>
+                        Sync from another device
+                      </button>
+                    </Show>
+                  </div>
+                </div>
+              </Show>
+
+              <Show when={!appStore.authReady() || (appStore.summaryLoading() && !appStore.summaryHtml())}>
                 <div>
                   <div class="skeleton" />
                   <div class="skeleton" />
                 </div>
               </Show>
 
-              <Show when={appStore.user() && appStore.summaryError() && !appStore.summaryHtml()}>
+              <Show when={appStore.summaryError() && !appStore.summaryHtml()}>
                 <div class="surface py-12 px-5 text-center text-xs text-[#a6aab2]">
                   Could not load your forecast outlook. Please try again.
                 </div>
@@ -468,7 +476,7 @@ export function FavoritesView(props: { active: boolean }) {
                 id="favoritesGrid"
                 ref={gridRef}
                 class={appStore.summaryLoading() && appStore.summaryHtml() ? 'is-refreshing' : ''}
-                style={{ display: appStore.user() && appStore.summaryHtml() ? 'block' : 'none' }}
+                style={{ display: totalCount() > 0 && appStore.summaryHtml() ? 'block' : 'none' }}
               />
 
               <Show when={filterEmptyMsg()}>
@@ -476,8 +484,7 @@ export function FavoritesView(props: { active: boolean }) {
                   {filterEmptyMsg()}
                 </div>
               </Show>
-            </section>
-          </Show>
+          </section>
         </main>
 
         {/* Add Location Search Modal */}

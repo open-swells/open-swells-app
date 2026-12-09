@@ -1,5 +1,7 @@
-{{/* One-click copy-link share button for spot and buoy headers.
-     Pass the canonical URL to copy (e.g. .SEO.Canonical or .ShareURL). */}}
+{{/* One-click share button for spot and buoy headers: the system share
+     sheet where the browser has one, else a copied link. Pass the canonical
+     URL (e.g. .SEO.Canonical or .ShareURL); the shared link adds the
+     viewer's ?model= and selected forecast ?day=. */}}
 {{define "sharebutton"}}
 <button type="button" class="page-header-action page-open-button page-share-button" data-share-url="{{.}}" aria-label="Copy link to share" title="Copy link">
     <svg class="share-icon-link" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
@@ -23,10 +25,39 @@
         document.body.removeChild(ta);
         return ok;
     }
+    // The page's URL with what the viewer is looking at: the model they
+    // picked, and the forecast day they selected (the first day, today, is
+    // the page's default and is left off).
+    function shareURL(btn) {
+        const url = new URL(btn.getAttribute('data-share-url') || window.location.href, window.location.origin);
+        const model = new URLSearchParams(window.location.search).get('model');
+        if (model && model !== 'noaa') url.searchParams.set('model', model);
+        else url.searchParams.delete('model');
+        const cards = document.querySelectorAll('.forecastcard[data-date]');
+        const selected = document.querySelector('.forecastcard.selectedforecast[data-date]');
+        if (selected && selected !== cards[0]) url.searchParams.set('day', selected.getAttribute('data-date'));
+        else url.searchParams.delete('day');
+        return url.toString();
+    }
+    // Where the browser has a share sheet the button says Share.
+    const canShare = typeof navigator.share === 'function';
+    const idleLabel = canShare ? 'Share' : 'Copy link';
+    function syncLabels() {
+        document.querySelectorAll('[data-share-url]').forEach(btn => {
+            const label = btn.querySelector('[data-share-label]');
+            if (label && !btn.classList.contains('is-copied')) label.textContent = idleLabel;
+            btn.title = idleLabel;
+            btn.setAttribute('aria-label', canShare ? 'Share this forecast' : 'Copy link to share');
+        });
+    }
+    if (canShare) {
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', syncLabels);
+        else syncLabels();
+    }
     document.addEventListener('click', event => {
         const btn = event.target.closest('[data-share-url]');
         if (!btn) return;
-        const url = btn.getAttribute('data-share-url') || window.location.href;
+        const url = shareURL(btn);
         const done = () => {
             const label = btn.querySelector('[data-share-label]');
             const linkIcon = btn.querySelector('.share-icon-link');
@@ -37,16 +68,24 @@
             btn.classList.add('is-copied');
             clearTimeout(btn._copyTimer);
             btn._copyTimer = setTimeout(() => {
-                if (label) label.textContent = 'Copy link';
+                if (label) label.textContent = idleLabel;
                 if (linkIcon) linkIcon.style.display = '';
                 if (checkIcon) checkIcon.style.display = 'none';
                 btn.classList.remove('is-copied');
             }, 2000);
         };
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(url).then(done, () => { if (fallbackCopy(url)) done(); });
-        } else if (fallbackCopy(url)) {
-            done();
+        const copy = () => {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(url).then(done, () => { if (fallbackCopy(url)) done(); });
+            } else if (fallbackCopy(url)) {
+                done();
+            }
+        };
+        if (canShare) {
+            // Dismissing the sheet is fine; any other failure copies instead.
+            navigator.share({ title: document.title, url }).catch(err => { if (!err || err.name !== 'AbortError') copy(); });
+        } else {
+            copy();
         }
     });
 })();

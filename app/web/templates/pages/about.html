@@ -75,6 +75,7 @@
                 .nav-hide-sm { display: none; }
             }
         </style>
+        {{template "pwameta"}}
     </head>
     <body>
         <header class="site-header">
@@ -85,9 +86,9 @@
                 </a>
                 <nav class="site-nav" aria-label="Primary">
                     <a href="/map" class="nav-link">Map</a>
-                    <a href="/surf-forecasts" class="nav-link nav-hide-sm">Spots</a>
-                    <a href="/research" class="nav-link">Research</a>
+                    <a href="/favorites" class="nav-link nav-hide-sm">Favorites</a>
                     <a href="/developers" class="nav-link">Developers</a>
+                    <a href="/research" class="nav-link">Research</a>
                     <a href="/about" class="nav-link" aria-current="page">About</a>
                 </nav>
             </div>
@@ -122,8 +123,9 @@
             <p>
                 OpenSwells counts a few anonymous product events (searches, favorites, shares) to learn what to build next.
                 They are stored on our own server, separately from accounts. Nothing is stored in your browser for this:
-                no cookies and no identifiers. Visits are grouped for one day at a time using a scrambled value that
-                cannot be traced back to you, and your IP address is never saved. There are no ads, and browsers that
+                no cookies and no identifiers. Events from one visit are grouped under a random session number that says
+                nothing about you and ends after 30 minutes of inactivity; visits are never linked to each other, and
+                your IP address is never saved. There are no ads, and browsers that
                 send Do Not Track or Global Privacy Control are not counted. We also use Cloudflare Web Analytics, which
                 counts page views without cookies.
             </p>

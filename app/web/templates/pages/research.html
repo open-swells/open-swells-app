@@ -4,7 +4,6 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     {{template "seometa" .SEO}}
-    <meta name="theme-color" content="#0e0f12">
     {{template "analytics"}}
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{themecss}}">
@@ -177,6 +176,7 @@
             .nav-hide-sm { display: none; }
         }
     </style>
+    {{template "pwameta"}}
 </head>
 <body>
     <header class="site-header">
@@ -187,9 +187,9 @@
             </a>
             <nav class="site-nav" aria-label="Primary">
                 <a href="/map" class="nav-link">Map</a>
-                <a href="/surf-forecasts" class="nav-link nav-hide-sm">Spots</a>
-                <a href="/research" class="nav-link" aria-current="page">Research</a>
+                <a href="/favorites" class="nav-link nav-hide-sm">Favorites</a>
                 <a href="/developers" class="nav-link">Developers</a>
+                <a href="/research" class="nav-link" aria-current="page">Research</a>
                 <a href="/about" class="nav-link">About</a>
             </nav>
         </div>
@@ -683,7 +683,7 @@
 
         <h2>6. Deployment, limitations, and next steps</h2>
         <p>
-            NOAA GFS-Wave stays the default model across OpenSwells because its 1/6&deg; global composite and ~4&nbsp;km NWPS nearshore SWAN domains still give sharper coastal detail and a 16-day horizon. You can switch to <strong>SFNO</strong> anytime from the Model dropdown on the <a href="/map">map</a>, any surf spot page, or the live report on the home page.
+            NOAA GFS-Wave stays the default model across OpenSwells because its 1/6&deg; global composite and ~4&nbsp;km NWPS nearshore SWAN domains still give sharper coastal detail and a 16-day horizon. You can switch to <strong>OpenSwells SFNO</strong> anytime from the Model dropdown on the <a href="/map">map</a>, any surf spot page, or the live report on the home page.
         </p>
         <ul>
             <li><strong>Drop-in pipeline integration:</strong> <code>pipeline/sfno_forecast.py</code> runs inference on CPU and emits the exact same Web Mercator WebP heatmaps, <code>OSB1</code> swell/wind bundles, and <code>spot_forecasts.json.gz</code> series as the NOAA pipeline, so the map, swell-flow particles, and condition classifier work unchanged.</li>

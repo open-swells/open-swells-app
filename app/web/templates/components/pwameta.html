@@ -1,0 +1,12 @@
+{{/* Install (PWA) metadata and the service worker / install prompt
+     script, shared by every page head. */}}
+{{define "pwameta"}}
+        <link rel="manifest" href="/manifest.webmanifest">
+        <meta name="theme-color" content="#0e0f12">
+        <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+        <meta name="mobile-web-app-capable" content="yes">
+        <meta name="apple-mobile-web-app-capable" content="yes">
+        <meta name="apple-mobile-web-app-title" content="OpenSwells">
+        <meta name="apple-mobile-web-app-status-bar-style" content="black">
+        <script src="{{pwajs}}" defer></script>
+{{end}}

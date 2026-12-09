@@ -4,9 +4,9 @@
 //
 // Privacy: this script stores and reads nothing on the device (no cookies,
 // localStorage, sessionStorage or ids), which is why no consent banner is
-// needed. The server groups events into per-day visitors with a salted hash
-// it never stores (see server/analytics.go). Browsers that send Do Not Track
-// or Global Privacy Control send nothing at all.
+// needed. The server groups events into sessions under a random id it
+// assigns, with no link back to the visitor (see server/analytics.go).
+// Browsers that send Do Not Track or Global Privacy Control send nothing.
 //
 // API:
 //   osTrack(name, props)            send one event
@@ -88,6 +88,13 @@
 
     const ref = referrer();
     const viewProps = ref ? { ref } : {};
+    // Launched from the home screen (installed PWA): the closest thing to a
+    // "returning user" signal, since sessions are never linked to each other.
+    let installed = false;
+    try {
+        installed = navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
+    } catch (_) { /* old browser */ }
+    if (installed) viewProps.installed = true;
     send('page_view', viewProps);
 
     function decode(s) {

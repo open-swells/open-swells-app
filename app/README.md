@@ -19,8 +19,8 @@ deploys, see the [root README](../README.md),
 3. `cd app && go run ./server`, then open <http://localhost:8081>.
 
 Without Firebase credentials, forecasts, the map, spot and buoy pages all
-work; sign-in and favorites are disabled (`/favorites` and the per-user APIs
-return 503). To enable them, put a service account key at
+work, and favorites are kept in the browser (localStorage); sign-in and the
+per-user APIs are disabled (they return 503). To enable them, put a service account key at
 `/etc/open-swells/firebase.json` or point `FIREBASE_CREDENTIALS` at one.
 
 Tests: `go test ./...` and `npm --prefix web/frontend test`.
@@ -33,7 +33,7 @@ Tests: `go test ./...` and `npm --prefix web/frontend test`.
 | `web/templates/pages/` | One Go `html/template` per page |
 | `web/templates/components/` | Shared partials (`{{template "name"}}`) used by the pages |
 | `web/frontend/` | SolidJS + TypeScript + Tailwind source for the map/favorites app |
-| `web/static/` | Go package `webstatic`: embeds `theme.css`, `units.js`, `firebase-auth.js` and the built frontend in `dist/` |
+| `web/static/` | Go package `webstatic`: embeds `theme.css`, `units.js`, `firebase-auth.js`, the compiled `pages.css` and the built frontend in `dist/` |
 | `data/spots.json` | ~6k surf spots (copied to `pipeline/spots.json`; keep both in sync) |
 | `data/land_10m.bin.gz` | Natural Earth land polygons for share cards (built by `ops/build-land.py`) |
 | `ops/` | `deploy.sh`, `sync-forecast.sh`, the systemd unit, and the SQLite schema (`migrations/001_initial.sql`) |
@@ -55,7 +55,7 @@ other files are one feature each:
 | `stations.go`, `buoy_report.go` | NDBC buoy discovery and realtime reports |
 | `surfzone.go` | NWS Surf Zone Forecast fetching and parsing (`/beach/...`) |
 | `regions.go`, `region_pages.go`, `spot_text.go`, `seo.go` | Region hub pages, generated spot prose, robots.txt and sitemaps |
-| `heatmap_frames.go`, `land.go`, `share_card.go`, `share_routes.go` | Server-drawn heatmap crops and Open Graph cards |
+| `heatmap_frames.go`, `land.go`, `share_card.go`, `share_routes.go` | Server-drawn heatmap crops, Open Graph cards and the spot exposure map |
 | `enso.go`, `enso_page.go`, `enso_card.go` | The `/el-nino` page and its NOAA data loop |
 | `detail_api.go`, `embed.go` | JSON for the map's detail panel; the embeddable spot widget |
 | `firebase_proxy.go`, `rate_limit.go` | `/__/auth/` proxy; per-client rate and concurrency limits |
@@ -67,13 +67,24 @@ Main routes:
   (regions), `/el-nino`, `/research`, `/about`, the developers page,
   `/embed/spot/:slug`.
 - App shell: `/map`, `/favorites`, `/favorites/search` render
-  `app_shell.html`, which loads the Vite bundle.
+  `app_shell.html`, which loads the Vite bundle. The map keeps its view in
+  the URL (`?lat=&lng=&z=`, `&t=` for an hour other than now, `&model=`) and
+  remembers the last one in localStorage. A first visit opens on the
+  region of the browser's time zone (no location prompt, nothing sent);
+  `web/frontend/scripts/gen-tz-locations.mjs` regenerates that table.
 - JSON: `/api/spots`, `/api/buoys`, `/api/beaches`, `/api/models`,
   `/api/wind/:stationId`, `/api/detail/{spot,buoy}/...`, `/api/realtime/...`,
-  and the authenticated `/api/favorites`, `/api/spot-favorites`,
-  `/forecast-summary`.
+  and the authenticated `/api/favorites` (`POST` with `{buoys, spots}` merges
+  a signed-out visitor's device favorites at sign-in), `/api/spot-favorites`,
+  `/forecast-summary`. `/forecast-summary/guest?buoys=..&spots=..` renders
+  the same outlook for signed-out visitors (public, per-IP rate-limited).
+- PWA: `/manifest.webmanifest`, `/icons/icon-{192,512}.png`,
+  `/apple-touch-icon.png`, `/sw.js` (service worker, versioned per deploy
+  from the Vite manifest) and `/assets/pwa.js` (registration and install
+  prompt), linked from every page through `components/pwameta.html`.
 - Files: `/static/*` (forecast directory), `/assets/*` (embedded assets),
-  `/surf-spots/:slug/{card.jpg,heatmap.png}`.
+  `/surf-spots/:slug/{card.jpg,heatmap.png,exposure.png}` (`card.jpg?day=`
+  shows a forecast day instead of now).
 - `/healthz`: 200 when the database is reachable and `metadata.json` is
   under 24h old, 503 otherwise.
 
@@ -84,7 +95,12 @@ Most pages are plain Go templates: the handler builds a data struct and
 functions (`json`, `themecss`, `unitsjs`, ...) are registered in
 `loadTemplates` in `server.go`. Pages load the shared `/assets/theme.css`
 and `/assets/units.js` plus CDN scripts (D3, MapLibre) and inline scripts
-for their charts.
+for their charts. The landing, spot, buoy and beach pages also use Tailwind
+utility classes, compiled from the templates into the embedded
+`/assets/pages.css` by `npm --prefix web/frontend run build:pages` (Tailwind
+3, matching the Play CDN they were written for; see
+`web/frontend/tailwind.pages.config.cjs`). Rebuild it after changing classes
+in a template.
 
 The map and favorites view is the SolidJS app in `web/frontend/src/`:
 `main.tsx` mounts `App.tsx`; `store/` holds app state and routing,
@@ -94,8 +110,8 @@ settings in `window.__OPENSWELLS_CONFIG__`. The spot and buoy detail panels
 fetch `/api/detail/...`; "full forecast" opens the server-rendered page in an
 iframe.
 
-`npm --prefix web/frontend run build` writes to `web/static/dist/` (the
-output is committed), and the Go binary embeds it via `go:embed`, so
+`npm --prefix web/frontend run build` writes to `web/static/dist/` and
+`web/static/pages.css` (the output is committed), and the Go binary embeds it via `go:embed`, so
 production needs no Node.js. Rebuild after any frontend change.
 `webstatic.FrontendAssets` reads Vite's `manifest.json` to find the hashed
 entry files. For frontend work, `npm --prefix web/frontend run dev` serves on
@@ -142,7 +158,7 @@ optional.
 | `FIREBASE_CREDENTIALS` | `$OPENSWELLS_CONFIG_DIR/firebase.json` if present | Firebase service account key |
 | `PORT` | `8081` | Listen port |
 | `DB_PATH` | `$OPENSWELLS_DATA_DIR/main.db` | SQLite database (created automatically) |
-| `ANALYTICS_DB_PATH` | `$OPENSWELLS_DATA_DIR/analytics.db` | Separate SQLite file for first-party product analytics (`off` disables it); cookieless, with no device storage, so no consent banner is needed; query it with `ops/metrics.sql` |
+| `ANALYTICS_DB_PATH` | `$OPENSWELLS_DATA_DIR/analytics.db` | Separate SQLite file for first-party product analytics (`off` turns it off: nothing is recorded and pages stop loading the beacon script); cookieless, with no device storage, random per-session ids, so no consent banner is needed; query it with `ops/metrics.sql` |
 | `ANALYTICS_RETENTION_DAYS` | `400` | Analytics events older than this are deleted daily |
 | `EVENTS_RATE_LIMIT_RPM` / `EVENTS_RATE_LIMIT_BURST` | `60` / `30` | Per-IP limit on analytics beacons (`POST /api/e`) |
 | `FORECAST_DIR` | `$OPENSWELLS_DATA_DIR/forecast` | Published forecast products |
@@ -161,6 +177,7 @@ optional.
 | `RATE_LIMIT_MAX_CLIENTS` | `10000` | Maximum in-memory client buckets |
 | `EXPENSIVE_MAX_CONCURRENT` | `16` | Maximum simultaneous forecast/upstream requests |
 | `SUMMARY_MAX_CONCURRENT` | `4` | Maximum simultaneous forecast-summary builds |
+| `GUEST_SUMMARY_MAX_CONCURRENT` | `2` | Maximum simultaneous signed-out (`/forecast-summary/guest`) builds |
 
 `app/.env` holds only `SERVER_IP` for deploys.
 

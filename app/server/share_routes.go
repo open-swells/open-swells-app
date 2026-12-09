@@ -6,10 +6,14 @@ package main
 import (
 	"bytes"
 	"fmt"
+	"image"
+	"image/color"
+	"image/draw"
 	"image/png"
 	"log"
 	"math"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"sync"
@@ -91,7 +95,12 @@ func (c *imageCache) getOrRender(key string, render func() ([]byte, error)) ([]b
 // progress, no forecast yet) it draws one without the heatmap and
 // serves it briefly, uncached, so the gap isn't pinned for an hour.
 func serveFrameImage(c *gin.Context, staticDir string, cache *imageCache, name, contentType string, maxAge int, render func(frame *heatmapFrame) ([]byte, error)) {
-	frame, err := currentHeatmapFrame(staticDir)
+	serveFrameImageAt(c, staticDir, cache, name, contentType, maxAge, time.Now(), render)
+}
+
+// serveFrameImageAt is serveFrameImage drawn from the frame nearest at.
+func serveFrameImageAt(c *gin.Context, staticDir string, cache *imageCache, name, contentType string, maxAge int, at time.Time, render func(frame *heatmapFrame) ([]byte, error)) {
+	frame, err := heatmapFrameAt(staticDir, at)
 	var body []byte
 	if err != nil {
 		log.Printf("%s without heatmap: %v", strings.ReplaceAll(name, "\x00", " "), err)
@@ -132,13 +141,133 @@ func imageVersion(staticDir string, now time.Time) string {
 
 // --- Spot cards ------------------------------------------------------------
 
-// SpotCardPath is the spot's share card URL path.
-func SpotCardPath(staticDir, id string) string {
+// SpotCardPath is the spot's share card URL path; day (YYYY-MM-DD, or "")
+// is a forecast day the card shows instead of now.
+func SpotCardPath(staticDir, id, day string) string {
 	path := "/surf-spots/" + id + "/card.jpg"
+	q := url.Values{}
 	if v := imageVersion(staticDir, time.Now()); v != "" {
-		path += "?v=" + v
+		q.Set("v", v)
+	}
+	if day != "" {
+		q.Set("day", day)
+	}
+	if len(q) > 0 {
+		path += "?" + q.Encode()
 	}
 	return path
+}
+
+// validCardDay is day when it is a calendar date, else "".
+func validCardDay(day string) string {
+	if _, err := time.Parse("2006-01-02", day); err != nil || len(day) != 10 {
+		return ""
+	}
+	return day
+}
+
+// cardDay is the forecast day a spot card shows and the hour of its
+// heatmap: ?day= from tomorrow through the forecast's 16 days (in the
+// spot's time zone) and its midday, else "" and now. Today is now.
+func cardDay(spot Spot, day string, now time.Time) (string, time.Time) {
+	loc := spotLocation(spot)
+	date, err := time.ParseInLocation("2006-01-02", validCardDay(day), loc)
+	if err != nil {
+		return "", now
+	}
+	today := now.In(loc)
+	start := time.Date(today.Year(), today.Month(), today.Day(), 0, 0, 0, 0, loc)
+	if !date.After(start) || date.After(start.AddDate(0, 0, 16)) {
+		return "", now
+	}
+	return day, time.Date(date.Year(), date.Month(), date.Day(), 12, 0, 0, 0, loc)
+}
+
+// spotCardInfo is what a spot card says and draws: the panel, the swells
+// arriving, and the hour whose heatmap it shows.
+type spotCardInfo struct {
+	Panel  spotPanel
+	Arrows []cardSwellArrow
+	At     time.Time
+	Day    string // the forecast day shown, "" for now
+}
+
+// spotCardContent describes the spot now, or on day (YYYY-MM-DD in the
+// spot's time zone) when the forecast has it: that day's surf and rating
+// as the spot page's day cards give them, and the swells and wind at
+// midday.
+func spotCardContent(staticDir string, spot Spot, day string, now time.Time) spotCardInfo {
+	info := spotCardInfo{
+		Panel: spotPanel{Name: spotStore.SEOName(spot), Region: spot.Region},
+		At:    now,
+	}
+	forecastData, hours := spotForecast(staticDir, spot)
+	loc := spotLocation(spot)
+	if day = validCardDay(day); day != "" && len(forecastData.Forecast) > 0 {
+		conditions := spotConditions(staticDir, spot, hours)
+		summary := generateForecastSummary(forecastData, loc)
+		applyConditionSummary(summary, conditionsFromRun(conditions, forecastData), loc)
+		for _, d := range summary {
+			if d.Date != day {
+				continue
+			}
+			date, _ := time.ParseInLocation("2006-01-02", day, loc)
+			info.Day, info.At = day, time.Date(date.Year(), date.Month(), date.Day(), 12, 0, 0, 0, loc)
+			info.Panel.Day = strings.ToUpper(date.Format("Mon, Jan 2"))
+			info.Panel.Surf, info.Panel.Rating = d.WaveHeight, d.Condition
+			if report, ok := spotReportAt(staticDir, spot, forecastData, info.At); ok {
+				info.Arrows = spotCardArrows(report)
+				setPanelReport(&info.Panel, report)
+			}
+			if c, ok := conditionNearTime(conditions, info.At); ok && c.HasWind && !info.Panel.HasWind {
+				info.Panel.HasWind, info.Panel.WindMph, info.Panel.WindDeg = true, c.WindMph, c.WindDir
+			}
+			return info
+		}
+	}
+	// Now: the snapshot every page shows, and the swells arriving.
+	if snap, ok := spotSnapshotOrBuild(staticDir, spot); ok && snap.HasNow() {
+		info.Panel.Surf, info.Panel.Rating = snap.Surf, snap.Rating
+		mph, errMph := strconv.ParseFloat(snap.WindMph, 64)
+		deg, errDeg := strconv.ParseFloat(snap.WindDir, 64)
+		if errMph == nil && errDeg == nil {
+			info.Panel.HasWind, info.Panel.WindMph, info.Panel.WindDeg = true, mph, deg
+		}
+	}
+	if report, ok := spotReport(staticDir, spot, forecastData); ok {
+		info.Arrows = spotCardArrows(report)
+		setPanelReport(&info.Panel, report)
+	}
+	return info
+}
+
+// setPanelReport fills the panel's wind from the report when it has none
+// yet.
+func setPanelReport(p *spotPanel, r SpotReport) {
+	if p.HasWind || !r.HasWind {
+		return
+	}
+	mph, errM := strconv.ParseFloat(r.WindSpeed, 64)
+	deg, errD := strconv.ParseFloat(r.WindDir, 64)
+	if errM == nil && errD == nil {
+		p.HasWind, p.WindMph, p.WindDeg = true, mph, deg
+	}
+}
+
+// conditionNearTime is the classified hour nearest t, within three hours.
+func conditionNearTime(conds []HourlyCondition, t time.Time) (HourlyCondition, bool) {
+	best, found := HourlyCondition{}, false
+	var bestDiff int64
+	for _, c := range conds {
+		diff := c.UnixMs - t.UnixMilli()
+		if diff < 0 {
+			diff = -diff
+		}
+		if !found || diff < bestDiff {
+			best, bestDiff, found = c, diff, true
+		}
+	}
+	return best, found && bestDiff <= 3*3600*1000
 }
 
 // spotCardArrows are the swells arriving at the spot now, as the spot
@@ -200,14 +329,11 @@ func spotCardHandler(staticDir string) gin.HandlerFunc {
 			c.Status(http.StatusNotFound)
 			return
 		}
-		serveFrameImage(c, staticDir, cardCache, "spot\x00"+spot.ID, "image/jpeg", 3600, func(frame *heatmapFrame) ([]byte, error) {
-			var arrows []cardSwellArrow
-			forecastData, _ := spotForecast(staticDir, spot)
-			if report, ok := spotReport(staticDir, spot, forecastData); ok {
-				arrows = spotCardArrows(report)
-			}
-			view := viewAt(spot.Lon, spot.Lat, spotCardSpanDeg, cardW, cardH, 0.5, 0.5)
-			return renderSpotCard(frame, view, spot.Lon, spot.Lat, arrows)
+		now := time.Now()
+		day, at := cardDay(spot, c.Query("day"), now)
+		serveFrameImageAt(c, staticDir, cardCache, "spot\x00"+spot.ID+"\x00"+day, "image/jpeg", 3600, at, func(frame *heatmapFrame) ([]byte, error) {
+			info := spotCardContent(staticDir, spot, day, now)
+			return renderSpotCard(frame, spot, info.Panel, info.Arrows)
 		})
 	}
 }
@@ -316,6 +442,67 @@ func spotHeatmapHandler(staticDir string) gin.HandlerFunc {
 		} else {
 			c.Header("Cache-Control", "public, max-age=300")
 		}
+		c.Data(http.StatusOK, "image/png", body)
+	}
+}
+
+// --- Exposure map coastline ------------------------------------------------
+
+// The spot page's exposure map is a north-up square of land and water
+// around the beach, under the page's SVG wedge and arrows. Drawn here from
+// the share cards' Natural Earth land, it replaces a live MapLibre map
+// (its library, style, tiles and fonts) with one small PNG.
+const (
+	exposureSpanDeg = 0.3 // the 1:10m coast stays recognizable down to about here
+	exposurePx      = 448 // the square shows at up to 280 CSS px
+)
+
+var (
+	exposureWater = color.RGBA{0xd4, 0xda, 0xdc, 0xff} // the page's .exposure-map background
+	exposureLand  = cardLand                           // the app map's land
+	exposureCache = newImageCache(1000)                // ~8KB each
+)
+
+func renderExposureMap(spot Spot) ([]byte, error) {
+	view := viewAt(spot.Lon, spot.Lat, exposureSpanDeg, exposurePx, exposurePx, 0.5, 0.5)
+	rgba := image.NewRGBA(image.Rect(0, 0, view.W, view.H))
+	draw.Draw(rgba, rgba.Bounds(), image.NewUniform(exposureWater), image.Point{}, draw.Src)
+	landStore.Draw(rgba, view, exposureLand)
+	// Two colors and their blends: a 16-color palette is a third the size.
+	img := image.NewPaletted(rgba.Bounds(), exposurePalette())
+	draw.Draw(img, img.Bounds(), rgba, image.Point{}, draw.Src)
+	var buf bytes.Buffer
+	enc := png.Encoder{CompressionLevel: png.BestCompression}
+	err := enc.Encode(&buf, img)
+	return buf.Bytes(), err
+}
+
+// exposurePalette is water to land in 16 steps, enough for the
+// antialiased coast.
+func exposurePalette() color.Palette {
+	p := make(color.Palette, 16)
+	mix := func(a, b uint8, t float64) uint8 { return uint8(math.Round(float64(a) + (float64(b)-float64(a))*t)) }
+	for i := range p {
+		t := float64(i) / float64(len(p)-1)
+		p[i] = color.RGBA{mix(exposureWater.R, exposureLand.R, t), mix(exposureWater.G, exposureLand.G, t), mix(exposureWater.B, exposureLand.B, t), 0xff}
+	}
+	return p
+}
+
+func spotExposureMapHandler() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		spot, ok := spotStore.Get(c.Param("slug"))
+		if !ok {
+			c.Status(http.StatusNotFound)
+			return
+		}
+		body, err := exposureCache.getOrRender(spot.ID, func() ([]byte, error) { return renderExposureMap(spot) })
+		if err != nil {
+			c.Status(http.StatusInternalServerError)
+			return
+		}
+		// Coastlines change only with a deploy of new land data.
+		c.Header("Cache-Control", "public, max-age=604800")
 		c.Data(http.StatusOK, "image/png", body)
 	}
 }
