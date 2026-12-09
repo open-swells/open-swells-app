@@ -28,31 +28,47 @@
         }
         let started = null;
         let onClick = null;
-        const start = () => (started ||= initFavoriteControl());
+        let busy = false;
+        const start = () => {
+            if (!started) {
+                started = initFavoriteControl().catch(error => {
+                    started = null;
+                    throw error;
+                });
+            }
+            return started;
+        };
         for (const type of ['pointerenter', 'focus', 'touchstart']) {
             button.addEventListener(type, () => { start().catch(error => console.error(error)); }, { once: true, passive: true });
         }
         button.addEventListener('click', async () => {
-            if (onClick) return onClick();
+            if (busy) return;
+            busy = true;
             try {
-                await start();
-                await openSwellsAuth.ready;
-                onClick();
+                if (!onClick) {
+                    await start();
+                    await openSwellsAuth.ready;
+                }
+                await onClick();
             } catch (error) {
                 console.error(error);
+            } finally {
+                busy = false;
             }
         });
 
         async function initFavoriteControl() {
             if (!window.openSwellsAuth) {
-                await loadScript('https://www.gstatic.com/firebasejs/12.16.0/firebase-app-compat.js');
-                await loadScript('https://www.gstatic.com/firebasejs/12.16.0/firebase-auth-compat.js');
+                if (!window.firebase) await loadScript('https://www.gstatic.com/firebasejs/12.16.0/firebase-app-compat.js');
+                if (!window.firebase.auth) await loadScript('https://www.gstatic.com/firebasejs/12.16.0/firebase-auth-compat.js');
                 await loadScript('/assets/firebase-auth.js');
             }
 
             const kind = button.dataset.favoriteType;
             const id = button.dataset.favoriteId;
             let saved = false;
+            let loadedUser = null;
+            let refreshPromise = null;
 
             function render() {
                 button.textContent = '';
@@ -66,21 +82,38 @@
                 return openSwellsAuth.authFetch(url, options);
             }
 
-            async function refresh() {
+            async function refresh(user) {
                 const response = await authFetch('/api/favorites');
                 if (!response.ok) throw new Error('Could not load favorites');
                 const favorites = await response.json();
                 saved = kind === 'spot' ? (favorites.spots || []).includes(id) : (favorites.buoys || []).includes(id);
+                loadedUser = user ? user.uid : null;
                 render();
             }
 
+            function ensureFavorites(user) {
+                if (loadedUser === user.uid) return Promise.resolve();
+                if (!refreshPromise) {
+                    refreshPromise = refresh(user).finally(() => { refreshPromise = null; });
+                }
+                return refreshPromise;
+            }
+
             onClick = async () => {
-                if (!openSwellsAuth.auth.currentUser) {
+                const user = openSwellsAuth.auth.currentUser;
+                if (!user) {
                     try {
                         await openSwellsAuth.signIn();
                     } catch (error) {
                         console.error('Sign-in failed:', error);
                     }
+                    return;
+                }
+                try {
+                    await ensureFavorites(user);
+                } catch (error) {
+                    console.error(error);
+                    alert('Could not load your favorites. Please try again.');
                     return;
                 }
                 if (saved && !window.confirm(`Remove this ${kind === 'spot' ? 'beach' : 'buoy'} from your favorites?`)) return;
@@ -99,10 +132,12 @@
             openSwellsAuth.auth.onAuthStateChanged(user => {
                 if (!user) {
                     saved = false;
+                    loadedUser = null;
+                    refreshPromise = null;
                     render();
                     return;
                 }
-                refresh().catch(error => console.error(error));
+                ensureFavorites(user).catch(error => console.error(error));
             });
             render();
         }
