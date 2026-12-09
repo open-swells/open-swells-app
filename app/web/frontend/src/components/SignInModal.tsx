@@ -27,7 +27,7 @@ export function SignInModal() {
         <div class="surface surface-float w-full max-w-[320px] overflow-hidden">
           <div class="h-11 px-4 border-b border-[#2f3137] flex items-center justify-between">
             <h2 id="signInTitle" class="text-sm font-semibold text-white">
-              Sign in
+              Sync across devices
             </h2>
             <button
               type="button"
@@ -51,10 +51,10 @@ export function SignInModal() {
                 alt="Google"
                 style={{ width: '16px', height: '16px' }}
               />
-              Sign in with Google
+              Continue with Google
             </button>
             <p class="mt-3 text-[11px] leading-relaxed text-[#a6aab2]">
-              Save locations and keep your forecast list available across devices.
+              Your favorites already save on this device. Sign in to keep them in sync on your phone and computer.
             </p>
           </div>
         </div>

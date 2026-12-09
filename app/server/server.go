@@ -572,8 +572,6 @@ func newForecastSummaryPage(buoys []BuoyWithSummary, spots []SpotFavorite, detai
 // model behind the forecasts: the default model's buoy outlooks come from the
 // NOAA bulletins, while other models sample their own grid at the buoy.
 func renderForecastSummary(w http.ResponseWriter, tmpl *template.Template, cache *Cache, uid string, db *sql.DB, forecastDir string, modelID string, detailed bool, loc *time.Location) {
-	model := resolveModel(modelID)
-	staticDir := modelForecastDir(forecastDir, model.ID)
 	buoyIDs, err := getBuoysForUser(db, uid)
 	if err != nil {
 		log.Printf("Failed to get buoys for user: %v", err)
@@ -586,6 +584,15 @@ func renderForecastSummary(w http.ResponseWriter, tmpl *template.Template, cache
 		http.Error(w, "failed to load favorites", http.StatusInternalServerError)
 		return
 	}
+	renderFavoritesSummary(w, tmpl, cache, buoyIDs, spotIDs, forecastDir, modelID, detailed, loc)
+}
+
+// renderFavoritesSummary renders the outlook for a list of buoy and spot
+// IDs, from an account (renderForecastSummary) or a signed-out visitor's
+// browser (guestSummaryHandler).
+func renderFavoritesSummary(w http.ResponseWriter, tmpl *template.Template, cache *Cache, buoyIDs, spotIDs []string, forecastDir string, modelID string, detailed bool, loc *time.Location) {
+	model := resolveModel(modelID)
+	staticDir := modelForecastDir(forecastDir, model.ID)
 	// Bound the work even if an older database predates the write-time cap.
 	if len(buoyIDs) > maxFavoritesPerUser {
 		buoyIDs = buoyIDs[:maxFavoritesPerUser]
@@ -644,7 +651,7 @@ func renderForecastSummary(w http.ResponseWriter, tmpl *template.Template, cache
 	}
 	wg.Wait()
 
-	err = tmpl.ExecuteTemplate(w, "forecastsummary", newForecastSummaryPage(buoys, spots, detailed, model.ID))
+	err := tmpl.ExecuteTemplate(w, "forecastsummary", newForecastSummaryPage(buoys, spots, detailed, model.ID))
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
@@ -913,6 +920,8 @@ func loadTemplates(templateDir string) *template.Template {
 		"themecss": func() string { return themeCSSURL },
 		// unitsjs is the display-units script's URL, versioned likewise
 		"unitsjs": func() string { return unitsJSURL },
+		// pwajs is the service worker / install prompt script's URL
+		"pwajs": func() string { return pwaJSURL },
 		// modelquery is "?model=<id>", or "" for the default model
 		"modelquery": modelQuery,
 		// dict builds a map from key/value pairs, to hand a component
@@ -1329,6 +1338,9 @@ func run() {
 	)
 	expensiveConcurrency := concurrencyLimit(getenvPositiveInt("EXPENSIVE_MAX_CONCURRENT", 16))
 	summaryConcurrency := concurrencyLimit(getenvPositiveInt("SUMMARY_MAX_CONCURRENT", 4))
+	// Signed-out summaries are public, so they get their own slots and can
+	// never starve signed-in users of theirs.
+	guestSummaryConcurrency := concurrencyLimit(getenvPositiveInt("GUEST_SUMMARY_MAX_CONCURRENT", 2))
 
 	frontendAssets, err := webstatic.FrontendAssets()
 	if err != nil {
@@ -1367,6 +1379,9 @@ func run() {
 		c.Data(http.StatusOK, "application/javascript; charset=utf-8", webstatic.UnitsJS)
 	})
 	router.GET("/static/*filepath", staticLimiter.middleware(clientIPKey), staticHandler(forecastDir))
+	if err := registerPWARoutes(router, staticLimiter.middleware(clientIPKey)); err != nil {
+		log.Fatalf("Failed to set up PWA routes: %v", err)
+	}
 	router.GET("/robots.txt", seoIndex.handleRobots)
 	router.GET("/sitemap.xml", seoIndex.handleSitemapIndex)
 	router.GET("/sitemaps/:name", seoIndex.handleSitemap)
@@ -1447,18 +1462,16 @@ func run() {
 		})
 	})
 
+	// Favorites work without an account (they live in the browser until
+	// the visitor signs in), so the page renders even with sign-in off.
 	renderFavoritesPage := func(c *gin.Context) {
-		if authClient == nil {
-			c.String(http.StatusServiceUnavailable, "Favorites are unavailable: this server has no Firebase credentials configured.")
-			return
-		}
 		renderTemplate(c, tmpl, "app_shell.html", AppShellPageData{
 			SEO: SEOPage{
 				Title: "Favorites · OpenSwells",
 			},
 			JS:            frontendAssets.JS,
 			CSS:           frontendAssets.CSS,
-			AuthEnabled:   true,
+			AuthEnabled:   authClient != nil,
 			InitialView:   "favorites",
 			SearchView:    c.Request.URL.Path == "/favorites/search",
 			Models:        listForecastModels(forecastDir),
@@ -1559,6 +1572,7 @@ func run() {
 		c.Header("Content-Type", "text/html; charset=utf-8")
 		renderForecastSummary(c.Writer, tmpl, cache, c.GetString("uid"), db, forecastDir, c.Query("model"), c.Query("detailed") == "1", viewerLocation(c.Query("tz")))
 	})
+	router.GET("/forecast-summary/guest", summaryIPLimiter.middleware(clientIPKey), guestSummaryConcurrency, guestSummaryHandler(tmpl, cache, forecastDir))
 
 	realtimeHandler := func(c *gin.Context, extension string) {
 		stationId := c.Param("stationId")
@@ -1640,6 +1654,7 @@ func run() {
 		}
 		c.JSON(http.StatusOK, gin.H{"buoys": buoys, "spots": spots})
 	})
+	favorites.POST("", mergeFavoritesHandler(db))
 	favorites.POST("/:buoyID", func(c *gin.Context) {
 		buoyID := c.Param("buoyID")
 		if !validBuoyID(buoyID) {

@@ -19,8 +19,8 @@ deploys, see the [root README](../README.md),
 3. `cd app && go run ./server`, then open <http://localhost:8081>.
 
 Without Firebase credentials, forecasts, the map, spot and buoy pages all
-work; sign-in and favorites are disabled (`/favorites` and the per-user APIs
-return 503). To enable them, put a service account key at
+work, and favorites are kept in the browser (localStorage); sign-in and the
+per-user APIs are disabled (they return 503). To enable them, put a service account key at
 `/etc/open-swells/firebase.json` or point `FIREBASE_CREDENTIALS` at one.
 
 Tests: `go test ./...` and `npm --prefix web/frontend test`.
@@ -70,8 +70,14 @@ Main routes:
   `app_shell.html`, which loads the Vite bundle.
 - JSON: `/api/spots`, `/api/buoys`, `/api/beaches`, `/api/models`,
   `/api/wind/:stationId`, `/api/detail/{spot,buoy}/...`, `/api/realtime/...`,
-  and the authenticated `/api/favorites`, `/api/spot-favorites`,
-  `/forecast-summary`.
+  and the authenticated `/api/favorites` (`POST` with `{buoys, spots}` merges
+  a signed-out visitor's device favorites at sign-in), `/api/spot-favorites`,
+  `/forecast-summary`. `/forecast-summary/guest?buoys=..&spots=..` renders
+  the same outlook for signed-out visitors (public, per-IP rate-limited).
+- PWA: `/manifest.webmanifest`, `/icons/icon-{192,512}.png`,
+  `/apple-touch-icon.png`, `/sw.js` (service worker, versioned per deploy
+  from the Vite manifest) and `/assets/pwa.js` (registration and install
+  prompt), linked from every page through `components/pwameta.html`.
 - Files: `/static/*` (forecast directory), `/assets/*` (embedded assets),
   `/surf-spots/:slug/{card.jpg,heatmap.png}`.
 - `/healthz`: 200 when the database is reachable and `metadata.json` is
@@ -158,6 +164,7 @@ optional.
 | `RATE_LIMIT_MAX_CLIENTS` | `10000` | Maximum in-memory client buckets |
 | `EXPENSIVE_MAX_CONCURRENT` | `16` | Maximum simultaneous forecast/upstream requests |
 | `SUMMARY_MAX_CONCURRENT` | `4` | Maximum simultaneous forecast-summary builds |
+| `GUEST_SUMMARY_MAX_CONCURRENT` | `2` | Maximum simultaneous signed-out (`/forecast-summary/guest`) builds |
 
 `app/.env` holds only `SERVER_IP` for deploys.
 
