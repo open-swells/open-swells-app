@@ -17,12 +17,16 @@
 const VERSION = '__OPENSWELLS_SW_VERSION__';
 const PREFIX = 'openswells-';
 const ASSET_CACHE = `${PREFIX}assets-${VERSION}`;
-const PAGE_CACHE = `${PREFIX}pages-${VERSION}`;
+// The app shell gets its own cache so outlook entries (one per list,
+// model and time zone) can never evict the home-screen start page.
+const SHELL_CACHE = `${PREFIX}shell-${VERSION}`;
+const SUMMARY_CACHE = `${PREFIX}summary-${VERSION}`;
 const SPOT_CACHE = `${PREFIX}spots-${VERSION}`;
 const STAMP = 'x-openswells-cached-at';
 
 const MAX_SPOT_PAGES = 5;
-const MAX_PAGE_ENTRIES = 6;
+const MAX_SHELL_ENTRIES = 4;
+const MAX_SUMMARY_ENTRIES = 4;
 const MAX_AGE = {
   shell: 24 * 60 * 60 * 1000, // the Favorites app shell (no forecast data in it)
   forecast: 60 * 60 * 1000, // spot pages and the Favorites outlook
@@ -35,7 +39,7 @@ self.addEventListener('install', () => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     (async () => {
-      const keep = new Set([ASSET_CACHE, PAGE_CACHE, SPOT_CACHE]);
+      const keep = new Set([ASSET_CACHE, SHELL_CACHE, SUMMARY_CACHE, SPOT_CACHE]);
       const names = await caches.keys();
       await Promise.all(names.filter((n) => n.startsWith(PREFIX) && !keep.has(n)).map((n) => caches.delete(n)));
       await self.clients.claim();
@@ -52,10 +56,10 @@ function strategyFor(request) {
   if (path.startsWith('/api/') || path.startsWith('/__/')) return null;
   if (path.startsWith('/assets/dist/assets/')) return { kind: 'immutable' };
   if (path === '/favorites' || path === '/favorites/search') {
-    return { kind: 'swr', cache: PAGE_CACHE, limit: MAX_PAGE_ENTRIES, maxAge: MAX_AGE.shell };
+    return { kind: 'swr', cache: SHELL_CACHE, limit: MAX_SHELL_ENTRIES, maxAge: MAX_AGE.shell };
   }
   if (path === '/forecast-summary/guest') {
-    return { kind: 'swr', cache: PAGE_CACHE, limit: MAX_PAGE_ENTRIES, maxAge: MAX_AGE.forecast };
+    return { kind: 'swr', cache: SUMMARY_CACHE, limit: MAX_SUMMARY_ENTRIES, maxAge: MAX_AGE.forecast };
   }
   if (request.mode === 'navigate' && /^\/surf-spots\/[^/]+$/.test(path)) {
     return { kind: 'swr', cache: SPOT_CACHE, limit: MAX_SPOT_PAGES, maxAge: MAX_AGE.forecast };
@@ -87,20 +91,34 @@ async function store(cacheName, request, response, limit) {
   }
 }
 
+// Cache Storage can fail (quota, restricted modes). A failure there must
+// never turn a good network response into an error or a stale page, so
+// reads fall back to the network and writes happen off the response path.
+async function cachedMatch(cacheName, request) {
+  try {
+    return await (await caches.open(cacheName)).match(request);
+  } catch (err) {
+    return undefined;
+  }
+}
+
 async function cacheFirst(event) {
-  const cache = await caches.open(ASSET_CACHE);
-  const hit = await cache.match(event.request);
+  const hit = await cachedMatch(ASSET_CACHE, event.request);
   if (hit) return hit;
   const response = await fetch(event.request);
-  if (cacheable(response)) event.waitUntil(cache.put(event.request, response.clone()));
+  if (cacheable(response)) {
+    const copy = response.clone();
+    event.waitUntil(caches.open(ASSET_CACHE).then((c) => c.put(event.request, copy)).catch(() => {}));
+  }
   return response;
 }
 
 async function staleWhileRevalidate(event, strategy) {
-  const cache = await caches.open(strategy.cache);
-  const cached = await cache.match(event.request);
-  const network = fetch(event.request).then(async (response) => {
-    if (cacheable(response)) await store(strategy.cache, event.request, response.clone(), strategy.limit);
+  const cached = await cachedMatch(strategy.cache, event.request);
+  const network = fetch(event.request).then((response) => {
+    if (cacheable(response)) {
+      event.waitUntil(store(strategy.cache, event.request, response.clone(), strategy.limit).catch(() => {}));
+    }
     return response;
   });
 

@@ -75,7 +75,12 @@
                 body: JSON.stringify(local),
             });
             if (!response.ok) throw new Error('Could not save device favorites to your account');
-            try { localStorage.removeItem(GUEST_KEY); } catch (error) { /* ignore */ }
+            // Forget only what was sent: keep anything saved meanwhile.
+            const now = readGuest();
+            writeGuest({
+                buoys: now.buoys.filter(x => !local.buoys.includes(x)),
+                spots: now.spots.filter(x => !local.spots.includes(x)),
+            });
         }
 
         async function refresh() {

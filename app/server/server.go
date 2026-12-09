@@ -1338,6 +1338,9 @@ func run() {
 	)
 	expensiveConcurrency := concurrencyLimit(getenvPositiveInt("EXPENSIVE_MAX_CONCURRENT", 16))
 	summaryConcurrency := concurrencyLimit(getenvPositiveInt("SUMMARY_MAX_CONCURRENT", 4))
+	// Signed-out summaries are public, so they get their own slots and can
+	// never starve signed-in users of theirs.
+	guestSummaryConcurrency := concurrencyLimit(getenvPositiveInt("GUEST_SUMMARY_MAX_CONCURRENT", 2))
 
 	frontendAssets, err := webstatic.FrontendAssets()
 	if err != nil {
@@ -1569,7 +1572,7 @@ func run() {
 		c.Header("Content-Type", "text/html; charset=utf-8")
 		renderForecastSummary(c.Writer, tmpl, cache, c.GetString("uid"), db, forecastDir, c.Query("model"), c.Query("detailed") == "1", viewerLocation(c.Query("tz")))
 	})
-	router.GET("/forecast-summary/guest", summaryIPLimiter.middleware(clientIPKey), summaryConcurrency, guestSummaryHandler(tmpl, cache, forecastDir))
+	router.GET("/forecast-summary/guest", summaryIPLimiter.middleware(clientIPKey), guestSummaryConcurrency, guestSummaryHandler(tmpl, cache, forecastDir))
 
 	realtimeHandler := func(c *gin.Context, extension string) {
 		stationId := c.Param("stationId")

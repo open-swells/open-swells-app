@@ -12,7 +12,7 @@ import type {
 import { navigate } from './router';
 import {
   GUEST_FAVORITES_KEY,
-  clearGuestFavorites,
+  forgetGuestFavorites,
   guestFavoriteCount,
   guestSummaryQuery,
   readGuestFavorites,
@@ -163,7 +163,7 @@ function loadGuestFavorites() {
   setUserBuoys(favs.buoys);
   setUserSpots(favs.spots);
   setFavoritesLoaded(true);
-  favoritesGen++;
+  markFavoritesChanged();
 }
 
 function noteFavoriteSaved() {
@@ -189,8 +189,9 @@ async function mergeGuestFavorites(): Promise<void> {
       body: JSON.stringify(local),
     });
     if (!res.ok) throw new Error(`Merge failed: ${res.status}`);
-    // Only clear the device copy once the account has it.
-    clearGuestFavorites();
+    // Only clear the device copy once the account has it, and only what
+    // was sent.
+    forgetGuestFavorites(local);
     const data = (await res.json()) as { buoys?: string[]; spots?: string[] };
     setUserBuoys(data.buoys || []);
     setUserSpots(data.spots || []);
@@ -207,18 +208,23 @@ async function loadUserFavorites(): Promise<void> {
     return;
   }
   if (mergeInFlight) await mergeInFlight;
+  const uid = user()?.uid;
+  // Signed out (or switched account) while this loaded: the newer state wins.
+  const stale = () => isGuest() || user()?.uid !== uid;
   try {
     const res = await authFetch('/api/favorites');
     if (!res.ok) throw new Error('Failed to load user favorites');
     const data = (await res.json()) as { buoys?: string[]; spots?: string[] };
+    if (stale()) return;
     setUserBuoys(data.buoys || []);
     setUserSpots(data.spots || []);
   } catch (err) {
+    if (stale()) return;
     console.error('Error loading user favorites:', err);
     setUserBuoys([]);
     setUserSpots([]);
   } finally {
-    setFavoritesLoaded(true);
+    if (!stale()) setFavoritesLoaded(true);
   }
 }
 
@@ -255,7 +261,11 @@ async function loadFavoritesSummary(force = false): Promise<void> {
         if (!sumRes.ok) throw new Error('Favorites request failed');
         html = await sumRes.text();
       } else {
-        if (mergeInFlight) await mergeInFlight;
+        if (mergeInFlight) {
+          await mergeInFlight;
+          // The requests below read the merged list.
+          inFlightGen = favoritesGen;
+        }
         const [favRes, sumRes] = await Promise.all([
           authFetch('/api/favorites'),
           authFetch(`/forecast-summary?${params}`),
@@ -428,11 +438,9 @@ async function signIn() {
 
 async function signOut() {
   if (!window.openSwellsAuth) return;
+  // The auth listener switches to the (empty) device list; account
+  // favorites stay with the account.
   await window.openSwellsAuth.signOut();
-  // Account favorites stay with the account; the device list starts empty.
-  loadGuestFavorites();
-  setSummaryHtml('');
-  setSummaryDirty(true);
 }
 
 // --- Initialization ---
@@ -470,27 +478,35 @@ function initAppStore() {
           if (mergeInFlight === merge) mergeInFlight = null;
         });
       }
-      setUser(nextUser);
-      setAuthReady(true);
-      setSignInModalOpen(false);
-      setSummaryDirty(true);
-      if (nextUser) {
-        await loadUserFavorites();
-      } else {
-        setSummaryHtml('');
-        loadGuestFavorites();
-      }
+      // One batch, with the device list in place before auth flips, so the
+      // Favorites view never loads a summary for a half-updated state (e.g.
+      // the old account's IDs sent to the public guest route).
+      batch(() => {
+        if (!nextUser) {
+          summaryToken++; // drop any in-flight signed-in summary
+          summaryInFlight = null;
+          setSummaryLoading(false);
+          setSummaryHtml('');
+          loadGuestFavorites();
+        }
+        setUser(nextUser);
+        setAuthReady(true);
+        setSignInModalOpen(false);
+        markFavoritesChanged();
+      });
+      if (nextUser) await loadUserFavorites();
     });
   } else {
-    setAuthReady(true);
-    loadGuestFavorites();
+    batch(() => {
+      loadGuestFavorites();
+      setAuthReady(true);
+    });
   }
 
   // Another tab (or a spot page) changed the device's favorites.
   window.addEventListener('storage', (e: StorageEvent) => {
     if (e.key !== GUEST_FAVORITES_KEY || !isGuest() || !authReady()) return;
     loadGuestFavorites();
-    markFavoritesChanged();
   });
 }
 

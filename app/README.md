@@ -164,6 +164,7 @@ optional.
 | `RATE_LIMIT_MAX_CLIENTS` | `10000` | Maximum in-memory client buckets |
 | `EXPENSIVE_MAX_CONCURRENT` | `16` | Maximum simultaneous forecast/upstream requests |
 | `SUMMARY_MAX_CONCURRENT` | `4` | Maximum simultaneous forecast-summary builds |
+| `GUEST_SUMMARY_MAX_CONCURRENT` | `2` | Maximum simultaneous signed-out (`/forecast-summary/guest`) builds |
 
 `app/.env` holds only `SERVER_IP` for deploys.
 

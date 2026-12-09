@@ -3,6 +3,7 @@ import {
   GUEST_FAVORITES_KEY,
   GUEST_FAVORITES_LIMIT,
   clearGuestFavorites,
+  forgetGuestFavorites,
   guestSummaryQuery,
   parseGuestFavorites,
   readGuestFavorites,
@@ -46,6 +47,14 @@ describe('guest favorites storage', () => {
   it('removes the key when both lists are empty', () => {
     writeGuestFavorites({ buoys: ['46026'], spots: [] });
     writeGuestFavorites({ buoys: [], spots: [] });
+    expect(store.getItem(GUEST_FAVORITES_KEY)).toBeNull();
+  });
+
+  it('forgets only merged entries, keeping ones saved during the merge', () => {
+    writeGuestFavorites({ buoys: ['46026'], spots: ['ocean-beach', 'steamer-lane'] });
+    forgetGuestFavorites({ buoys: ['46026'], spots: ['ocean-beach'] });
+    expect(readGuestFavorites()).toEqual({ buoys: [], spots: ['steamer-lane'] });
+    forgetGuestFavorites({ buoys: [], spots: ['steamer-lane'] });
     expect(store.getItem(GUEST_FAVORITES_KEY)).toBeNull();
   });
 

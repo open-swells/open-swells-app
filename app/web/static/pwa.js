@@ -182,7 +182,11 @@
 
     var spotPage = /^\/surf-spots\/([^/]+)$/.exec(window.location.pathname);
     function onReady() {
-        if (spotPage) noteSpotView(decodeURIComponent(spotPage[1]));
+        if (spotPage) {
+            var slug = spotPage[1];
+            try { slug = decodeURIComponent(slug); } catch (e) { /* keep it encoded */ }
+            noteSpotView(slug);
+        }
         else maybeShow();
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', onReady);

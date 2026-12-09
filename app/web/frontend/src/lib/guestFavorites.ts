@@ -66,6 +66,18 @@ export function clearGuestFavorites(): void {
   }
 }
 
+/**
+ * Removes the given (already merged) lists from the device copy, keeping
+ * anything saved meanwhile, e.g. in another tab during the merge request.
+ */
+export function forgetGuestFavorites(merged: GuestFavorites): void {
+  const now = readGuestFavorites();
+  writeGuestFavorites({
+    buoys: now.buoys.filter((id) => !merged.buoys.includes(id)),
+    spots: now.spots.filter((id) => !merged.spots.includes(id)),
+  });
+}
+
 export function guestFavoriteCount(favs: GuestFavorites): number {
   return favs.buoys.length + favs.spots.length;
 }
