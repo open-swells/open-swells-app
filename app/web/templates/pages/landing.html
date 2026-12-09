@@ -7,7 +7,6 @@
     <title>{{.SEO.Title}}</title>
     <meta name="description" content="{{.SEO.Description}}">
     <link rel="canonical" href="{{.SEO.Canonical}}">
-    <meta name="theme-color" content="#0e0f12">
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230e0f12'/%3E%3Cpath d='M4 20c4 0 4-4 8-4s4 4 8 4 4-4 8-4' fill='none' stroke='%233b82f6' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
     <meta property="og:title" content="{{.SEO.OpenGraphTitle}}">
     <meta property="og:description" content="{{.SEO.Description}}">
@@ -206,6 +205,7 @@
             });
         });
     </script>
+    {{template "pwameta"}}
     <!-- Compiled Tailwind (web/frontend/tailwind.pages.config.cjs), last in <head> as the Play CDN injected it -->
     <link rel="stylesheet" href="{{pagescss}}">
 </head>

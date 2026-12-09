@@ -102,10 +102,6 @@ export function ForecastDetail(props: {
       : appStore.userBuoys().includes(props.id);
 
   async function handleToggleFavorite() {
-    if (!appStore.user()) {
-      appStore.setSignInModalOpen(true);
-      return;
-    }
     if (isFavorite()) {
       const label = props.kind === 'spot' ? 'beach' : 'buoy';
       if (!window.confirm(`Remove this ${label} from your favorites?`)) return;
@@ -246,16 +242,14 @@ export function ForecastDetail(props: {
                     </svg>
                     <span>{copied() ? 'Copied' : 'Share'}</span>
                   </button>
-                  <Show when={appStore.authEnabled()}>
-                    <button
-                      type="button"
-                      class={`page-header-action page-favorite-button ${isFavorite() ? 'is-favorite' : ''}`}
-                      aria-pressed={isFavorite() ? 'true' : 'false'}
-                      title={isFavorite() ? 'Remove from favorites' : 'Add to favorites'}
-                      aria-label={isFavorite() ? 'Remove from favorites' : 'Add to favorites'}
-                      onClick={handleToggleFavorite}
-                    />
-                  </Show>
+                  <button
+                    type="button"
+                    class={`page-header-action page-favorite-button ${isFavorite() ? 'is-favorite' : ''}`}
+                    aria-pressed={isFavorite() ? 'true' : 'false'}
+                    title={isFavorite() ? 'Remove from favorites' : 'Add to favorites'}
+                    aria-label={isFavorite() ? 'Remove from favorites' : 'Add to favorites'}
+                    onClick={handleToggleFavorite}
+                  />
                   <button
                     type="button"
                     class="page-header-action page-open-button close-button"

@@ -103,6 +103,28 @@ export function MapView(props: { active: boolean; onEngineReady?: (engine: MapEn
     engine?.focusMatch(match);
   }
 
+  // Wire popup favorite buttons to the shared store. FavoritesView installs
+  // its own (remove-only) handlers while it is active and MapView stays
+  // mounted, so re-install these every time the map becomes active.
+  // Signed-out visitors save to this device (see appStore), so a star
+  // click always saves rather than detouring through sign-in.
+  createEffect(() => {
+    if (!props.active) return;
+    window.toggleFavorite = async (stationId: string) => {
+      const isFav = appStore.userBuoys().includes(stationId);
+      if (isFav && !window.confirm('Remove this buoy from your favorites?')) return;
+      const ok = await appStore.toggleFavorite('buoy', stationId);
+      // Guest failures (limit, blocked storage) already told the visitor.
+      if (!ok && appStore.user()) window.alert(`Failed to ${isFav ? 'remove' : 'add'} favorite`);
+    };
+    window.toggleSpotFavorite = async (spotId: string) => {
+      const isFav = appStore.userSpots().includes(spotId);
+      if (isFav && !window.confirm('Remove this beach from your favorites?')) return;
+      const ok = await appStore.toggleFavorite('spot', spotId);
+      if (!ok && appStore.user()) window.alert(`Failed to ${isFav ? 'remove' : 'add'} favorite`);
+    };
+  });
+
   onMount(() => {
     engine = createMapEngine({
       container: mapContainer,
@@ -112,29 +134,6 @@ export function MapView(props: { active: boolean; onEngineReady?: (engine: MapEn
     engine.setActive(props.active);
     props.onEngineReady?.(engine);
     appStore.loadCatalog();
-
-    // Wire popup favorite buttons to shared store
-    window.toggleFavorite = async (stationId: string) => {
-      if (!appStore.user()) {
-        appStore.setSignInModalOpen(true);
-        return;
-      }
-      const isFav = appStore.userBuoys().includes(stationId);
-      if (isFav && !window.confirm('Remove this buoy from your favorites?')) return;
-      const ok = await appStore.toggleFavorite('buoy', stationId);
-      if (!ok) window.alert(`Failed to ${isFav ? 'remove' : 'add'} favorite`);
-    };
-
-    window.toggleSpotFavorite = async (spotId: string) => {
-      if (!appStore.user()) {
-        appStore.setSignInModalOpen(true);
-        return;
-      }
-      const isFav = appStore.userSpots().includes(spotId);
-      if (isFav && !window.confirm('Remove this beach from your favorites?')) return;
-      const ok = await appStore.toggleFavorite('spot', spotId);
-      if (!ok) window.alert(`Failed to ${isFav ? 'remove' : 'add'} favorite`);
-    };
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (!props.active) return;

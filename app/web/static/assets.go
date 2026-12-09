@@ -36,6 +36,17 @@ var PagesCSS []byte
 //go:embed units.js
 var UnitsJS []byte
 
+// ServiceWorkerJS is the offline/cache worker served at /sw.js. The server
+// replaces __OPENSWELLS_SW_VERSION__ with a per-deploy version.
+//
+//go:embed sw.js
+var ServiceWorkerJS []byte
+
+// PWAJS registers the service worker and shows the install prompt.
+//
+//go:embed pwa.js
+var PWAJS []byte
+
 // FrontendDistFS holds the compiled SolidJS + Vite frontend bundle for the
 // interactive Map and Favorites shell, embedded into the Go binary so the
 // production server needs no Node.js runtime or separate static deploy step.
