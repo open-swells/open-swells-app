@@ -201,7 +201,7 @@ export function MapView(props: { active: boolean; onEngineReady?: (engine: MapEn
       if (searchBoxRef && !searchBoxRef.contains(e.target as Node)) {
         setSearchFocused(false);
       }
-      if (nearBoxRef && !nearBoxRef.contains(e.target as Node) && near().status !== 'closed') {
+      if (nearBoxRef && !e.composedPath().includes(nearBoxRef) && near().status !== 'closed') {
         closeNearMe();
       }
     };
@@ -402,7 +402,16 @@ export function MapView(props: { active: boolean; onEngineReady?: (engine: MapEn
                   <div class="near-status">
                     {message()}
                     <div class="mt-2">
-                      <button type="button" class="button" onClick={openNearMe}>Try again</button>
+                      <button
+                        type="button"
+                        class="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openNearMe();
+                        }}
+                      >
+                        Try again
+                      </button>
                     </div>
                   </div>
                 )}
