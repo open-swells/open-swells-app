@@ -1,0 +1,4 @@
+/* Entry for web/static/pages.css: see tailwind.pages.config.cjs. */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;

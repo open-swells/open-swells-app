@@ -33,7 +33,7 @@ Tests: `go test ./...` and `npm --prefix web/frontend test`.
 | `web/templates/pages/` | One Go `html/template` per page |
 | `web/templates/components/` | Shared partials (`{{template "name"}}`) used by the pages |
 | `web/frontend/` | SolidJS + TypeScript + Tailwind source for the map/favorites app |
-| `web/static/` | Go package `webstatic`: embeds `theme.css`, `units.js`, `firebase-auth.js` and the built frontend in `dist/` |
+| `web/static/` | Go package `webstatic`: embeds `theme.css`, `units.js`, `firebase-auth.js`, the compiled `pages.css` and the built frontend in `dist/` |
 | `data/spots.json` | ~6k surf spots (copied to `pipeline/spots.json`; keep both in sync) |
 | `data/land_10m.bin.gz` | Natural Earth land polygons for share cards (built by `ops/build-land.py`) |
 | `ops/` | `deploy.sh`, `sync-forecast.sh`, the systemd unit, and the SQLite schema (`migrations/001_initial.sql`) |
@@ -84,7 +84,12 @@ Most pages are plain Go templates: the handler builds a data struct and
 functions (`json`, `themecss`, `unitsjs`, ...) are registered in
 `loadTemplates` in `server.go`. Pages load the shared `/assets/theme.css`
 and `/assets/units.js` plus CDN scripts (D3, MapLibre) and inline scripts
-for their charts.
+for their charts. The landing, spot, buoy and beach pages also use Tailwind
+utility classes, compiled from the templates into the embedded
+`/assets/pages.css` by `npm --prefix web/frontend run build:pages` (Tailwind
+3, matching the Play CDN they were written for; see
+`web/frontend/tailwind.pages.config.cjs`). Rebuild it after changing classes
+in a template.
 
 The map and favorites view is the SolidJS app in `web/frontend/src/`:
 `main.tsx` mounts `App.tsx`; `store/` holds app state and routing,
@@ -94,8 +99,8 @@ settings in `window.__OPENSWELLS_CONFIG__`. The spot and buoy detail panels
 fetch `/api/detail/...`; "full forecast" opens the server-rendered page in an
 iframe.
 
-`npm --prefix web/frontend run build` writes to `web/static/dist/` (the
-output is committed), and the Go binary embeds it via `go:embed`, so
+`npm --prefix web/frontend run build` writes to `web/static/dist/` and
+`web/static/pages.css` (the output is committed), and the Go binary embeds it via `go:embed`, so
 production needs no Node.js. Rebuild after any frontend change.
 `webstatic.FrontendAssets` reads Vite's `manifest.json` to find the hashed
 entry files. For frontend work, `npm --prefix web/frontend run dev` serves on
