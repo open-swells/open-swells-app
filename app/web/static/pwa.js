@@ -8,9 +8,51 @@
  *   openswells:favorite-saved   a favorite was added
  *   openswells:spot-viewed      a spot forecast was opened ({detail: {id}})
  * Spot pages (/surf-spots/<slug>) count themselves.
+ *
+ * Options menus also carry an always-there install item ([data-install-app],
+ * label in [data-install-label]); clicking it calls openswellsInstall(),
+ * which opens the browser's install prompt when it has one and otherwise
+ * shows how to install by hand. Once installed (standalone), <html> gets
+ * .os-standalone and the item hides.
  */
 (function () {
     'use strict';
+
+    var standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+        window.navigator.standalone === true;
+    var ua = navigator.userAgent || '';
+    var isIOS = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    var isMobile = isIOS || /Android|Mobi/i.test(ua);
+    if (standalone) document.documentElement.classList.add('os-standalone');
+
+    // Menu install items. Spot and buoy pages also render inside the map's
+    // dialog iframe, so the item asks the top window, which owns the prompt.
+    function installLabel() {
+        return isMobile ? 'Add to Home Screen' : 'Install desktop app';
+    }
+    window.openswellsInstallLabel = installLabel;
+    document.addEventListener('click', function (event) {
+        var item = event.target && event.target.closest && event.target.closest('[data-install-app]');
+        if (!item) return;
+        event.preventDefault();
+        var menu = item.closest('[data-menu]');
+        if (menu) {
+            menu.hidden = true;
+            var trigger = menu.closest('[data-menu-root]');
+            trigger = trigger && trigger.querySelector('[data-menu-trigger]');
+            if (trigger) trigger.setAttribute('aria-expanded', 'false');
+        }
+        var install = null;
+        try { install = window.top.openswellsInstall; } catch (e) { /* cross-origin */ }
+        if (typeof install === 'function') install();
+    });
+    function labelItems() {
+        document.querySelectorAll('[data-install-label]').forEach(function (el) {
+            el.textContent = installLabel();
+        });
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', labelItems);
+    else labelItems();
 
     if (window.self !== window.top) return; // forecast iframes inside the app
 
@@ -35,12 +77,11 @@
         });
     }
 
-    var standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
-        window.navigator.standalone === true;
-    if (standalone) return;
+    if (standalone) {
+        window.openswellsInstall = function () {};
+        return;
+    }
 
-    var ua = navigator.userAgent || '';
-    var isIOS = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     var deferredPrompt = null;
     var shown = false;
     var bar = null;
@@ -106,8 +147,10 @@
         document.head.appendChild(style);
     }
 
-    function show(text, actionLabel, onAction) {
-        if (shown || !document.body) return;
+    function show(text, actionLabel, onAction, force) {
+        if (!document.body) return;
+        if (shown && !force) return;
+        if (bar) hide(false);
         shown = true;
         markShown();
         injectStyles();
@@ -142,22 +185,35 @@
         document.body.appendChild(bar);
     }
 
+    function runPrompt(rememberDecline) {
+        var prompt = deferredPrompt;
+        deferredPrompt = null;
+        hide(false);
+        prompt.prompt();
+        prompt.userChoice.then(function (choice) {
+            if (rememberDecline && (!choice || choice.outcome !== 'accepted')) set(DISMISSED_KEY, String(Date.now()));
+        }).catch(function () {});
+    }
+
+    var IOS_HINT = 'Add OpenSwells to your Home Screen: tap Share, then “Add to Home Screen”.';
+
     function maybeShow() {
         if (shown || shownThisSession() || dismissed() || !eligible()) return;
         if (deferredPrompt) {
-            show('Install OpenSwells for one-tap access to your favorites.', 'Install', function () {
-                var prompt = deferredPrompt;
-                deferredPrompt = null;
-                hide(false);
-                prompt.prompt();
-                prompt.userChoice.then(function (choice) {
-                    if (!choice || choice.outcome !== 'accepted') set(DISMISSED_KEY, String(Date.now()));
-                }).catch(function () {});
-            });
+            show('Install OpenSwells for one-tap access to your favorites.', 'Install', function () { runPrompt(true); });
         } else if (isIOS) {
-            show('Add OpenSwells to your Home Screen: tap Share, then “Add to Home Screen”.', '', null);
+            show(IOS_HINT, '', null);
         }
     }
+
+    // Asked for from a menu: skip the eligibility and dismissal checks.
+    window.openswellsInstall = function () {
+        if (deferredPrompt) runPrompt(false);
+        else if (isIOS) show(IOS_HINT, '', null, true);
+        else if (isMobile) show('To install OpenSwells, open your browser menu and choose “Add to Home Screen” or “Install app”.', '', null, true);
+        else if (/Safari/.test(ua) && !/Chrome|Chromium|Edg|Firefox/.test(ua)) show('To install OpenSwells, choose File → “Add to Dock” in Safari.', '', null, true);
+        else show('To install OpenSwells, use the install icon in the address bar or “Install” in your browser menu.', '', null, true);
+    };
 
     window.addEventListener('beforeinstallprompt', function (event) {
         // Hold the browser's own prompt until the visitor has a reason to install.
