@@ -221,8 +221,8 @@
             </a>
             <nav class="site-nav flex items-center gap-1">
                 <a href="/map" class="nav-link">Map</a>
-                <a href="/developers" class="nav-link hidden sm:inline-flex">Developers</a>
                 <a href="/favorites" class="nav-link hidden sm:inline-flex">Favorites</a>
+                <a href="/developers" class="nav-link hidden sm:inline-flex">Developers</a>
                 <a href="/research" class="nav-link">Research</a>
                 <a href="/about" class="nav-link hidden sm:inline-flex">About</a>
                 <!-- Recent menu: on screens without the sidebar, an icon in the header
@@ -265,7 +265,7 @@
                 OpenSwells
             </h1>
             <p class="hero-pitch mt-4 max-w-xl mx-auto text-[15px] md:text-base leading-relaxed text-[#b7bac1] [text-wrap:balance]">
-                <strong>Free, open-source</strong> surf forecasts: <strong>16-day swell outlooks</strong> for <strong>{{formatcount .SpotCount}} surf spots</strong>{{if .BuoyCount}} and <strong>live readings</strong> from {{formatcount .BuoyCount}} buoys{{end}}, with no subscription.
+                <strong>Free, 16-day swell forecasts</strong> for {{formatcount .SpotCount}} surf spots{{if .BuoyCount}} and {{formatcount .BuoyCount}} live buoys{{end}}. Open-source, no subscription.
             </p>
             <div class="hero-actions mt-6 max-w-xl mx-auto flex items-center gap-2">
                 <div class="spot-search" data-spot-search>

@@ -453,7 +453,7 @@ export function MapView(props: { active: boolean; onEngineReady?: (engine: MapEn
                     ? window.__OPENSWELLS_CONFIG__.models
                     : [
                         { id: 'noaa', name: 'NOAA GFS-Wave' },
-                        { id: 'sfno', name: 'SFNO' },
+                        { id: 'sfno', name: 'OpenSwells SFNO' },
                       ]
                 }
               >

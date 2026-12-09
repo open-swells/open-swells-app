@@ -693,9 +693,14 @@ func gridSpotForecast(staticDir string, lat, lon float64) (ForecastData, []hourS
 	nwpsDomains := nwpsPointDomains(staticDir)
 	var samples []spotSample
 	for hour := 0; hour <= windMaxHour; hour += 3 {
+		if n := len(samples); n > 0 && hour-samples[n-1].hour > maxBridgeHours {
+			break // past the run's horizon, or a hole too long to bridge
+		}
 		p, ok, err := swellNearest(staticDir, hour, lat, lon)
 		if err != nil {
-			break // hour not generated — end of this run's horizon
+			// Hour not in this run: models with a coarser cadence (SFNO is
+			// 6-hourly) skip it and buildSpotForecast interpolates across.
+			continue
 		}
 		if !ok {
 			if len(samples) == 0 {
@@ -703,9 +708,6 @@ func gridSpotForecast(staticDir string, lat, lon float64) (ForecastData, []hourS
 			}
 			// A later frame can occasionally omit a coastal cell. Keep the
 			// valid leading run instead of discarding the entire forecast.
-			break
-		}
-		if len(samples) > 0 && hour != samples[len(samples)-1].hour+3 {
 			break
 		}
 		samples = append(samples, spotSample{

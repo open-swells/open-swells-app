@@ -43,9 +43,9 @@ var forecastModels = []ForecastModel{
 	},
 	{
 		ID:           sfnoModelID,
-		Name:         "SFNO",
-		ShortName:    "SFNO",
-		MetaLabel:    "SFNO 1° MODEL FORECAST",
+		Name:         "OpenSwells SFNO",
+		ShortName:    "OpenSwells SFNO",
+		MetaLabel:    "OPENSWELLS SFNO 1° MODEL FORECAST",
 		HorizonLabel: "7 day forecast",
 		StaticPrefix: "/static/models/sfno",
 		Default:      false,

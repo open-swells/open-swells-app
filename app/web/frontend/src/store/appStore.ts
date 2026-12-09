@@ -96,7 +96,7 @@ const [favoritesLoaded, setFavoritesLoaded] = createSignal(false);
 // --- Forecast model (drives spot outlooks on Favorites) ---
 const FALLBACK_MODELS: ForecastModelInfo[] = [
   { id: 'noaa', name: 'NOAA GFS-Wave', default: true, available: true },
-  { id: 'sfno', name: 'SFNO', default: false },
+  { id: 'sfno', name: 'OpenSwells SFNO', default: false },
 ];
 const forecastModels = (): ForecastModelInfo[] =>
   window.__OPENSWELLS_CONFIG__?.models?.length ? window.__OPENSWELLS_CONFIG__.models : FALLBACK_MODELS;
