@@ -140,6 +140,14 @@ const [summaryVersion, setSummaryVersion] = createSignal(0);
 
 let summaryInFlight: Promise<void> | null = null;
 let summaryToken = 0;
+// Bumped whenever the saved list changes, so a summary request started for
+// an older list is not reused for the new one.
+let favoritesGen = 0;
+let inFlightGen = -1;
+function markFavoritesChanged() {
+  favoritesGen++;
+  setSummaryDirty(true);
+}
 
 async function authFetch(url: string, options: RequestInit = {}): Promise<Response> {
   if (!window.openSwellsAuth) throw new Error('Auth not initialized');
@@ -155,6 +163,7 @@ function loadGuestFavorites() {
   setUserBuoys(favs.buoys);
   setUserSpots(favs.spots);
   setFavoritesLoaded(true);
+  favoritesGen++;
 }
 
 function noteFavoriteSaved() {
@@ -185,6 +194,7 @@ async function mergeGuestFavorites(): Promise<void> {
     const data = (await res.json()) as { buoys?: string[]; spots?: string[] };
     setUserBuoys(data.buoys || []);
     setUserSpots(data.spots || []);
+    markFavoritesChanged();
   } catch (err) {
     // Keep the local copy; the next sign-in retries.
     console.error('Error merging saved favorites into account:', err);
@@ -225,13 +235,14 @@ async function loadFavoritesSummary(force = false): Promise<void> {
     return;
   }
   if (!force && !summaryDirty() && summaryHtml()) return;
-  if (summaryInFlight && !force) return summaryInFlight;
+  if (summaryInFlight && !force && inFlightGen === favoritesGen) return summaryInFlight;
 
   setSummaryLoading(true);
   setSummaryError(false);
 
   const model = forecastModel();
   const token = ++summaryToken;
+  inFlightGen = favoritesGen;
   const task = (async () => {
     try {
       const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
@@ -255,12 +266,17 @@ async function loadFavoritesSummary(force = false): Promise<void> {
       }
       // A newer request (e.g. a model switch) owns the summary now.
       if (token !== summaryToken) return;
-      setUserBuoys(data.buoys || []);
-      setUserSpots(data.spots || []);
-      setFavoritesLoaded(true);
+      const current = inFlightGen === favoritesGen;
+      if (current) {
+        setUserBuoys(data.buoys || []);
+        setUserSpots(data.spots || []);
+        setFavoritesLoaded(true);
+      }
       setSummaryHtml(html);
-      setSummaryDirty(false);
       setSummaryVersion((v) => v + 1);
+      if (current) setSummaryDirty(false);
+      // The list changed while this loaded: fetch again once it settles.
+      else queueMicrotask(() => void loadFavoritesSummary(false));
     } catch (err) {
       if (token !== summaryToken) return;
       console.error('Error loading favorites summary:', err);
@@ -309,7 +325,7 @@ async function addFavorite(type: FavoriteKind, id: string): Promise<boolean> {
       if (!userSpots().includes(id)) setUserSpots([...userSpots(), id]);
     }
   }
-  setSummaryDirty(true);
+  markFavoritesChanged();
   noteFavoriteSaved();
   return true;
 }
@@ -330,7 +346,7 @@ async function removeFavorite(type: FavoriteKind, id: string): Promise<boolean> 
       setUserSpots(userSpots().filter((s) => s !== id));
     }
   }
-  setSummaryDirty(true);
+  markFavoritesChanged();
   return true;
 }
 
@@ -474,7 +490,7 @@ function initAppStore() {
   window.addEventListener('storage', (e: StorageEvent) => {
     if (e.key !== GUEST_FAVORITES_KEY || !isGuest() || !authReady()) return;
     loadGuestFavorites();
-    setSummaryDirty(true);
+    markFavoritesChanged();
   });
 }
 
