@@ -40,7 +40,7 @@ and tracked reference data like `spots.json`.
   firebase.json                       Firebase service account key (app; optional)
 /var/lib/open-swells/                 $OPENSWELLS_DATA_DIR
   main.db                             app: SQLite (users, favorites, stations, surf zones)
-  analytics.db                        app: SQLite, first-party analytics events only
+  analytics.db                        app: SQLite, first-party analytics events only (ANALYTICS=on)
                                       (kept apart from main.db; see app/ops/metrics.sql)
   spot_forecast_history.json.gz       app: recent spot forecasts for day views
   forecast/                           published forecast products: the app serves them,

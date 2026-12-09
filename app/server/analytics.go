@@ -48,7 +48,8 @@ import (
 )
 
 // analytics is the process-wide recorder; nil when analytics is disabled
-// (ANALYTICS_DB_PATH=off), in which case events are accepted and dropped.
+// (the default; ANALYTICS=on turns it on), in which case pages do not load
+// the beacon script and any events that arrive are accepted and dropped.
 var analytics *AnalyticsRecorder
 
 // analyticsEventNames is the allowlist of event names. A name not listed here
@@ -358,6 +359,16 @@ func analyticsEventHandler(siteHost string) gin.HandlerFunc {
 		ev.Session = analyticsSessions.id(c.ClientIP(), ua, ev.TS)
 		analytics.Record(ev)
 	}
+}
+
+// analyticsEnabled reports whether the ANALYTICS setting turns analytics on.
+// Anything other than an explicit yes leaves it off.
+func analyticsEnabled(value string) bool {
+	switch strings.ToLower(strings.TrimSpace(value)) {
+	case "on", "1", "true", "yes":
+		return true
+	}
+	return false
 }
 
 // siteHost is the host part of the canonical site URL ("openswells.com").

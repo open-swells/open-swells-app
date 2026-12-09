@@ -351,3 +351,16 @@ func TestPagesSkipBeaconWhenAnalyticsOff(t *testing.T) {
 		t.Fatal("beacon script missing while analytics is on")
 	}
 }
+
+func TestAnalyticsIsOptIn(t *testing.T) {
+	for _, v := range []string{"", "off", "0", "false", "no", "maybe", "/var/lib/open-swells/analytics.db"} {
+		if analyticsEnabled(v) {
+			t.Errorf("ANALYTICS=%q turned analytics on", v)
+		}
+	}
+	for _, v := range []string{"on", "ON", " 1 ", "true", "yes"} {
+		if !analyticsEnabled(v) {
+			t.Errorf("ANALYTICS=%q left analytics off", v)
+		}
+	}
+}

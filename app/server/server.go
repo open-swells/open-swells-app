@@ -1290,11 +1290,12 @@ func run() {
 	db := openDatabase(dbPath)
 	defer db.Close()
 
-	// Product analytics live in their own database file, never main.db
-	// (see analytics.go). ANALYTICS_DB_PATH=off disables recording.
+	// Product analytics are opt-in (ANALYTICS=on), so a self-hosted copy
+	// records nothing unless its operator chooses to. They live in their own
+	// database file, never main.db (see analytics.go).
 	analyticsPath := getenvDefault("ANALYTICS_DB_PATH", filepath.Join(dataDir(), "analytics.db"))
-	if strings.EqualFold(analyticsPath, "off") {
-		log.Printf("analytics disabled (ANALYTICS_DB_PATH=off)")
+	if !analyticsEnabled(os.Getenv("ANALYTICS")) {
+		log.Printf("analytics off (set ANALYTICS=on to record first-party analytics)")
 	} else if filepath.Clean(analyticsPath) == filepath.Clean(dbPath) {
 		log.Printf("warning: analytics disabled: ANALYTICS_DB_PATH must not be the user database (%s)", dbPath)
 	} else if adb, err := openAnalyticsDB(analyticsPath); err != nil {

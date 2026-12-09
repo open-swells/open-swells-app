@@ -158,7 +158,8 @@ optional.
 | `FIREBASE_CREDENTIALS` | `$OPENSWELLS_CONFIG_DIR/firebase.json` if present | Firebase service account key |
 | `PORT` | `8081` | Listen port |
 | `DB_PATH` | `$OPENSWELLS_DATA_DIR/main.db` | SQLite database (created automatically) |
-| `ANALYTICS_DB_PATH` | `$OPENSWELLS_DATA_DIR/analytics.db` | Separate SQLite file for first-party product analytics (`off` turns it off: nothing is recorded and pages stop loading the beacon script); cookieless, with no device storage, random per-session ids, so no consent banner is needed; query it with `ops/metrics.sql` |
+| `ANALYTICS` | off | `on` records first-party product analytics (cookieless, no device storage, random per-session ids, so no consent banner is needed; query with `ops/metrics.sql`). Off by default: nothing is recorded and pages do not load the beacon script |
+| `ANALYTICS_DB_PATH` | `$OPENSWELLS_DATA_DIR/analytics.db` | Where analytics are stored when `ANALYTICS=on`; always a separate file from `main.db` |
 | `ANALYTICS_RETENTION_DAYS` | `400` | Analytics events older than this are deleted daily |
 | `EVENTS_RATE_LIMIT_RPM` / `EVENTS_RATE_LIMIT_BURST` | `60` / `30` | Per-IP limit on analytics beacons (`POST /api/e`) |
 | `FORECAST_DIR` | `$OPENSWELLS_DATA_DIR/forecast` | Published forecast products |
