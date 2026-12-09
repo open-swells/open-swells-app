@@ -54,12 +54,16 @@ describe('map URL state', () => {
     expect(parseMapUrl('?lat=abc&lng=0').view).toBeNull();
     expect(parseMapUrl('?lat=10').view).toBeNull();
     expect(parseMapUrl('?lat=10&lng=20').view).toEqual({ lat: 10, lng: 20, zoom: 9 });
+    expect(parseMapUrl('?lat=&lng=').view).toBeNull();
+    expect(parseMapUrl('?lat=10&lng=20&z=').view).toEqual({ lat: 10, lng: 20, zoom: 9 });
   });
 
   it('parses only well-formed hours', () => {
     expect(formatTimeParam(new Date(Date.UTC(2026, 0, 2, 3, 45)))).toBe('2026-01-02T03Z');
     expect(parseTimeParam('2026-01-02T03Z')?.toISOString()).toBe('2026-01-02T03:00:00.000Z');
     expect(parseTimeParam('2026-01-02T25Z')).toBeNull();
+    expect(parseTimeParam('2026-02-31T12Z')).toBeNull();
+    expect(parseTimeParam('2026-13-01T00Z')).toBeNull();
     expect(parseTimeParam('yesterday')).toBeNull();
     expect(parseTimeParam(null)).toBeNull();
   });
@@ -77,6 +81,7 @@ describe('remembered map view', () => {
     expect(() => storeView({ lat: 1, lng: 2, zoom: 3 }, throwingStorage)).not.toThrow();
     expect(readStoredView(throwingStorage)).toBeNull();
     expect(readStoredView(memoryStorage({ [MAP_VIEW_STORAGE_KEY]: '{not json' }))).toBeNull();
+    expect(readStoredView(memoryStorage({ [MAP_VIEW_STORAGE_KEY]: '{"lat":null,"lng":null,"zoom":null}' }))).toBeNull();
     expect(readStoredView(null)).toBeNull();
   });
 
