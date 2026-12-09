@@ -16,7 +16,11 @@
  */
 const VERSION = '__OPENSWELLS_SW_VERSION__';
 const PREFIX = 'openswells-';
-const ASSET_CACHE = `${PREFIX}assets-${VERSION}`;
+// Hashed Vite bundles under /assets/dist/assets/ are immutable by content hash.
+// Keeping one shared asset cache across deploys (capped to recent bundles)
+// prevents a cached pre-deploy /favorites shell from 404ing its JS/CSS when a
+// new worker activates via skipWaiting().
+const ASSET_CACHE = `${PREFIX}assets`;
 // The app shell gets its own cache so outlook entries (one per list,
 // model and time zone) can never evict the home-screen start page.
 const SHELL_CACHE = `${PREFIX}shell-${VERSION}`;
@@ -24,6 +28,7 @@ const SUMMARY_CACHE = `${PREFIX}summary-${VERSION}`;
 const SPOT_CACHE = `${PREFIX}spots-${VERSION}`;
 const STAMP = 'x-openswells-cached-at';
 
+const MAX_ASSET_ENTRIES = 12;
 const MAX_SPOT_PAGES = 5;
 const MAX_SHELL_ENTRIES = 4;
 const MAX_SUMMARY_ENTRIES = 4;
@@ -102,13 +107,21 @@ async function cachedMatch(cacheName, request) {
   }
 }
 
+async function storeAsset(request, response) {
+  const cache = await caches.open(ASSET_CACHE);
+  await cache.delete(request);
+  await cache.put(request, response);
+  const keys = await cache.keys();
+  await Promise.all(keys.slice(0, Math.max(0, keys.length - MAX_ASSET_ENTRIES)).map((k) => cache.delete(k)));
+}
+
 async function cacheFirst(event) {
   const hit = await cachedMatch(ASSET_CACHE, event.request);
   if (hit) return hit;
   const response = await fetch(event.request);
   if (cacheable(response)) {
     const copy = response.clone();
-    event.waitUntil(caches.open(ASSET_CACHE).then((c) => c.put(event.request, copy)).catch(() => {}));
+    event.waitUntil(storeAsset(event.request, copy).catch(() => {}));
   }
   return response;
 }

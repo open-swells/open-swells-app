@@ -111,14 +111,22 @@ func TestServiceWorkerIsVersionedAndUncached(t *testing.T) {
 	if strings.Contains(body, "__OPENSWELLS_SW_VERSION__") {
 		t.Error("service worker version placeholder was not replaced")
 	}
-	for _, want := range []string{"/api/", "/__/", "Authorization"} {
+	for _, want := range []string{"/api/", "/__/", "Authorization", "const ASSET_CACHE = `${PREFIX}assets`;"} {
 		if !strings.Contains(body, want) {
-			t.Errorf("service worker no longer mentions %q among the requests it leaves alone", want)
+			t.Errorf("service worker is missing %q", want)
 		}
 	}
 
 	if a, b := serviceWorkerVersion([]byte("one"), []byte("sw")), serviceWorkerVersion([]byte("two"), []byte("sw")); a == b {
 		t.Error("service worker version does not change with the frontend manifest")
+	}
+
+	r := pwaRouter(t)
+	if cc := get(r, pwaJSURL).Header().Get("Cache-Control"); !strings.Contains(cc, "immutable") {
+		t.Errorf("current pwa.js Cache-Control = %q, want immutable", cc)
+	}
+	if cc := get(r, "/assets/pwa.js?v=stale").Header().Get("Cache-Control"); strings.Contains(cc, "immutable") {
+		t.Errorf("stale pwa.js Cache-Control = %q, should not be immutable", cc)
 	}
 }
 

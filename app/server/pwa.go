@@ -11,7 +11,6 @@ import (
 	"io/fs"
 	"math"
 	"net/http"
-	"strings"
 	"sync"
 
 	"github.com/gin-gonic/gin"
@@ -206,11 +205,7 @@ func registerPWARoutes(router *gin.Engine, limit gin.HandlerFunc) error {
 		c.Data(http.StatusOK, "application/javascript; charset=utf-8", worker)
 	})
 	router.GET("/assets/pwa.js", limit, func(c *gin.Context) {
-		if strings.HasPrefix(c.Request.URL.RawQuery, "v=") {
-			c.Header("Cache-Control", "public, max-age=31536000, immutable")
-		} else {
-			c.Header("Cache-Control", "public, max-age=3600")
-		}
+		c.Header("Cache-Control", versionedAssetCacheControl(c.Request.URL.RawQuery, pwaJSURL))
 		c.Data(http.StatusOK, "application/javascript; charset=utf-8", webstatic.PWAJS)
 	})
 	return nil
