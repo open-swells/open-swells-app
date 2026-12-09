@@ -17,7 +17,6 @@ import (
 	"image/draw"
 	"image/jpeg"
 	"math"
-	"strconv"
 	"strings"
 	"sync"
 
@@ -157,10 +156,12 @@ func renderCard(frame *heatmapFrame, view mercView, panel cardPanel, markers []c
 
 // cardSwellArrow is a swell train for a spot card: its kind ("primary",
 // "secondary") and its outline in the exposure map's 100x100 viewBox
-// (swellArrowShape), centered on the beach.
+// (swellArrowShape), centered on the beach, and its label, e.g.
+// "2.3ft at 14s".
 type cardSwellArrow struct {
 	Kind   string
 	Points [][2]float64
+	Label  string
 }
 
 // renderSpotCard is the spot's card: a panel laid out like the spot page's
@@ -188,6 +189,7 @@ func renderSpotCard(frame *heatmapFrame, spot Spot, panel spotPanel, arrows []ca
 	r := 2.2 * unit
 	fillCircle(img, cx, cy, r+stroke, cardBG)
 	fillCircle(img, cx, cy, r, cardBeach)
+	drawArrowLabels(img, image.Rect(cardPanelW, 0, cardW, cardH).Inset(16), cx, cy, unit, arrows)
 
 	draw.Draw(img, image.Rect(0, 0, cardPanelW, cardH), image.NewUniform(color.NRGBA{0x0e, 0x0f, 0x12, 0xfa}), image.Point{}, draw.Over)
 	draw.Draw(img, image.Rect(cardPanelW, 0, cardPanelW+1, cardH), image.NewUniform(cardLine), image.Point{}, draw.Src)
@@ -196,21 +198,15 @@ func renderSpotCard(frame *heatmapFrame, spot Spot, panel spotPanel, arrows []ca
 }
 
 // spotPanel is a spot card's panel, laid out like the spot page's report:
-// the name and region, the rating over the surf height, then a row per
-// swell and the wind.
+// the name and region, the rating over the surf height, then the wind. The
+// swells are labeled on the map's arrows.
 type spotPanel struct {
 	Name, Region string
 	Day          string // e.g. "FRI, DEC 11" for a forecast day, "" for now
 	Surf, Rating string // "3–4ft", "fair"
-	Swells       []spotPanelSwell
 	HasWind      bool
 	WindMph      float64
 	WindDeg      float64 // where the wind comes from, degrees true
-}
-
-type spotPanelSwell struct {
-	Kind            string // "primary", "secondary"
-	Ft, Period, Deg float64
 }
 
 func drawSpotPanel(img *image.RGBA, p spotPanel) {
@@ -247,13 +243,13 @@ func drawSpotPanel(img *image.RGBA, p spotPanel) {
 		drawText(img, mono, cardText3, cardPad, y, truncateText(mono, p.Region, textW))
 	}
 	y += 28
-	if p.Surf != "" || len(p.Swells) > 0 || p.HasWind {
+	if p.Surf != "" || p.HasWind {
 		draw.Draw(img, image.Rect(cardPad, y, right, y+1), image.NewUniform(cardLine), image.Point{}, draw.Src)
 	}
 
 	// The rating over the surf, with the day it is for.
-	label := cardFace(cardFonts.monoMedium, 19)
-	y += 44
+	label := cardFace(cardFonts.monoMedium, 30)
+	y += 62
 	x := cardPad
 	if p.Day != "" {
 		day := p.Day
@@ -267,62 +263,30 @@ func drawSpotPanel(img *image.RGBA, p spotPanel) {
 		drawText(img, label, col, x, y, strings.ToUpper(p.Rating))
 	}
 	if p.Surf != "" {
-		big := cardFace(cardFonts.bold, 84)
-		y += 80
+		big := cardFace(cardFonts.bold, 96)
+		y += 96
 		drawText(img, big, cardText, cardPad-4, y, truncateText(big, p.Surf, textW))
 	}
 
-	// SWELL and WIND rows: label, arrow, value, then the direction on the
-	// right, as the page's report rows.
-	small := cardFace(cardFonts.mono, 16)
-	value := cardFace(cardFonts.bold, 23)
-	quiet := cardFace(cardFonts.regular, 23)
-	limit := cardH - 112 // clear of the legend
-	row := func(name string, arrowCol color.Color, travel float64, val, sub, dir string) bool {
-		if y+38 > limit {
-			return false
-		}
-		y += 38
-		drawText(img, small, cardText3, cardPad, y, name)
-		drawRowArrow(img, float64(cardPad+104), float64(y-7), travel, arrowCol)
-		drawText(img, value, cardText, cardPad+126, y, val)
-		if sub != "" {
-			drawText(img, quiet, cardText2, cardPad+126+max(measure(value, val)+18, 82), y, sub)
-		}
+	// The WIND row, as the page's report row: label, arrow, speed, then
+	// the direction on the right.
+	if p.HasWind {
+		y += 34
+		draw.Draw(img, image.Rect(cardPad, y, right, y+1), image.NewUniform(cardLine), image.Point{}, draw.Src)
+		y += 50
+		small := cardFace(cardFonts.mono, 18)
+		value := cardFace(cardFonts.bold, 26)
+		dir := fmt.Sprintf("%s %.0f°", compassPoint(p.WindDeg), p.WindDeg)
+		drawText(img, small, cardText3, cardPad, y, "WIND")
+		drawRowArrow(img, float64(cardPad+108), float64(y-8), p.WindDeg+180, cardText2)
+		drawText(img, value, cardText, cardPad+132, y, fmt.Sprintf("%.0f mph", p.WindMph))
 		drawText(img, small, cardText3, right-measure(small, dir), y, dir)
-		return true
-	}
-	if len(p.Swells) > 0 || p.HasWind {
-		y += 14
-	}
-	for i, sw := range p.Swells {
-		name := ""
-		if i == 0 {
-			name = "SWELL"
-		}
-		if !row(name, cardSwell[sw.Kind], sw.Deg+180, trimFloat(sw.Ft)+"ft", trimFloat(sw.Period)+"s",
-			fmt.Sprintf("%s %.0f°", compassPoint(sw.Deg), sw.Deg)) {
-			break
-		}
-	}
-	if p.HasWind && y+52 <= limit {
-		if len(p.Swells) > 0 {
-			y += 14
-			draw.Draw(img, image.Rect(cardPad, y, right, y+1), image.NewUniform(cardLine), image.Point{}, draw.Src)
-		}
-		row("WIND", cardText2, p.WindDeg+180, fmt.Sprintf("%.0f mph", p.WindMph), "",
-			fmt.Sprintf("%s %.0f°", compassPoint(p.WindDeg), p.WindDeg))
 	}
 
 	// The heatmap's legend, then the site.
 	drawCardLegend(img, cardPad, cardH-92, textW)
 	foot := cardFace(cardFonts.monoMedium, 16)
 	drawText(img, foot, cardText3, cardPad, cardH-38, "openswells.com")
-}
-
-// trimFloat is v to one decimal without a trailing ".0": 1.6, 21.
-func trimFloat(v float64) string {
-	return strings.TrimSuffix(strconv.FormatFloat(v, 'f', 1, 64), ".0")
 }
 
 // drawRowArrow is a small arrow centred on (cx, cy) pointing along the
@@ -335,6 +299,105 @@ func drawRowArrow(img *image.RGBA, cx, cy, travel float64, col color.Color) {
 	for i, q := range shape {
 		pts[i] = [2]float64{cx + q[0]*cos - q[1]*sin, cy + q[0]*sin + q[1]*cos}
 	}
+	fillPolygon(img, pts, col)
+}
+
+// drawArrowLabels puts each arrow's label in a dark pill just past its
+// tail, out along the swell's bearing, kept inside area (the map beside
+// the panel) and clear of the labels already placed.
+func drawArrowLabels(img *image.RGBA, area image.Rectangle, cx, cy, unit float64, arrows []cardSwellArrow) {
+	loadCardFonts()
+	face := cardFace(cardFonts.bold, 30)
+	const padX, padY, gap, dotR = 16, 10, 12, 7
+	asc := face.Metrics().Ascent.Ceil()
+	textH := asc + face.Metrics().Descent.Ceil()
+	var placed []image.Rectangle
+	for _, a := range arrows {
+		if a.Label == "" || len(a.Points) < 2 {
+			continue
+		}
+		// The tail's middle, and the bearing out from the beach.
+		tx := cx + ((a.Points[0][0]+a.Points[1][0])/2-50)*unit
+		ty := cy + ((a.Points[0][1]+a.Points[1][1])/2-50)*unit
+		dx, dy := tx-cx, ty-cy
+		if l := math.Hypot(dx, dy); l > 0 {
+			dx, dy = dx/l, dy/l
+		}
+		w := 2*padX + 2*dotR + 10 + measure(face, a.Label)
+		h := 2*padY + textH
+		// Far enough along the bearing that the pill's nearest edge
+		// clears the tail.
+		reach := gap + math.Abs(dx)*float64(w)/2 + math.Abs(dy)*float64(h)/2
+		at := func(along, across float64) image.Rectangle {
+			mx := tx + dx*(reach+along) - dy*across
+			my := ty + dy*(reach+along) + dx*across
+			return image.Rect(int(mx)-w/2, int(my)-h/2, int(mx)-w/2+w, int(my)-h/2+h)
+		}
+		clear := func(r image.Rectangle) bool {
+			if !r.In(area) {
+				return false
+			}
+			for _, other := range placed {
+				if r.Overlaps(other.Inset(-8)) {
+					return false
+				}
+			}
+			return true
+		}
+		// Past the tail if that's clear; else further out along the
+		// bearing, then off to either side, so a label never lands back
+		// on the arrows.
+		box := keepInside(at(0, 0), area)
+		if !clear(box) {
+			found := false
+			for step := 1; step <= 12 && !found; step++ {
+				d := float64(step) * 16
+				for _, c := range [][2]float64{{d, 0}, {0, d}, {0, -d}, {d, d}, {d, -d}} {
+					if r := at(c[0], c[1]); clear(r) {
+						box, found = r, true
+						break
+					}
+				}
+			}
+		}
+		placed = append(placed, box)
+		fillRoundRect(img, box, float64(h)/2, color.NRGBA{0x0e, 0x0f, 0x12, 0xe6})
+		fillCircle(img, float64(box.Min.X+padX+dotR), float64(box.Min.Y+box.Max.Y)/2, dotR, cardSwell[a.Kind])
+		drawText(img, face, cardText, box.Min.X+padX+2*dotR+10, box.Min.Y+padY+asc, a.Label)
+	}
+}
+
+// keepInside moves r, unchanged in size, to lie within area.
+func keepInside(r, area image.Rectangle) image.Rectangle {
+	if r.Min.X < area.Min.X {
+		r = r.Add(image.Pt(area.Min.X-r.Min.X, 0))
+	}
+	if r.Max.X > area.Max.X {
+		r = r.Add(image.Pt(area.Max.X-r.Max.X, 0))
+	}
+	if r.Min.Y < area.Min.Y {
+		r = r.Add(image.Pt(0, area.Min.Y-r.Min.Y))
+	}
+	if r.Max.Y > area.Max.Y {
+		r = r.Add(image.Pt(0, area.Max.Y-r.Max.Y))
+	}
+	return r
+}
+
+// fillRoundRect draws a rounded rectangle with corner radius rad.
+func fillRoundRect(img *image.RGBA, r image.Rectangle, rad float64, col color.Color) {
+	x0, y0, x1, y1 := float64(r.Min.X), float64(r.Min.Y), float64(r.Max.X), float64(r.Max.Y)
+	var pts [][2]float64
+	corner := func(cx, cy, start float64) {
+		for i := 0; i <= 8; i++ {
+			a := (start + 90*float64(i)/8) * math.Pi / 180
+			pts = append(pts, [2]float64{cx + rad*math.Cos(a), cy + rad*math.Sin(a)})
+		}
+	}
+	corner(x1-rad, y0+rad, 270)
+	corner(x1-rad, y1-rad, 0)
+	corner(x0+rad, y1-rad, 90)
+	corner(x0+rad, y0+rad, 180)
 	fillPolygon(img, pts, col)
 }
 

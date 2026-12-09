@@ -241,27 +241,16 @@ func spotCardContent(staticDir string, spot Spot, day string, now time.Time) spo
 	return info
 }
 
-// setPanelReport fills the panel's swell rows from the report, and its wind
-// when the panel has none yet.
+// setPanelReport fills the panel's wind from the report when it has none
+// yet.
 func setPanelReport(p *spotPanel, r SpotReport) {
-	add := func(kind, ft, period, deg string) {
-		h, errH := strconv.ParseFloat(ft, 64)
-		per, errP := strconv.ParseFloat(period, 64)
-		d, errD := strconv.ParseFloat(deg, 64)
-		if errH == nil && errP == nil && errD == nil && h > 0 {
-			p.Swells = append(p.Swells, spotPanelSwell{Kind: kind, Ft: h, Period: per, Deg: d})
-		}
+	if p.HasWind || !r.HasWind {
+		return
 	}
-	add("primary", r.PrimaryHeight, r.PrimaryPeriod, r.PrimaryDegrees)
-	if r.HasSecondary {
-		add("secondary", r.SecondaryHeight, r.SecondaryPeriod, r.SecondaryDegrees)
-	}
-	if !p.HasWind && r.HasWind {
-		mph, errM := strconv.ParseFloat(r.WindSpeed, 64)
-		deg, errD := strconv.ParseFloat(r.WindDir, 64)
-		if errM == nil && errD == nil {
-			p.HasWind, p.WindMph, p.WindDeg = true, mph, deg
-		}
+	mph, errM := strconv.ParseFloat(r.WindSpeed, 64)
+	deg, errD := strconv.ParseFloat(r.WindDir, 64)
+	if errM == nil && errD == nil {
+		p.HasWind, p.WindMph, p.WindDeg = true, mph, deg
 	}
 }
 
@@ -290,14 +279,14 @@ func spotCardArrows(report SpotReport) []cardSwellArrow {
 		scale float64
 	}
 	var trains []train
-	add := func(kind, deg, ft string) {
+	add := func(kind, deg, ft, period string) {
 		if pts, scale, ok := swellArrowShape(deg, ft); ok {
-			trains = append(trains, train{cardSwellArrow{Kind: kind, Points: pts}, scale})
+			trains = append(trains, train{cardSwellArrow{Kind: kind, Points: pts, Label: swellLabel(ft, period)}, scale})
 		}
 	}
-	add("primary", report.PrimaryDegrees, report.PrimaryHeight)
+	add("primary", report.PrimaryDegrees, report.PrimaryHeight, report.PrimaryPeriod)
 	if report.HasSecondary {
-		add("secondary", report.SecondaryDegrees, report.SecondaryHeight)
+		add("secondary", report.SecondaryDegrees, report.SecondaryHeight, report.SecondaryPeriod)
 	}
 	if len(trains) == 2 && trains[1].scale >= trains[0].scale {
 		trains[0], trains[1] = trains[1], trains[0]
@@ -307,6 +296,25 @@ func spotCardArrows(report SpotReport) []cardSwellArrow {
 		arrows[i] = t.arrow
 	}
 	return arrows
+}
+
+// swellLabel is a train's height and period as a card shows them, e.g.
+// "2.3ft at 14s" (from "2.3" and "14.4"): whole feet from 10ft up and
+// whole seconds, so the label stays short.
+func swellLabel(ft, period string) string {
+	h, err := strconv.ParseFloat(ft, 64)
+	if err != nil {
+		return ""
+	}
+	label := strconv.FormatFloat(h, 'f', 1, 64)
+	if h >= 10 {
+		label = strconv.FormatFloat(math.Round(h), 'f', 0, 64)
+	}
+	label = strings.TrimSuffix(label, ".0") + "ft"
+	if p, err := strconv.ParseFloat(period, 64); err == nil && p > 0 {
+		label += fmt.Sprintf(" at %.0fs", p)
+	}
+	return label
 }
 
 // spotCardSpanDeg is how much longitude a spot card shows: the coast
