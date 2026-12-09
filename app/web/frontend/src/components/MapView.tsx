@@ -1,5 +1,7 @@
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount } from 'solid-js';
 import { createMapEngine, type MapEngineHandle } from '../lib/mapEngine';
+import { foldText } from '../lib/search';
+import { shareOrCopy } from '../lib/share';
 import { appStore } from '../store/appStore';
 import { OptionsMenu } from './OptionsMenu';
 import { ViewSwitch } from './ViewSwitch';
@@ -17,15 +19,31 @@ export function MapView(props: { active: boolean; onEngineReady?: (engine: MapEn
   const [mobileSearchOpen, setMobileSearchOpen] = createSignal(false);
   const [userPopupOpen, setUserPopupOpen] = createSignal(false);
 
+  const [toast, setToast] = createSignal('');
+  let toastTimer = 0;
+
+  function showToast(text: string) {
+    setToast(text);
+    clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(() => setToast(''), 2000);
+  }
+
+  async function shareView() {
+    if (!engine) return;
+    const result = await shareOrCopy(engine.shareUrl(), 'OpenSwells surf map');
+    if (result === 'copied') showToast('Link to this view copied');
+    else if (result === 'failed') showToast('Could not copy the link');
+  }
+
   const searchResults = createMemo(() => {
     if (!searchFocused() && !mobileSearchOpen()) return [];
-    const term = searchTerm().trim().toLowerCase();
+    const term = foldText(searchTerm().trim());
     const favBuoys = new Set(appStore.userBuoys());
     const favSpots = new Set(appStore.userSpots());
 
     const buoyMatches = appStore
       .buoys()
-      .filter((b) => !term || b.name.toLowerCase().includes(term) || b.stationId.toLowerCase().includes(term))
+      .filter((b) => !term || foldText(b.name).includes(term) || foldText(b.stationId).includes(term))
       .map((b) => ({
         type: 'buoy' as const,
         id: b.stationId,
@@ -39,7 +57,7 @@ export function MapView(props: { active: boolean; onEngineReady?: (engine: MapEn
 
     const spotMatches = appStore
       .spots()
-      .filter((s) => !term || s.name.toLowerCase().includes(term) || (s.region || '').toLowerCase().includes(term))
+      .filter((s) => !term || foldText(s.name).includes(term) || foldText(s.region).includes(term))
       .map((s) => ({
         type: 'spot' as const,
         id: s.id,
@@ -153,6 +171,7 @@ export function MapView(props: { active: boolean; onEngineReady?: (engine: MapEn
       document.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('resize', onResize);
       window.removeEventListener('click', onDocClick);
+      clearTimeout(toastTimer);
       engine?.destroy();
     });
   });
@@ -306,6 +325,13 @@ export function MapView(props: { active: boolean; onEngineReady?: (engine: MapEn
 
         {/* Top-right controls */}
         <div class="icons map-surface top-menu relative ml-auto flex items-center min-w-fit">
+          <button type="button" id="shareViewBtn" class="icon-button" onClick={shareView} title="Share this view" aria-label="Share this view">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3v12" />
+              <path d="m7 8 5-5 5 5" />
+              <path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" />
+            </svg>
+          </button>
           <OptionsMenu label="Map options" />
           <Show when={appStore.authEnabled()}>
             <a
@@ -376,6 +402,10 @@ export function MapView(props: { active: boolean; onEngineReady?: (engine: MapEn
           </Show>
         </div>
       </div>
+
+      <Show when={toast()}>
+        <div class="map-surface map-toast" role="status">{toast()}</div>
+      </Show>
 
       {/* Legend and layers */}
       <div id="mapLegend" class="map-legend">

@@ -82,6 +82,15 @@
         return fetch(url, requestOptions);
     }
 
+    // A marker for pages that load Firebase lazily (favoritecontrol): they
+    // load it up front only when someone was signed in here last time.
+    auth.onAuthStateChanged(user => {
+        try {
+            if (user) localStorage.setItem('open-swells-signed-in', '1');
+            else localStorage.removeItem('open-swells-signed-in');
+        } catch (_) { /* storage unavailable */ }
+    });
+
     window.openSwellsAuth = {
         auth,
         ready: redirectReady,

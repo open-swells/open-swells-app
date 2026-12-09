@@ -22,6 +22,14 @@ var FirebaseAuthJS []byte
 //go:embed theme.css
 var ThemeCSS []byte
 
+// PagesCSS is the purged Tailwind stylesheet for the server-rendered pages
+// (landing, spot, buoy, beach), built from the templates by
+// `npm --prefix web/frontend run build:pages`. It replaces the Tailwind Play
+// CDN, which compiled the same CSS in every visitor's browser.
+//
+//go:embed pages.css
+var PagesCSS []byte
+
 // UnitsJS is the shared imperial/metric display-unit toggle and converters
 // every page loads before its own scripts.
 //

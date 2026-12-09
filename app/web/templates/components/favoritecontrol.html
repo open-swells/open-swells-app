@@ -153,7 +153,19 @@
             });
         }
 
-        initAuth().catch(error => console.error(error));
+        // Firebase (~250KB) loads only when there are signs of a signed-in
+        // session: firebase-auth.js keeps a marker, and a mobile redirect
+        // sign-in leaves a return path. Everyone else saves to the device
+        // above, merged into the account at their next sign-in.
+        function sessionLikely() {
+            try {
+                return localStorage.getItem('open-swells-signed-in') === '1' ||
+                    sessionStorage.getItem('open-swells-auth-return') !== null;
+            } catch (error) {
+                return false;
+            }
+        }
+        if (sessionLikely()) initAuth().catch(error => console.error(error));
     });
 </script>
 {{end}}

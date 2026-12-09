@@ -2,6 +2,7 @@ import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount }
 import { enhanceSummary, type EnhancedSummaryHandle } from '../lib/outlookCharts';
 import { appStore, buildSearchDirectory } from '../store/appStore';
 import { navigate, route } from '../store/router';
+import { foldText } from '../lib/search';
 import { OptionsMenu } from './OptionsMenu';
 import { ViewSwitch } from './ViewSwitch';
 import type { ForecastModelInfo } from '../types';
@@ -37,7 +38,7 @@ export function FavoritesView(props: { active: boolean }) {
 
   const searchMatches = createMemo(() => {
     if (!appStore.catalogLoaded()) return [];
-    const q = searchQuery().trim().toLowerCase();
+    const q = foldText(searchQuery().trim());
     const terms = q.split(/\s+/).filter(Boolean);
     return directory()
       .filter((item) => terms.every((term) => item.key.includes(term)))

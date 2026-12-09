@@ -4,11 +4,7 @@
     <head>
         <title>{{.ZoneName}} — OpenSwells</title>
         {{template "analytics"}}
-        <script src="https://cdn.tailwindcss.com"></script>
         <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
-        <script>
-            tailwind.config = { darkMode: 'class', theme: { extend: {} } }
-        </script>
         <link rel="stylesheet" href="{{themecss}}">
         <style>
             .srf-headline {
@@ -58,6 +54,8 @@
             });
         </script>
         {{template "pwameta"}}
+        <!-- Compiled Tailwind (web/frontend/tailwind.pages.config.cjs), last in <head> as the Play CDN injected it -->
+        <link rel="stylesheet" href="{{pagescss}}">
     </head>
 
     <body>

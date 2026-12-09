@@ -895,8 +895,21 @@ func validBuoyID(id string) bool {
 // caches fetch it anew whenever it changes.
 var themeCSSURL = fmt.Sprintf("/assets/theme.css?v=%x", sha256.Sum256(webstatic.ThemeCSS))[:len("/assets/theme.css?v=")+12]
 
+// pagesCSSURL is the compiled Tailwind stylesheet's URL, versioned likewise.
+var pagesCSSURL = fmt.Sprintf("/assets/pages.css?v=%x", sha256.Sum256(webstatic.PagesCSS))[:len("/assets/pages.css?v=")+12]
+
 // unitsJSURL is versioned the same way as the theme stylesheet.
 var unitsJSURL = fmt.Sprintf("/assets/units.js?v=%x", sha256.Sum256(webstatic.UnitsJS))[:len("/assets/units.js?v=")+12]
+
+// versionedAssetCacheControl caches an embedded asset for good when it is
+// asked for by its current versioned URL (the version is its content hash),
+// and briefly otherwise: a bare or stale URL may change on the next deploy.
+func versionedAssetCacheControl(rawQuery, currentURL string) string {
+	if rawQuery != "" && strings.HasSuffix(currentURL, "?"+rawQuery) {
+		return "public, max-age=31536000, immutable"
+	}
+	return "public, max-age=3600"
+}
 
 func loadTemplates(templateDir string) *template.Template {
 	tmpl := template.New("").Funcs(template.FuncMap{
@@ -918,6 +931,9 @@ func loadTemplates(templateDir string) *template.Template {
 		// content so a deploy never pairs new markup with a cached
 		// stylesheet that lacks its rules
 		"themecss": func() string { return themeCSSURL },
+		// pagescss is the compiled Tailwind stylesheet's URL, versioned
+		// the same way
+		"pagescss": func() string { return pagesCSSURL },
 		// unitsjs is the display-units script's URL, versioned likewise
 		"unitsjs": func() string { return unitsJSURL },
 		// pwajs is the service worker / install prompt script's URL
@@ -1374,6 +1390,10 @@ func run() {
 		c.Header("Cache-Control", "public, max-age=3600")
 		c.Data(http.StatusOK, "text/css; charset=utf-8", webstatic.ThemeCSS)
 	})
+	router.GET("/assets/pages.css", staticLimiter.middleware(clientIPKey), func(c *gin.Context) {
+		c.Header("Cache-Control", versionedAssetCacheControl(c.Request.URL.RawQuery, pagesCSSURL))
+		c.Data(http.StatusOK, "text/css; charset=utf-8", webstatic.PagesCSS)
+	})
 	router.GET("/assets/units.js", staticLimiter.middleware(clientIPKey), func(c *gin.Context) {
 		c.Header("Cache-Control", "public, max-age=3600")
 		c.Data(http.StatusOK, "application/javascript; charset=utf-8", webstatic.UnitsJS)
@@ -1405,6 +1425,7 @@ func run() {
 	router.GET("/surf-spots/:slug", expensiveConcurrency, spotPageHandler(tmpl, forecastDir, surfZoneStore, siteURL))
 	router.GET("/surf-spots/:slug/card.jpg", expensiveConcurrency, spotCardHandler(forecastDir))
 	router.GET("/surf-spots/:slug/heatmap.png", expensiveConcurrency, spotHeatmapHandler(forecastDir))
+	router.GET("/surf-spots/:slug/exposure.png", staticLimiter.middleware(clientIPKey), spotExposureMapHandler())
 	regionPages := regionHandler(tmpl, forecastDir, siteURL, regionTree)
 	router.GET(regionIndexPath, expensiveConcurrency, regionPages)
 	router.GET(regionIndexPath+"/*path", expensiveConcurrency, regionPages)

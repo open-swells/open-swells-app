@@ -1,4 +1,5 @@
 import { createForecastBundles } from "./forecastBundle";
+import { initialMapView, mapSearch, parseMapUrl, storeView } from "./mapState";
 
 export function createMapEngine(opts) {
   const maplibregl = window.maplibregl;
@@ -30,12 +31,18 @@ export function createMapEngine(opts) {
       ...Array.from({ length: 88 }, (_, i) => 123 + i * 3),
   ];
 
+  // Open on a linked view (?lat=&lng=&z=), else where this viewer last
+  // left the map, else Southern California. A linked hour (?t=) is applied
+  // once the run's hours are known (fetchMetadata).
+  const startView = initialMapView(window.location.search);
+  let linkedTime = parseMapUrl(window.location.search).time;
+
   // Initialize MapLibre map
   const map = new maplibregl.Map({
       container: opts.container,
-      center: [-119.069824, 33.101608], // Note: MapLibre uses [lng, lat] order
+      center: [startView.lng, startView.lat], // Note: MapLibre uses [lng, lat] order
       style: 'https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json',
-      zoom: 3
+      zoom: startView.zoom
   });
 
   const playButton = document.getElementById('playButton');
@@ -1424,9 +1431,25 @@ export function createMapEngine(opts) {
               timeSlider.value = currentIndex;
           }
 
+          // A linked hour (?t=) opens there, if this run has it.
+          let appliedLinkedTime = false;
+          if (preserveHour === null && linkedTime) {
+              const linkedHour = (linkedTime.getTime() - forecastStartTime.getTime()) / 3600e3;
+              linkedTime = null;
+              if (linkedHour >= 0 && linkedHour <= lastForecastHour) {
+                  let bestIdx = 0;
+                  for (let i = 1; i < forecastHours.length; i++) {
+                      if (Math.abs(forecastHours[i] - linkedHour) < Math.abs(forecastHours[bestIdx] - linkedHour)) bestIdx = i;
+                  }
+                  currentIndex = bestIdx;
+                  timeSlider.value = bestIdx;
+                  appliedLinkedTime = true;
+              }
+          }
+
           // Open on the present rather than the start of the run,
           // which is several hours old by the time it publishes.
-          if (preserveHour === null && currentIndex === 0) {
+          if (preserveHour === null && !appliedLinkedTime && currentIndex === 0) {
               const nowIndex = currentTimeIndex();
               if (nowIndex > 0) {
                   currentIndex = nowIndex;
@@ -1506,6 +1529,7 @@ export function createMapEngine(opts) {
       if (next.id === activeModel.id) return;
       const prevHour = forecastHours[currentIndex] || 0;
       activeModel = next;
+      viewTouched = true;
 
       const url = new URL(window.location.href);
       if (next.id !== 'noaa') url.searchParams.set('model', next.id);
@@ -1729,6 +1753,7 @@ export function createMapEngine(opts) {
       currentIndex = index;
       const hours = forecastHours[index];
       updateTimeDisplay(hours);
+      if (!isPlaying) scheduleUrlSync();
 
       const token = ++updateToken;
       const wantHeatmap = wantsHeatmap();
@@ -1819,6 +1844,56 @@ export function createMapEngine(opts) {
       isPlaying = false;
       trimDecodedFrames();
       syncPlayButton();
+      viewTouched = true;
+      scheduleUrlSync();
+  }
+
+  // --- Linkable view ------------------------------------------------------
+  // The address bar follows the view (?lat=&lng=&z=), the hour when it is
+  // off "now" (?t=) and the model, so a reload or a copied URL opens the
+  // same map; the last view is also remembered for the next visit.
+  function viewTime() {
+      if (!forecastStartTime) return linkedTime;
+      if (currentIndex === currentTimeIndex()) return null;
+      const hours = forecastHours[currentIndex];
+      return Number.isFinite(hours) ? new Date(forecastStartTime.getTime() + hours * 3600e3) : null;
+  }
+  function currentView() {
+      const c = map.getCenter();
+      return { lat: c.lat, lng: c.lng, zoom: map.getZoom() };
+  }
+  let urlSyncTimer = 0;
+  let viewTouched = parseMapUrl(window.location.search).view !== null;
+  function syncUrl() {
+      urlSyncTimer = 0;
+      // Only while the map is the page (not under Favorites), and only
+      // once the view or hour has moved from what the page opened on.
+      if (!mapActive || window.location.pathname !== '/map' || !viewTouched) return;
+      const search = mapSearch(window.location.search, currentView(), viewTime(), activeModel.id);
+      if (search !== window.location.search) {
+          history.replaceState(history.state, '', window.location.pathname + search + window.location.hash);
+      }
+  }
+  function scheduleUrlSync() {
+      clearTimeout(urlSyncTimer);
+      urlSyncTimer = setTimeout(syncUrl, 250);
+  }
+  map.on('moveend', () => {
+      const view = currentView();
+      // MapLibre also reports the opening view as a move; that isn't one.
+      const moved = Math.abs(view.lat - startView.lat) > 1e-6 || Math.abs(view.lng - startView.lng) > 1e-6 || Math.abs(view.zoom - startView.zoom) > 1e-3;
+      if (!moved && !viewTouched) return;
+      viewTouched = true;
+      storeView(view);
+      scheduleUrlSync();
+  });
+  function shareUrl() {
+      const params = new URLSearchParams(window.location.search);
+      // The shared link is the view itself, not the spot it may have
+      // opened on (which would fly the recipient back to it).
+      params.delete('spot');
+      params.delete('buoy');
+      return `${window.location.origin}/map${mapSearch(`?${params}`, currentView(), viewTime(), activeModel.id)}`;
   }
 
   function syncPlayButton() {
@@ -1865,6 +1940,7 @@ export function createMapEngine(opts) {
   // Keyboard (arrow keys step one published hour).
   timeSlider.addEventListener('input', (event) => {
       const index = parseInt(event.target.value, 10);
+      viewTouched = true;
       updateMap(index);
       stopPlayback();
   });
@@ -1897,6 +1973,7 @@ export function createMapEngine(opts) {
   function scrubTo(clientX) {
       const index = indexAtClientX(clientX);
       if (index === currentIndex && Number(timeSlider.value) === index) return;
+      viewTouched = true;
       timeSlider.value = index;
       currentIndex = index;
       updateTimeDisplay(forecastHours[index]); // move the playhead now
@@ -2458,7 +2535,9 @@ export function createMapEngine(opts) {
       refreshFavoriteMapMarkers();
     },
     focusMatch,
+    shareUrl,
     destroy() {
+      clearTimeout(urlSyncTimer);
       favObserver.disconnect();
       stopPlayback();
       map.remove();

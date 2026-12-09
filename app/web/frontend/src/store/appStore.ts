@@ -10,6 +10,7 @@ import type {
   UnitSystem,
 } from '../types';
 import { navigate } from './router';
+import { foldText } from '../lib/search';
 import {
   GUEST_FAVORITES_KEY,
   forgetGuestFavorites,
@@ -80,7 +81,7 @@ export function buildSearchDirectory(buoyList: BuoyItem[], spotList: SpotItem[])
       meta: b.stationId,
       longitude: b.longitude,
       latitude: b.latitude,
-      key: `${b.name} ${b.stationId} ${b.location || ''}`.toLowerCase(),
+      key: foldText(`${b.name} ${b.stationId} ${b.location || ''}`),
     })),
     ...spotList.map((s) => {
       const meta = s.region || 'SURF SPOT';
@@ -91,7 +92,7 @@ export function buildSearchDirectory(buoyList: BuoyItem[], spotList: SpotItem[])
         meta,
         longitude: s.lon,
         latitude: s.lat,
-        key: `${s.name} ${meta} ${s.id}`.toLowerCase(),
+        key: foldText(`${s.name} ${meta} ${s.id}`),
       };
     }),
   ];
