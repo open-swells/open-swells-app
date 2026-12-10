@@ -281,7 +281,7 @@
                     <iframe data-wb-preview src="/embed/spot/{{.ExampleSpotID}}" title="{{.ExampleSpotName}} surf forecast" width="100%" height="220" style="border:0;max-width:460px"></iframe>
                 </div>
 
-                <textarea class="code-box" rows="3" readonly aria-label="Embed HTML snippet" data-wb-code></textarea>
+                <textarea class="code-box" rows="4" readonly aria-label="Embed HTML snippet" data-wb-code></textarea>
                 <div class="btn-row">
                     <button type="button" class="button" data-wb-copy>Copy embed code</button>
                     <a data-wb-open href="/surf-spots/{{.ExampleSpotID}}">View full spot page →</a>
@@ -456,6 +456,10 @@
                 resultsEl.hidden = false;
             }
 
+            function escHTML(v) {
+                return String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+            }
+
             function update() {
                 const params = new URLSearchParams();
                 if (themeSel.value !== 'dark') params.set('theme', themeSel.value);
@@ -470,8 +474,12 @@
                 previewFrame.height = String(height);
                 previewFrame.title = spotName + ' surf forecast';
                 openLink.href = '/surf-spots/' + encodeURIComponent(spotID);
-                const escTitle = spotName.replace(/"/g, '&quot;') + ' surf forecast';
-                codeEl.value = `<iframe src="${fullSrc}" title="${escTitle}" width="100%" height="${height}" style="border:0;max-width:460px" loading="lazy"></iframe>`;
+                // The visible link keeps visitors one click from the spot's canonical
+                // forecast page when the iframe is blocked or fails to load.
+                const pageURL = siteURL + '/surf-spots/' + encodeURIComponent(spotID);
+                const escName = escHTML(spotName);
+                codeEl.value = `<iframe src="${escHTML(fullSrc)}" title="${escName} surf forecast" width="100%" height="${height}" style="border:0;max-width:460px" loading="lazy"></iframe>\n`
+                    + `<p style="margin:4px 0 0;max-width:460px;font-size:13px"><a href="${escHTML(pageURL)}">Full ${escName} forecast on OpenSwells</a></p>`;
             }
 
             searchInput.addEventListener('focus', () => { loadSpots(); renderResults(); });

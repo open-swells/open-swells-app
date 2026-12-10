@@ -212,7 +212,7 @@
             <p>{{if .Region}}{{.Region}} &middot; {{end}}Latitude {{printf "%.6f" .Latitude}}, longitude {{printf "%.6f" .Longitude}}</p>
             <p><a href="/map?spot={{.SwellReport.StationId}}{{.ModelAmpQuery}}" target="_top">View {{.SpotName}} on the interactive surf forecast map</a></p>
         </section>
-        <details class="spot-embed" data-spot-embed data-embed-base="{{.SiteURL}}/embed/spot/{{.SwellReport.StationId}}" data-spot-name="{{.SpotName}}">
+        <details class="spot-embed" data-spot-embed data-embed-base="{{.SiteURL}}/embed/spot/{{.SwellReport.StationId}}" data-spot-url="{{.SEO.Canonical}}" data-spot-name="{{.SpotName}}">
             <summary>
                 <span>Embed this forecast</span>
                 <svg class="chev" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
@@ -233,7 +233,7 @@
                         </select>
                     </label>
                 </div>
-                <textarea class="spot-embed-code" rows="3" readonly aria-label="Embed HTML code" data-embed-code></textarea>
+                <textarea class="spot-embed-code" rows="4" readonly aria-label="Embed HTML code" data-embed-code></textarea>
                 <div class="spot-embed-actions">
                     <button type="button" class="page-header-action page-open-button" data-embed-copy>Copy embed code</button>
                     <a href="/developers" target="_top">Widget builder &amp; public API docs →</a>
@@ -246,6 +246,8 @@
             if (!root) return;
             const base = root.getAttribute('data-embed-base');
             const name = root.getAttribute('data-spot-name') || 'Surf';
+            const pageURL = root.getAttribute('data-spot-url');
+            const escHTML = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
             const themeSel = root.querySelector('[data-embed-theme]');
             const unitsSel = root.querySelector('[data-embed-units]');
             const codeEl = root.querySelector('[data-embed-code]');
@@ -256,8 +258,10 @@
                 if (unitsSel.value !== 'ft') params.set('units', unitsSel.value);
                 const qs = params.toString();
                 const src = base + (qs ? '?' + qs : '');
-                const escTitle = name.replace(/"/g, '&quot;') + ' surf forecast';
-                codeEl.value = `<iframe src="${src}" title="${escTitle}" width="100%" height="220" style="border:0;max-width:460px" loading="lazy"></iframe>`;
+                const escName = escHTML(name);
+                // Visible fallback link to the canonical forecast page, for when the iframe can't load.
+                codeEl.value = `<iframe src="${escHTML(src)}" title="${escName} surf forecast" width="100%" height="220" style="border:0;max-width:460px" loading="lazy"></iframe>\n`
+                    + `<p style="margin:4px 0 0;max-width:460px;font-size:13px"><a href="${escHTML(pageURL)}">Full ${escName} forecast on OpenSwells</a></p>`;
             }
             themeSel.addEventListener('change', update);
             unitsSel.addEventListener('change', update);
