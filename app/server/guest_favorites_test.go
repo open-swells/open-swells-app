@@ -153,3 +153,287 @@ func TestMergeUserFavoritesStopsAtLimit(t *testing.T) {
 		t.Errorf("saved %d spots, want %d", len(spots), maxFavoritesPerUser)
 	}
 }
+
+func TestGuestSummaryRespectsCustomOrder(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	withGuestFixtures(t)
+	tmpl := loadTemplates(filepath.Join("..", "web", "templates"))
+	r := gin.New()
+	r.GET("/forecast-summary/guest", guestSummaryHandler(tmpl, NewCache(time.Hour), t.TempDir()))
+
+	resp := httptest.NewRecorder()
+	url := "/forecast-summary/guest?spots=ocean-beach,steamer-lane&order=spot:steamer-lane,spot:ocean-beach&detailed=1"
+	r.ServeHTTP(resp, httptest.NewRequest(http.MethodGet, url, nil))
+	if resp.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200: %s", resp.Code, resp.Body.String())
+	}
+	body := resp.Body.String()
+	idxSteamer := strings.Index(body, `data-favorite-id="steamer-lane"`)
+	idxOcean := strings.Index(body, `data-favorite-id="ocean-beach"`)
+	if idxSteamer == -1 || idxOcean == -1 {
+		t.Fatalf("missing data-favorite-id attributes in summary: steamer=%d ocean=%d", idxSteamer, idxOcean)
+	}
+	if idxSteamer >= idxOcean {
+		t.Errorf("expected steamer-lane before ocean-beach, got indices %d and %d", idxSteamer, idxOcean)
+	}
+
+	resp = httptest.NewRecorder()
+	r.ServeHTTP(resp, httptest.NewRequest(http.MethodGet, "/forecast-summary/guest?order="+strings.Repeat("a", maxGuestIDsParam*2+1), nil))
+	if resp.Code != http.StatusRequestURITooLong {
+		t.Errorf("oversized order status = %d, want %d", resp.Code, http.StatusRequestURITooLong)
+	}
+}
+
+func TestReorderFavoritesHandlerAndAppend(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	withGuestFixtures(t)
+	db := openDatabase(filepath.Join(t.TempDir(), "favorites.db"))
+	t.Cleanup(func() { db.Close() })
+
+	if err := insertUserBuoy(db, "user-1", "46026"); err != nil {
+		t.Fatal(err)
+	}
+	if err := insertUserBuoy(db, "user-1", "46221"); err != nil {
+		t.Fatal(err)
+	}
+	if err := insertUserSpot(db, "user-1", "ocean-beach"); err != nil {
+		t.Fatal(err)
+	}
+	if err := insertUserSpot(db, "user-1", "steamer-lane"); err != nil {
+		t.Fatal(err)
+	}
+
+	r := gin.New()
+	r.PUT("/api/favorites/order", func(c *gin.Context) { c.Set("uid", "user-1") }, reorderFavoritesHandler(db))
+
+	// Interleave spots and buoys, include duplicates and unowned/invalid entries,
+	// and omit one owned buoy (46026) to verify partial payloads preserve omitted items.
+	body := `{"order":["spot:steamer-lane","buoy:99999","buoy:46221","spot:steamer-lane","bad","spot:ocean-beach"]}`
+	resp := httptest.NewRecorder()
+	r.ServeHTTP(resp, httptest.NewRequest(http.MethodPut, "/api/favorites/order", strings.NewReader(body)))
+	if resp.Code != http.StatusOK {
+		t.Fatalf("status = %d: %s", resp.Code, resp.Body.String())
+	}
+
+	var got struct {
+		Buoys []string `json:"buoys"`
+		Spots []string `json:"spots"`
+		Order []string `json:"order"`
+	}
+	if err := json.Unmarshal(resp.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	wantOrder := []string{"spot:steamer-lane", "buoy:46221", "spot:ocean-beach", "buoy:46026"}
+	if !reflect.DeepEqual(got.Order, wantOrder) {
+		t.Errorf("order = %v, want %v", got.Order, wantOrder)
+	}
+	if want := []string{"46221", "46026"}; !reflect.DeepEqual(got.Buoys, want) {
+		t.Errorf("buoys = %v, want %v", got.Buoys, want)
+	}
+	if want := []string{"steamer-lane", "ocean-beach"}; !reflect.DeepEqual(got.Spots, want) {
+		t.Errorf("spots = %v, want %v", got.Spots, want)
+	}
+
+	// Reject empty/null order payloads so they cannot flip a default account into custom order.
+	resp = httptest.NewRecorder()
+	r.ServeHTTP(resp, httptest.NewRequest(http.MethodPut, "/api/favorites/order", strings.NewReader(`{"order":[]}`)))
+	if resp.Code != http.StatusBadRequest {
+		t.Errorf("empty order status = %d, want 400", resp.Code)
+	}
+
+	// Adding a new favorite after custom ordering appends at the end.
+	if err := insertUserSpot(db, "user-1", "new-spot"); err != nil {
+		t.Fatal(err)
+	}
+	_, _, afterAdd, err := getFavoritesForUser(db, "user-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantAfterAdd := append(append([]string{}, wantOrder...), "spot:new-spot")
+	if !reflect.DeepEqual(afterAdd, wantAfterAdd) {
+		t.Errorf("order after add = %v, want %v", afterAdd, wantAfterAdd)
+	}
+}
+
+func TestMergeFavoritesOrderingEdgeCases(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	withGuestFixtures(t)
+
+	newServer := func(t *testing.T, uid string) (*gin.Engine, *httptest.ResponseRecorder, func(string) []string, func() []string) {
+		t.Helper()
+		db := openDatabase(filepath.Join(t.TempDir(), "favorites.db"))
+		t.Cleanup(func() { db.Close() })
+		r := gin.New()
+		r.POST("/api/favorites", func(c *gin.Context) { c.Set("uid", uid) }, mergeFavoritesHandler(db))
+		r.PUT("/api/favorites/order", func(c *gin.Context) { c.Set("uid", uid) }, reorderFavoritesHandler(db))
+		post := func(body string) []string {
+			w := httptest.NewRecorder()
+			r.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/api/favorites", strings.NewReader(body)))
+			if w.Code != http.StatusOK {
+				t.Fatalf("POST /api/favorites status = %d: %s", w.Code, w.Body.String())
+			}
+			var resp struct {
+				Order []string `json:"order"`
+			}
+			if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
+				t.Fatal(err)
+			}
+			return resp.Order
+		}
+		getOrder := func() []string {
+			_, _, order, err := getFavoritesForUser(db, uid)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return order
+		}
+		return r, httptest.NewRecorder(), post, getOrder
+	}
+
+	t.Run("empty account adopts guest custom order", func(t *testing.T) {
+		_, _, post, _ := newServer(t, "u1")
+		got := post(`{"buoys":["46026","46221"],"spots":["ocean-beach","steamer-lane"],"order":["spot:steamer-lane","buoy:46221","spot:ocean-beach","buoy:46026"],"customOrder":true}`)
+		want := []string{"spot:steamer-lane", "buoy:46221", "spot:ocean-beach", "buoy:46026"}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("got %v, want %v", got, want)
+		}
+	})
+
+	t.Run("account without custom order adopts guest custom order and preserves account-only items", func(t *testing.T) {
+		db := openDatabase(filepath.Join(t.TempDir(), "favorites.db"))
+		t.Cleanup(func() { db.Close() })
+		// Existing account has default order (position IS NULL): buoy 46026, spot ocean-beach
+		if err := insertUserBuoy(db, "u2", "46026"); err != nil {
+			t.Fatal(err)
+		}
+		if err := insertUserSpot(db, "u2", "ocean-beach"); err != nil {
+			t.Fatal(err)
+		}
+		r := gin.New()
+		r.POST("/api/favorites", func(c *gin.Context) { c.Set("uid", "u2") }, mergeFavoritesHandler(db))
+
+		// Guest explicitly reordered steamer-lane above 46026
+		body := `{"buoys":["46026"],"spots":["steamer-lane"],"order":["spot:steamer-lane","buoy:46026"],"customOrder":true}`
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/api/favorites", strings.NewReader(body)))
+		if w.Code != http.StatusOK {
+			t.Fatalf("status = %d: %s", w.Code, w.Body.String())
+		}
+		var resp struct {
+			Order []string `json:"order"`
+		}
+		if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
+			t.Fatal(err)
+		}
+		want := []string{"spot:steamer-lane", "buoy:46026", "spot:ocean-beach"}
+		if !reflect.DeepEqual(resp.Order, want) {
+			t.Errorf("got %v, want %v", resp.Order, want)
+		}
+	})
+
+	t.Run("account with custom order is not clobbered by conflicting guest custom order", func(t *testing.T) {
+		db := openDatabase(filepath.Join(t.TempDir(), "favorites.db"))
+		t.Cleanup(func() { db.Close() })
+		if err := insertUserBuoy(db, "u3", "46026"); err != nil {
+			t.Fatal(err)
+		}
+		if err := insertUserSpot(db, "u3", "ocean-beach"); err != nil {
+			t.Fatal(err)
+		}
+		// Account explicitly sets ocean-beach before 46026
+		if _, _, _, err := reorderUserFavorites(db, "u3", []string{"spot:ocean-beach", "buoy:46026"}); err != nil {
+			t.Fatal(err)
+		}
+
+		r := gin.New()
+		r.POST("/api/favorites", func(c *gin.Context) { c.Set("uid", "u3") }, mergeFavoritesHandler(db))
+
+		// Guest has conflicting order (46026 before ocean-beach) plus two new items in custom order
+		body := `{"buoys":["46026","46221"],"spots":["ocean-beach","steamer-lane"],"order":["buoy:46026","spot:steamer-lane","spot:ocean-beach","buoy:46221"],"customOrder":true}`
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/api/favorites", strings.NewReader(body)))
+		if w.Code != http.StatusOK {
+			t.Fatalf("status = %d: %s", w.Code, w.Body.String())
+		}
+		var resp struct {
+			Order []string `json:"order"`
+		}
+		if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
+			t.Fatal(err)
+		}
+		// Account order wins for existing items; new guest items appended in guest custom order
+		want := []string{"spot:ocean-beach", "buoy:46026", "spot:steamer-lane", "buoy:46221"}
+		if !reflect.DeepEqual(resp.Order, want) {
+			t.Errorf("got %v, want %v", resp.Order, want)
+		}
+	})
+
+	t.Run("account with custom order is not clobbered by non-custom guest favorites", func(t *testing.T) {
+		db := openDatabase(filepath.Join(t.TempDir(), "favorites.db"))
+		t.Cleanup(func() { db.Close() })
+		if err := insertUserBuoy(db, "u4", "46026"); err != nil {
+			t.Fatal(err)
+		}
+		if err := insertUserSpot(db, "u4", "ocean-beach"); err != nil {
+			t.Fatal(err)
+		}
+		if _, _, _, err := reorderUserFavorites(db, "u4", []string{"spot:ocean-beach", "buoy:46026"}); err != nil {
+			t.Fatal(err)
+		}
+
+		r := gin.New()
+		r.POST("/api/favorites", func(c *gin.Context) { c.Set("uid", "u4") }, mergeFavoritesHandler(db))
+
+		body := `{"buoys":["46026","46221"],"spots":["steamer-lane"],"customOrder":false}`
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/api/favorites", strings.NewReader(body)))
+		if w.Code != http.StatusOK {
+			t.Fatalf("status = %d: %s", w.Code, w.Body.String())
+		}
+		var resp struct {
+			Order []string `json:"order"`
+		}
+		if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
+			t.Fatal(err)
+		}
+		want := []string{"spot:ocean-beach", "buoy:46026", "buoy:46221", "spot:steamer-lane"}
+		if !reflect.DeepEqual(resp.Order, want) {
+			t.Errorf("got %v, want %v", resp.Order, want)
+		}
+	})
+
+	t.Run("limit cap during merge prioritizes guest custom order", func(t *testing.T) {
+		db := openDatabase(filepath.Join(t.TempDir(), "favorites.db"))
+		t.Cleanup(func() { db.Close() })
+		for i := 0; i < maxFavoritesPerUser-1; i++ {
+			if err := insertUserBuoy(db, "u5", fmt.Sprintf("B%03d", i)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		// Only 1 slot remains; guest puts spot:steamer-lane ahead of buoy:46221.
+		items := []favoriteKey{
+			{Kind: "spot", ID: "steamer-lane"},
+			{Kind: "buoy", ID: "46221"},
+		}
+		overflow, err := mergeUserFavoritesOrdered(db, "u5", items, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if want := []favoriteKey{{Kind: "buoy", ID: "46221"}}; !reflect.DeepEqual(overflow, want) {
+			t.Errorf("overflow = %v, want %v", overflow, want)
+		}
+		_, spots, order, err := getFavoritesForUser(db, "u5")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(order) != maxFavoritesPerUser {
+			t.Fatalf("len(order) = %d, want %d", len(order), maxFavoritesPerUser)
+		}
+		if !reflect.DeepEqual(spots, []string{"steamer-lane"}) {
+			t.Errorf("spots = %v, want [steamer-lane] (highest priority guest item)", spots)
+		}
+		if order[0] != "spot:steamer-lane" {
+			t.Errorf("order[0] = %q, want spot:steamer-lane", order[0])
+		}
+	})
+}

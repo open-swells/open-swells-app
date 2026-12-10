@@ -547,10 +547,17 @@ func viewerLocation(name string) *time.Location {
 	return loc
 }
 
+// FavoriteSummaryItem is one row in the unified favorites summary list.
+type FavoriteSummaryItem struct {
+	Buoy *BuoyWithSummary
+	Spot *SpotFavorite
+}
+
 // ForecastSummaryPage is the data for the "forecastsummary" template.
 type ForecastSummaryPage struct {
 	Buoys    []BuoyWithSummary
 	Spots    []SpotFavorite
+	Items    []FavoriteSummaryItem
 	Detailed bool
 	// ModelQuery is "?model=<id>" for spot links, or "" for the default model.
 	ModelQuery string
@@ -560,8 +567,77 @@ type ForecastSummaryPage struct {
 	SpotDayQuery string
 }
 
+// OrderedItems returns the favorites in display order, falling back to buoys
+// followed by spots when Items was not explicitly populated.
+func (p ForecastSummaryPage) OrderedItems() []FavoriteSummaryItem {
+	if len(p.Items) > 0 {
+		return p.Items
+	}
+	items := make([]FavoriteSummaryItem, 0, len(p.Buoys)+len(p.Spots))
+	for i := range p.Buoys {
+		items = append(items, FavoriteSummaryItem{Buoy: &p.Buoys[i]})
+	}
+	for i := range p.Spots {
+		items = append(items, FavoriteSummaryItem{Spot: &p.Spots[i]})
+	}
+	return items
+}
+
 func newForecastSummaryPage(buoys []BuoyWithSummary, spots []SpotFavorite, detailed bool, modelID string) ForecastSummaryPage {
-	page := ForecastSummaryPage{Buoys: buoys, Spots: spots, Detailed: detailed, ModelQuery: modelQuery(modelID), SpotDayQuery: "?day="}
+	return newOrderedForecastSummaryPage(buoys, spots, nil, detailed, modelID)
+}
+
+func newOrderedForecastSummaryPage(buoys []BuoyWithSummary, spots []SpotFavorite, order []favoriteKey, detailed bool, modelID string) ForecastSummaryPage {
+	items := make([]FavoriteSummaryItem, 0, len(buoys)+len(spots))
+	if len(order) == 0 {
+		for i := range buoys {
+			items = append(items, FavoriteSummaryItem{Buoy: &buoys[i]})
+		}
+		for i := range spots {
+			items = append(items, FavoriteSummaryItem{Spot: &spots[i]})
+		}
+	} else {
+		buoyByID := make(map[string]*BuoyWithSummary, len(buoys))
+		for i := range buoys {
+			buoyByID[buoys[i].ID] = &buoys[i]
+		}
+		spotByID := make(map[string]*SpotFavorite, len(spots))
+		for i := range spots {
+			spotByID[spots[i].ID] = &spots[i]
+		}
+		seen := make(map[favoriteKey]bool, len(buoys)+len(spots))
+		for _, k := range order {
+			if seen[k] {
+				continue
+			}
+			if k.Kind == "buoy" {
+				if b, ok := buoyByID[k.ID]; ok {
+					seen[k] = true
+					items = append(items, FavoriteSummaryItem{Buoy: b})
+				}
+			} else if k.Kind == "spot" {
+				if s, ok := spotByID[k.ID]; ok {
+					seen[k] = true
+					items = append(items, FavoriteSummaryItem{Spot: s})
+				}
+			}
+		}
+		for i := range buoys {
+			k := favoriteKey{Kind: "buoy", ID: buoys[i].ID}
+			if !seen[k] {
+				seen[k] = true
+				items = append(items, FavoriteSummaryItem{Buoy: &buoys[i]})
+			}
+		}
+		for i := range spots {
+			k := favoriteKey{Kind: "spot", ID: spots[i].ID}
+			if !seen[k] {
+				seen[k] = true
+				items = append(items, FavoriteSummaryItem{Spot: &spots[i]})
+			}
+		}
+	}
+	page := ForecastSummaryPage{Buoys: buoys, Spots: spots, Items: items, Detailed: detailed, ModelQuery: modelQuery(modelID), SpotDayQuery: "?day="}
 	if page.ModelQuery != "" {
 		page.SpotDayQuery = page.ModelQuery + "&day="
 	}
@@ -572,34 +648,49 @@ func newForecastSummaryPage(buoys []BuoyWithSummary, spots []SpotFavorite, detai
 // model behind the forecasts: the default model's buoy outlooks come from the
 // NOAA bulletins, while other models sample their own grid at the buoy.
 func renderForecastSummary(w http.ResponseWriter, tmpl *template.Template, cache *Cache, uid string, db *sql.DB, forecastDir string, modelID string, detailed bool, loc *time.Location) {
-	buoyIDs, err := getBuoysForUser(db, uid)
+	buoyIDs, spotIDs, orderKeys, err := getFavoriteKeysForUser(db, uid)
 	if err != nil {
-		log.Printf("Failed to get buoys for user: %v", err)
+		log.Printf("Failed to get favorites for user: %v", err)
 		http.Error(w, "failed to load favorites", http.StatusInternalServerError)
 		return
 	}
-	spotIDs, err := getSpotsForUser(db, uid)
-	if err != nil {
-		log.Printf("Failed to get spots for user: %v", err)
-		http.Error(w, "failed to load favorites", http.StatusInternalServerError)
-		return
-	}
-	renderFavoritesSummary(w, tmpl, cache, buoyIDs, spotIDs, forecastDir, modelID, detailed, loc)
+	renderFavoritesSummaryOrdered(w, tmpl, cache, buoyIDs, spotIDs, orderKeys, forecastDir, modelID, detailed, loc)
 }
 
 // renderFavoritesSummary renders the outlook for a list of buoy and spot
 // IDs, from an account (renderForecastSummary) or a signed-out visitor's
 // browser (guestSummaryHandler).
 func renderFavoritesSummary(w http.ResponseWriter, tmpl *template.Template, cache *Cache, buoyIDs, spotIDs []string, forecastDir string, modelID string, detailed bool, loc *time.Location) {
+	renderFavoritesSummaryOrdered(w, tmpl, cache, buoyIDs, spotIDs, nil, forecastDir, modelID, detailed, loc)
+}
+
+func renderFavoritesSummaryOrdered(w http.ResponseWriter, tmpl *template.Template, cache *Cache, buoyIDs, spotIDs []string, order []favoriteKey, forecastDir string, modelID string, detailed bool, loc *time.Location) {
 	model := resolveModel(modelID)
 	staticDir := modelForecastDir(forecastDir, model.ID)
 	// Bound the work even if an older database predates the write-time cap.
-	if len(buoyIDs) > maxFavoritesPerUser {
-		buoyIDs = buoyIDs[:maxFavoritesPerUser]
-	}
-	remaining := maxFavoritesPerUser - len(buoyIDs)
-	if len(spotIDs) > remaining {
-		spotIDs = spotIDs[:remaining]
+	// When an explicit unified order is present, cap in that order first so
+	// top-ranked spots are not dropped behind lower-ranked buoys.
+	if len(order) > 0 {
+		if len(order) > maxFavoritesPerUser {
+			order = order[:maxFavoritesPerUser]
+		}
+		buoyIDs = make([]string, 0, len(order))
+		spotIDs = make([]string, 0, len(order))
+		for _, k := range order {
+			if k.Kind == "buoy" {
+				buoyIDs = append(buoyIDs, k.ID)
+			} else if k.Kind == "spot" {
+				spotIDs = append(spotIDs, k.ID)
+			}
+		}
+	} else {
+		if len(buoyIDs) > maxFavoritesPerUser {
+			buoyIDs = buoyIDs[:maxFavoritesPerUser]
+		}
+		remaining := maxFavoritesPerUser - len(buoyIDs)
+		if len(spotIDs) > remaining {
+			spotIDs = spotIDs[:remaining]
+		}
 	}
 	spots := make([]SpotFavorite, 0, len(spotIDs))
 	for _, spotID := range spotIDs {
@@ -651,7 +742,7 @@ func renderFavoritesSummary(w http.ResponseWriter, tmpl *template.Template, cach
 	}
 	wg.Wait()
 
-	err := tmpl.ExecuteTemplate(w, "forecastsummary", newForecastSummaryPage(buoys, spots, detailed, model.ID))
+	err := tmpl.ExecuteTemplate(w, "forecastsummary", newOrderedForecastSummaryPage(buoys, spots, order, detailed, model.ID))
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
@@ -689,8 +780,9 @@ func openDatabase(path string) *sql.DB {
 	// Versioned migrations, tracked with PRAGMA user_version. Each entry is
 	// one schema version: entry N upgrades a database at version N to N+1.
 	// To evolve the schema, append a new []string of statements — never edit
-	// an existing entry (released databases already ran it). Version 1 is
-	// mirrored in ops/migrations/001_initial.sql for hand rebuilds.
+	// an existing entry (released databases already ran it). Versions are
+	// mirrored in ops/migrations/ (001_initial.sql, 002_favorite_order.sql)
+	// for hand rebuilds.
 	migrations := [][]string{
 		{ // version 0 -> 1: initial schema
 			`CREATE TABLE IF NOT EXISTS users (
@@ -739,6 +831,10 @@ func openDatabase(path string) *sql.DB {
 				updated_at TEXT NOT NULL
 			)`,
 		},
+		{ // version 1 -> 2: custom ordering for favorites
+			`ALTER TABLE user_buoys ADD COLUMN position INTEGER`,
+			`ALTER TABLE user_spots ADD COLUMN position INTEGER`,
+		},
 	}
 
 	var version int
@@ -749,17 +845,41 @@ func openDatabase(path string) *sql.DB {
 		log.Fatalf("Database schema version %d is newer than this binary understands (%d)", version, len(migrations))
 	}
 	for v := version; v < len(migrations); v++ {
+		tx, err := db.Begin()
+		if err != nil {
+			log.Fatalf("Failed to start migration transaction for version %d: %v", v+1, err)
+		}
 		for _, m := range migrations[v] {
-			if _, err := db.Exec(m); err != nil {
+			if _, err := tx.Exec(m); err != nil {
+				_ = tx.Rollback()
 				log.Fatalf("Failed to migrate schema to version %d: %v", v+1, err)
 			}
 		}
 		// PRAGMA does not support placeholders; v is a loop constant.
-		if _, err := db.Exec(fmt.Sprintf(`PRAGMA user_version = %d`, v+1)); err != nil {
+		if _, err := tx.Exec(fmt.Sprintf(`PRAGMA user_version = %d`, v+1)); err != nil {
+			_ = tx.Rollback()
 			log.Fatalf("Failed to record schema version %d: %v", v+1, err)
+		}
+		if err := tx.Commit(); err != nil {
+			log.Fatalf("Failed to commit schema version %d: %v", v+1, err)
 		}
 	}
 	return db
+}
+
+// maxFavoritePosition returns the highest custom position across a user's
+// buoys and spots. Callers must hold favoriteMu.
+func maxFavoritePosition(db *sql.DB, uid string) (int64, bool, error) {
+	var maxPos sql.NullInt64
+	err := db.QueryRow(`SELECT MAX(position) FROM (
+		SELECT position FROM user_buoys WHERE uid = ?
+		UNION ALL
+		SELECT position FROM user_spots WHERE uid = ?
+	)`, uid, uid).Scan(&maxPos)
+	if err != nil {
+		return 0, false, err
+	}
+	return maxPos.Int64, maxPos.Valid, nil
 }
 
 func insertUserBuoy(db *sql.DB, uid, buoyID string) error {
@@ -785,7 +905,15 @@ func insertUserBuoy(db *sql.DB, uid, buoyID string) error {
 	if _, err := db.Exec(`INSERT OR IGNORE INTO users (uid) VALUES (?)`, uid); err != nil {
 		return err
 	}
-	_, err := db.Exec(`INSERT OR IGNORE INTO user_buoys (uid, station_id) VALUES (?, ?)`, uid, buoyID)
+	maxPos, hasPos, err := maxFavoritePosition(db, uid)
+	if err != nil {
+		return err
+	}
+	if hasPos {
+		_, err = db.Exec(`INSERT OR IGNORE INTO user_buoys (uid, station_id, position) VALUES (?, ?, ?)`, uid, buoyID, maxPos+1)
+		return err
+	}
+	_, err = db.Exec(`INSERT OR IGNORE INTO user_buoys (uid, station_id) VALUES (?, ?)`, uid, buoyID)
 	return err
 }
 
@@ -795,7 +923,7 @@ func deleteUserBuoy(db *sql.DB, uid, buoyID string) error {
 }
 
 func getBuoysForUser(db *sql.DB, uid string) ([]string, error) {
-	rows, err := db.Query(`SELECT station_id FROM user_buoys WHERE uid = ? ORDER BY created_at, station_id`, uid)
+	rows, err := db.Query(`SELECT station_id FROM user_buoys WHERE uid = ? ORDER BY CASE WHEN position IS NULL THEN 1 ELSE 0 END, position ASC, created_at ASC, station_id ASC`, uid)
 	if err != nil {
 		return nil, err
 	}
@@ -835,7 +963,15 @@ func insertUserSpot(db *sql.DB, uid, spotID string) error {
 	if _, err := db.Exec(`INSERT OR IGNORE INTO users (uid) VALUES (?)`, uid); err != nil {
 		return err
 	}
-	_, err := db.Exec(`INSERT OR IGNORE INTO user_spots (uid, spot_id) VALUES (?, ?)`, uid, spotID)
+	maxPos, hasPos, err := maxFavoritePosition(db, uid)
+	if err != nil {
+		return err
+	}
+	if hasPos {
+		_, err = db.Exec(`INSERT OR IGNORE INTO user_spots (uid, spot_id, position) VALUES (?, ?, ?)`, uid, spotID, maxPos+1)
+		return err
+	}
+	_, err = db.Exec(`INSERT OR IGNORE INTO user_spots (uid, spot_id) VALUES (?, ?)`, uid, spotID)
 	return err
 }
 
@@ -845,7 +981,7 @@ func deleteUserSpot(db *sql.DB, uid, spotID string) error {
 }
 
 func getSpotsForUser(db *sql.DB, uid string) ([]string, error) {
-	rows, err := db.Query(`SELECT spot_id FROM user_spots WHERE uid = ? ORDER BY created_at, spot_id`, uid)
+	rows, err := db.Query(`SELECT spot_id FROM user_spots WHERE uid = ? ORDER BY CASE WHEN position IS NULL THEN 1 ELSE 0 END, position ASC, created_at ASC, spot_id ASC`, uid)
 	if err != nil {
 		return nil, err
 	}
@@ -1704,21 +1840,16 @@ func run() {
 	favorites := api.Group("/favorites", requireAuth(), userLimiter.middleware(authenticatedUserKey))
 	favorites.GET("", func(c *gin.Context) {
 		uid := c.GetString("uid")
-		buoys, err := getBuoysForUser(db, uid)
+		buoys, spots, order, err := getFavoritesForUser(db, uid)
 		if err != nil {
-			log.Printf("Failed to get user buoys: %v", err)
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to get user buoys"})
+			log.Printf("Failed to get user favorites: %v", err)
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to get user favorites"})
 			return
 		}
-		spots, err := getSpotsForUser(db, uid)
-		if err != nil {
-			log.Printf("Failed to get user spots: %v", err)
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to get user spots"})
-			return
-		}
-		c.JSON(http.StatusOK, gin.H{"buoys": buoys, "spots": spots})
+		c.JSON(http.StatusOK, gin.H{"buoys": buoys, "spots": spots, "order": order})
 	})
 	favorites.POST("", mergeFavoritesHandler(db))
+	favorites.PUT("/order", reorderFavoritesHandler(db))
 	favorites.POST("/:buoyID", func(c *gin.Context) {
 		buoyID := c.Param("buoyID")
 		if !validBuoyID(buoyID) {
@@ -1734,7 +1865,12 @@ func run() {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to add favorite"})
 			return
 		}
-		c.JSON(http.StatusOK, gin.H{"message": "Favorite added"})
+		buoys, spots, order, err := getFavoritesForUser(db, c.GetString("uid"))
+		if err != nil {
+			c.JSON(http.StatusOK, gin.H{"message": "Favorite added"})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"message": "Favorite added", "buoys": buoys, "spots": spots, "order": order})
 	})
 	favorites.DELETE("/:buoyID", func(c *gin.Context) {
 		if err := deleteUserBuoy(db, c.GetString("uid"), c.Param("buoyID")); err != nil {
@@ -1763,7 +1899,12 @@ func run() {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to add favorite"})
 			return
 		}
-		c.JSON(http.StatusOK, gin.H{"message": "Favorite added"})
+		buoys, spots, order, err := getFavoritesForUser(db, c.GetString("uid"))
+		if err != nil {
+			c.JSON(http.StatusOK, gin.H{"message": "Favorite added"})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"message": "Favorite added", "buoys": buoys, "spots": spots, "order": order})
 	})
 	spotFavorites.DELETE("/:spotID", func(c *gin.Context) {
 		if err := deleteUserSpot(db, c.GetString("uid"), c.Param("spotID")); err != nil {

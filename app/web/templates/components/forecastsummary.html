@@ -78,8 +78,9 @@
     <p class="mt-1 text-[11px] text-[#a6aab2]">Add a buoy or beach to build your forecast list.</p>
 </div>
 {{else}}
-    {{range .Buoys}}{{$id := .ID}}
-    <article class="favorite-row" data-favorite-type="buoy">
+    {{range .OrderedItems}}
+    {{if .Buoy}}{{with .Buoy}}{{$id := .ID}}
+    <article class="favorite-row" data-favorite-type="buoy" data-favorite-id="{{.ID}}">
         <div class="favorite-left">
         <header class="favorite-head">
             <div class="min-w-0">
@@ -127,10 +128,8 @@
             <div class="compact-condition"><span class="stat-label">Current swell</span><span class="text-[9px] font-semibold uppercase" style="color: #3b82f6;">{{$current.WaveHeight}}</span></div>
             {{end}}
     </article>
-    {{end}}
-
-    {{range .Spots}}{{$id := .ID}}
-    <article class="favorite-row" data-favorite-type="spot">
+    {{end}}{{else if .Spot}}{{with .Spot}}{{$id := .ID}}
+    <article class="favorite-row" data-favorite-type="spot" data-favorite-id="{{.ID}}">
         <div class="favorite-left">
         <header class="favorite-head">
             <div class="min-w-0">
@@ -193,6 +192,7 @@
             </section>
             {{end}}
     </article>
+    {{end}}{{end}}
     {{end}}
 {{end}}
 </div>

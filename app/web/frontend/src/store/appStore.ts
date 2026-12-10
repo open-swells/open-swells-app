@@ -14,12 +14,16 @@ import { track } from '../lib/track';
 import { foldText } from '../lib/search';
 import {
   GUEST_FAVORITES_KEY,
+  favoriteKey,
   forgetGuestFavorites,
   guestFavoriteCount,
   guestSummaryQuery,
+  normalizeFavoriteOrder,
   readGuestFavorites,
   withGuestFavorite,
+  withGuestFavoriteOrder,
   writeGuestFavorites,
+  type FavoriteKey,
   type FavoriteKind,
 } from '../lib/guestFavorites';
 
@@ -102,7 +106,16 @@ export function buildSearchDirectory(buoyList: BuoyItem[], spotList: SpotItem[])
 // --- Shared Favorites ---
 const [userBuoys, setUserBuoys] = createSignal<string[]>([]);
 const [userSpots, setUserSpots] = createSignal<string[]>([]);
+const [userFavoriteOrder, setUserFavoriteOrder] = createSignal<FavoriteKey[]>([]);
 const [favoritesLoaded, setFavoritesLoaded] = createSignal(false);
+
+function setFavoritesState(buoys: string[], spots: string[], order?: readonly string[]) {
+  batch(() => {
+    setUserBuoys(buoys);
+    setUserSpots(spots);
+    setUserFavoriteOrder(normalizeFavoriteOrder(order, buoys, spots));
+  });
+}
 
 // Cached server-rendered detailed favorites HTML so Map <-> Favorites is instant
 // --- Forecast model (drives spot outlooks on Favorites) ---
@@ -143,10 +156,13 @@ const [summaryVersion, setSummaryVersion] = createSignal(0);
 
 let summaryInFlight: Promise<void> | null = null;
 let summaryToken = 0;
-// Bumped whenever the saved list changes, so a summary request started for
-// an older list is not reused for the new one.
+// Bumped whenever the saved list changes, so a summary or favorites request
+// started for an older list is not reused for the new one.
 let favoritesGen = 0;
 let inFlightGen = -1;
+// Bumped on every auth transition so in-flight requests from a previous
+// session/account never overwrite the current account or guest state.
+let sessionGen = 0;
 function markFavoritesChanged() {
   favoritesGen++;
   setSummaryDirty(true);
@@ -163,8 +179,7 @@ const isGuest = () => !user() || !authEnabled();
 
 function loadGuestFavorites() {
   const favs = readGuestFavorites();
-  setUserBuoys(favs.buoys);
-  setUserSpots(favs.spots);
+  setFavoritesState(favs.buoys, favs.spots, favs.order);
   setFavoritesLoaded(true);
   markFavoritesChanged();
 }
@@ -182,7 +197,7 @@ function noteFavoriteSaved() {
 // so account reads wait for the merged list.
 let mergeInFlight: Promise<void> | null = null;
 
-async function mergeGuestFavorites(): Promise<void> {
+async function mergeGuestFavorites(expectedUid: string, expectedSession: number): Promise<void> {
   const local = readGuestFavorites();
   if (!guestFavoriteCount(local)) return;
   try {
@@ -192,12 +207,12 @@ async function mergeGuestFavorites(): Promise<void> {
       body: JSON.stringify(local),
     });
     if (!res.ok) throw new Error(`Merge failed: ${res.status}`);
-    // Only clear the device copy once the account has it, and only what
-    // was sent.
-    forgetGuestFavorites(local);
-    const data = (await res.json()) as { buoys?: string[]; spots?: string[] };
-    setUserBuoys(data.buoys || []);
-    setUserSpots(data.spots || []);
+    const data = (await res.json()) as { buoys?: string[]; spots?: string[]; order?: string[]; overflow?: string[] };
+    // Only clear the device copy once the account has it, keeping any items
+    // saved meanwhile or skipped at the 50-favorite limit.
+    forgetGuestFavorites(local, data.overflow);
+    if (sessionGen !== expectedSession || user()?.uid !== expectedUid) return;
+    setFavoritesState(data.buoys || [], data.spots || [], data.order);
     markFavoritesChanged();
   } catch (err) {
     // Keep the local copy; the next sign-in retries.
@@ -212,20 +227,20 @@ async function loadUserFavorites(): Promise<void> {
   }
   if (mergeInFlight) await mergeInFlight;
   const uid = user()?.uid;
-  // Signed out (or switched account) while this loaded: the newer state wins.
-  const stale = () => isGuest() || user()?.uid !== uid;
+  const sess = sessionGen;
+  const gen = favoritesGen;
+  // Signed out, switched account, or mutated favorites while this loaded: the newer state wins.
+  const stale = () => isGuest() || user()?.uid !== uid || sessionGen !== sess || favoritesGen !== gen;
   try {
     const res = await authFetch('/api/favorites');
     if (!res.ok) throw new Error('Failed to load user favorites');
-    const data = (await res.json()) as { buoys?: string[]; spots?: string[] };
+    const data = (await res.json()) as { buoys?: string[]; spots?: string[]; order?: string[] };
     if (stale()) return;
-    setUserBuoys(data.buoys || []);
-    setUserSpots(data.spots || []);
+    setFavoritesState(data.buoys || [], data.spots || [], data.order);
   } catch (err) {
     if (stale()) return;
     console.error('Error loading user favorites:', err);
-    setUserBuoys([]);
-    setUserSpots([]);
+    setFavoritesState([], [], []);
   } finally {
     if (!stale()) setFavoritesLoaded(true);
   }
@@ -251,16 +266,18 @@ async function loadFavoritesSummary(force = false): Promise<void> {
 
   const model = forecastModel();
   const token = ++summaryToken;
+  const sess = sessionGen;
   inFlightGen = favoritesGen;
   const task = (async () => {
     try {
       const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
       const params = `detailed=1&tz=${encodeURIComponent(tz)}&model=${encodeURIComponent(model)}`;
-      let data: { buoys?: string[]; spots?: string[] };
+      let data: { buoys?: string[]; spots?: string[]; order?: string[] };
       let html: string;
       if (guest) {
-        data = { buoys: userBuoys(), spots: userSpots() };
-        const sumRes = await fetch(`/forecast-summary/guest?${guestSummaryQuery({ buoys: data.buoys!, spots: data.spots! })}&${params}`);
+        const guestFavs = readGuestFavorites();
+        data = { buoys: guestFavs.buoys, spots: guestFavs.spots, order: guestFavs.order };
+        const sumRes = await fetch(`/forecast-summary/guest?${guestSummaryQuery(guestFavs)}&${params}`);
         if (!sumRes.ok) throw new Error('Favorites request failed');
         html = await sumRes.text();
       } else {
@@ -269,20 +286,20 @@ async function loadFavoritesSummary(force = false): Promise<void> {
           // The requests below read the merged list.
           inFlightGen = favoritesGen;
         }
+        if (sess !== sessionGen || token !== summaryToken) return;
         const [favRes, sumRes] = await Promise.all([
           authFetch('/api/favorites'),
           authFetch(`/forecast-summary?${params}`),
         ]);
         if (!favRes.ok || !sumRes.ok) throw new Error('Favorites request failed');
-        data = (await favRes.json()) as { buoys?: string[]; spots?: string[] };
+        data = (await favRes.json()) as { buoys?: string[]; spots?: string[]; order?: string[] };
         html = await sumRes.text();
       }
-      // A newer request (e.g. a model switch) owns the summary now.
-      if (token !== summaryToken) return;
+      // A newer request (e.g. a model switch or auth change) owns the summary now.
+      if (token !== summaryToken || sess !== sessionGen) return;
       const current = inFlightGen === favoritesGen;
       if (current) {
-        setUserBuoys(data.buoys || []);
-        setUserSpots(data.spots || []);
+        setFavoritesState(data.buoys || [], data.spots || [], data.order);
         setFavoritesLoaded(true);
       }
       setSummaryHtml(html);
@@ -317,8 +334,7 @@ function saveGuestFavorite(type: FavoriteKind, id: string, saved: boolean): bool
     if (authEnabled()) setSignInModalOpen(true);
     return false;
   }
-  setUserBuoys(next.buoys);
-  setUserSpots(next.spots);
+  setFavoritesState(next.buoys, next.spots, next.order);
   return true;
 }
 
@@ -327,16 +343,31 @@ async function addFavorite(type: FavoriteKind, id: string): Promise<boolean> {
   if (guest) {
     if (!saveGuestFavorite(type, id, true)) return false;
   } else {
+    const sess = sessionGen;
+    const uid = user()?.uid;
     const url =
       type === 'buoy'
         ? `/api/favorites/${encodeURIComponent(id)}`
         : `/api/spot-favorites/${encodeURIComponent(id)}`;
     const res = await authFetch(url, { method: 'POST' });
     if (!res.ok) return false;
-    if (type === 'buoy') {
-      if (!userBuoys().includes(id)) setUserBuoys([...userBuoys(), id]);
-    } else {
-      if (!userSpots().includes(id)) setUserSpots([...userSpots(), id]);
+    if (sess !== sessionGen || user()?.uid !== uid) return false;
+    let appliedFromServer = false;
+    try {
+      const data = (await res.json()) as { buoys?: string[]; spots?: string[]; order?: string[] };
+      if (Array.isArray(data.buoys) && Array.isArray(data.spots)) {
+        setFavoritesState(data.buoys, data.spots, data.order);
+        appliedFromServer = true;
+      }
+    } catch {
+      /* fall back to optimistic update below */
+    }
+    if (!appliedFromServer) {
+      const key = favoriteKey(type, id);
+      const nextBuoys = type === 'buoy' && !userBuoys().includes(id) ? [...userBuoys(), id] : userBuoys();
+      const nextSpots = type === 'spot' && !userSpots().includes(id) ? [...userSpots(), id] : userSpots();
+      const nextOrder = userFavoriteOrder().includes(key) ? userFavoriteOrder() : [...userFavoriteOrder(), key];
+      setFavoritesState(nextBuoys, nextSpots, nextOrder);
     }
   }
   markFavoritesChanged();
@@ -349,20 +380,57 @@ async function removeFavorite(type: FavoriteKind, id: string): Promise<boolean> 
   if (isGuest()) {
     if (!saveGuestFavorite(type, id, false)) return false;
   } else {
+    const sess = sessionGen;
+    const uid = user()?.uid;
     const url =
       type === 'buoy'
         ? `/api/favorites/${encodeURIComponent(id)}`
         : `/api/spot-favorites/${encodeURIComponent(id)}`;
     const res = await authFetch(url, { method: 'DELETE' });
     if (!res.ok) return false;
-    if (type === 'buoy') {
-      setUserBuoys(userBuoys().filter((b) => b !== id));
-    } else {
-      setUserSpots(userSpots().filter((s) => s !== id));
-    }
+    if (sess !== sessionGen || user()?.uid !== uid) return false;
+    const key = favoriteKey(type, id);
+    const nextBuoys = type === 'buoy' ? userBuoys().filter((b) => b !== id) : userBuoys();
+    const nextSpots = type === 'spot' ? userSpots().filter((s) => s !== id) : userSpots();
+    const nextOrder = userFavoriteOrder().filter((k) => k !== key);
+    setFavoritesState(nextBuoys, nextSpots, nextOrder);
   }
   markFavoritesChanged();
   return true;
+}
+
+async function reorderFavorites(nextOrder: FavoriteKey[]): Promise<boolean> {
+  const guest = isGuest();
+  if (guest) {
+    const next = withGuestFavoriteOrder(readGuestFavorites(), nextOrder);
+    if (!writeGuestFavorites(next)) {
+      if (authEnabled()) setSignInModalOpen(true);
+      return false;
+    }
+    favoritesGen++;
+    setFavoritesState(next.buoys, next.spots, next.order);
+    track('favorites_reordered', { count: next.order?.length || 0, guest: true });
+    return true;
+  }
+  const sess = sessionGen;
+  const uid = user()?.uid;
+  try {
+    const res = await authFetch('/api/favorites/order', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ order: nextOrder }),
+    });
+    if (!res.ok) return false;
+    const data = (await res.json()) as { buoys?: string[]; spots?: string[]; order?: string[] };
+    if (sess !== sessionGen || user()?.uid !== uid) return false;
+    favoritesGen++;
+    setFavoritesState(data.buoys || [], data.spots || [], data.order);
+    track('favorites_reordered', { count: data.order?.length || nextOrder.length, guest: false });
+    return true;
+  } catch (err) {
+    console.error('Error reordering favorites:', err);
+    return false;
+  }
 }
 
 async function toggleFavorite(type: FavoriteKind, id: string): Promise<boolean> {
@@ -475,9 +543,12 @@ function initAppStore() {
   // Bind Firebase auth listener
   if (window.openSwellsAuth?.auth) {
     window.openSwellsAuth.auth.onAuthStateChanged(async (nextUser) => {
+      const prevUid = user()?.uid ?? null;
+      const nextUid = nextUser?.uid ?? null;
+      const sess = ++sessionGen;
       if (nextUser && authEnabled()) {
         // Fold anything saved while signed out into the account first.
-        const merge = mergeGuestFavorites();
+        const merge = mergeGuestFavorites(nextUser.uid, sess);
         mergeInFlight = merge;
         void merge.finally(() => {
           if (mergeInFlight === merge) mergeInFlight = null;
@@ -485,14 +556,20 @@ function initAppStore() {
       }
       // One batch, with the device list in place before auth flips, so the
       // Favorites view never loads a summary for a half-updated state (e.g.
-      // the old account's IDs sent to the public guest route).
+      // the old account's IDs sent to the public guest route, or account A's
+      // summary lingering when switching directly to account B).
       batch(() => {
-        if (!nextUser) {
-          summaryToken++; // drop any in-flight signed-in summary
+        if (!nextUser || prevUid !== nextUid) {
+          summaryToken++; // drop any in-flight summary from the prior session
           summaryInFlight = null;
           setSummaryLoading(false);
           setSummaryHtml('');
-          loadGuestFavorites();
+          if (!nextUser) {
+            loadGuestFavorites();
+          } else {
+            setFavoritesState([], [], []);
+            setFavoritesLoaded(false);
+          }
         }
         setUser(nextUser);
         setAuthReady(true);
@@ -541,6 +618,7 @@ export const appStore = {
   isGuest,
   userBuoys,
   userSpots,
+  userFavoriteOrder,
   favoritesLoaded,
   summaryHtml,
   summaryLoading,
@@ -551,6 +629,7 @@ export const appStore = {
   loadFavoritesSummary,
   addFavorite,
   removeFavorite,
+  reorderFavorites,
   toggleFavorite,
 
   modalForecast,
