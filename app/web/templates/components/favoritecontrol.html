@@ -22,22 +22,65 @@
         const loadedScripts = new Set();
 
         function cleanList(value) {
-            return Array.isArray(value) ? value.filter((x, i) => typeof x === 'string' && x && value.indexOf(x) === i) : [];
+            return Array.isArray(value) ? value.filter((x, i) => typeof x === 'string' && x && x.length <= 128 && value.indexOf(x) === i) : [];
+        }
+
+        function cleanOrder(order, buoys, spots) {
+            const buoySet = new Set(buoys);
+            const spotSet = new Set(spots);
+            const out = [];
+            const seen = new Set();
+            const add = (key) => {
+                if (!seen.has(key)) {
+                    seen.add(key);
+                    out.push(key);
+                }
+            };
+            if (Array.isArray(order)) {
+                for (const raw of order) {
+                    if (typeof raw !== 'string') continue;
+                    const idx = raw.indexOf(':');
+                    if (idx === -1) continue;
+                    const k = raw.slice(0, idx);
+                    const itemId = raw.slice(idx + 1);
+                    if ((k === 'buoy' && buoySet.has(itemId)) || (k === 'spot' && spotSet.has(itemId))) {
+                        add(raw);
+                    }
+                }
+            }
+            for (const b of buoys) add('buoy:' + b);
+            for (const s of spots) add('spot:' + s);
+            return out;
         }
 
         function readGuest() {
             try {
                 const data = JSON.parse(localStorage.getItem(GUEST_KEY) || 'null');
-                return { buoys: cleanList(data && data.buoys), spots: cleanList(data && data.spots) };
+                const buoys = cleanList(data && data.buoys);
+                const spots = cleanList(data && data.spots);
+                const customOrder = Boolean(data && data.customOrder && Array.isArray(data.order) && (buoys.length > 0 || spots.length > 0));
+                return {
+                    buoys,
+                    spots,
+                    order: cleanOrder(data && data.order, buoys, spots),
+                    customOrder,
+                };
             } catch (error) {
-                return { buoys: [], spots: [] };
+                return { buoys: [], spots: [], order: [], customOrder: false };
             }
         }
 
         function writeGuest(favs) {
             try {
                 if (!favs.buoys.length && !favs.spots.length) localStorage.removeItem(GUEST_KEY);
-                else localStorage.setItem(GUEST_KEY, JSON.stringify(favs));
+                else {
+                    const payload = { buoys: favs.buoys, spots: favs.spots };
+                    if (favs.customOrder) {
+                        payload.order = cleanOrder(favs.order, favs.buoys, favs.spots);
+                        payload.customOrder = true;
+                    }
+                    localStorage.setItem(GUEST_KEY, JSON.stringify(payload));
+                }
                 return true;
             } catch (error) {
                 return false;
@@ -78,7 +121,7 @@
             return window.openSwellsAuth.authFetch(url, options);
         }
 
-        async function mergeGuest() {
+        async function mergeGuest(epoch) {
             const local = readGuest();
             if (!local.buoys.length && !local.spots.length) return;
             const response = await authFetch('/api/favorites', {
@@ -87,11 +130,25 @@
                 body: JSON.stringify(local),
             });
             if (!response.ok) throw new Error('Could not save device favorites to your account');
-            // Forget only what was sent: keep anything saved meanwhile.
+            const data = await response.json().catch(() => ({}));
+            if (epoch !== syncEpoch) return;
+            // Forget only what was merged: keep anything saved meanwhile or
+            // skipped due to the 50-favorite limit.
+            const overflowSet = new Set(Array.isArray(data && data.overflow) ? data.overflow : []);
+            const mergedBuoys = new Set(local.buoys.filter(x => !overflowSet.has('buoy:' + x)));
+            const mergedSpots = new Set(local.spots.filter(x => !overflowSet.has('spot:' + x)));
             const now = readGuest();
+            const mergedKeys = new Set([
+                ...[...mergedBuoys].map(x => 'buoy:' + x),
+                ...[...mergedSpots].map(x => 'spot:' + x),
+            ]);
+            const remainingBuoys = now.buoys.filter(x => !mergedBuoys.has(x));
+            const remainingSpots = now.spots.filter(x => !mergedSpots.has(x));
             writeGuest({
-                buoys: now.buoys.filter(x => !local.buoys.includes(x)),
-                spots: now.spots.filter(x => !local.spots.includes(x)),
+                buoys: remainingBuoys,
+                spots: remainingSpots,
+                order: now.order.filter(k => !mergedKeys.has(k)),
+                customOrder: now.customOrder && (remainingBuoys.length > 0 || remainingSpots.length > 0),
             });
         }
 
@@ -130,7 +187,7 @@
                             return;
                         }
                         try {
-                            await mergeGuest();
+                            await mergeGuest(epoch);
                         } catch (error) {
                             console.error(error);
                         }
@@ -209,15 +266,19 @@
                 const epoch = ++syncEpoch;
                 if (!signedIn) {
                     const favs = readGuest();
+                    const itemKey = (kind === 'spot' ? 'spot:' : 'buoy:') + id;
                     const list = favs[listKey].filter(x => x !== id);
+                    const nextOrder = favs.order.filter(k => k !== itemKey);
                     if (adding) {
                         if (favs.buoys.length + favs.spots.length >= GUEST_LIMIT) {
                             alert(`Favorites are limited to ${GUEST_LIMIT} locations.`);
                             return;
                         }
                         list.push(id);
+                        nextOrder.push(itemKey);
                     }
                     favs[listKey] = list;
+                    favs.order = nextOrder;
                     if (!writeGuest(favs)) {
                         alert('This browser is blocking storage, so favorites cannot be saved here. Sign in from the Favorites page to save them to an account.');
                         return;

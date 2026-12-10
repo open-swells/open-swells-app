@@ -5,6 +5,7 @@ import { trackSearch } from '../lib/track';
 import { navigate, route } from '../store/router';
 import { foldText } from '../lib/search';
 import { OptionsMenu } from './OptionsMenu';
+import { ReorderFavoritesModal, type RenderedFavoriteMeta } from './ReorderFavoritesModal';
 import { ViewSwitch } from './ViewSwitch';
 import type { ForecastModelInfo } from '../types';
 
@@ -23,6 +24,8 @@ export function FavoritesView(props: { active: boolean }) {
   const [sortOrder, setSortOrder] = createSignal<SortOrder>('default');
   const [mobileFilterOpen, setMobileFilterOpen] = createSignal(false);
   const [userMenuOpen, setUserMenuOpen] = createSignal(false);
+  const [reorderOpen, setReorderOpen] = createSignal(false);
+  const [renderedNames, setRenderedNames] = createSignal<Record<string, RenderedFavoriteMeta>>({});
   const [searchQuery, setSearchQuery] = createSignal('');
   const [filterEmptyMsg, setFilterEmptyMsg] = createSignal('');
 
@@ -72,12 +75,38 @@ export function FavoritesView(props: { active: boolean }) {
     }
   }
 
+  function openReorder() {
+    const names: Record<string, RenderedFavoriteMeta> = {};
+    if (gridRef) {
+      for (const row of gridRef.querySelectorAll<HTMLElement>('[data-favorite-type][data-favorite-id]')) {
+        const type = row.dataset.favoriteType;
+        const id = row.dataset.favoriteId;
+        if (!type || !id) continue;
+        const name = row.querySelector('.favorite-name')?.textContent?.trim() || '';
+        const metaEl = row.querySelector('.location-meta');
+        let meta = '';
+        if (metaEl) {
+          const clone = metaEl.cloneNode(true) as HTMLElement;
+          clone.querySelector('.location-badge')?.remove();
+          meta = clone.textContent?.trim() || '';
+        }
+        if (name) names[`${type}:${id}`] = { name, meta };
+      }
+    }
+    setRenderedNames(names);
+    setReorderOpen(true);
+  }
+
   function applyDomFilterAndSort() {
     if (!gridRef) return;
     const rows = [...gridRef.querySelectorAll<HTMLElement>('[data-favorite-type]')];
     rows.forEach((row, index) => {
       if (!row.dataset.favoriteOrder) row.dataset.favoriteOrder = String(index);
     });
+    const savedOrder = appStore.userFavoriteOrder();
+    const orderIndex = new Map<string, number>();
+    savedOrder.forEach((key, idx) => orderIndex.set(key, idx));
+
     const order = sortOrder();
     rows
       .sort((left, right) => {
@@ -86,6 +115,11 @@ export function FavoritesView(props: { active: boolean }) {
           const rightName = right.querySelector('.favorite-name')?.textContent?.trim() || '';
           return leftName.localeCompare(rightName, undefined, { sensitivity: 'base' });
         }
+        const leftKey = left.dataset.favoriteId ? `${left.dataset.favoriteType}:${left.dataset.favoriteId}` : '';
+        const rightKey = right.dataset.favoriteId ? `${right.dataset.favoriteType}:${right.dataset.favoriteId}` : '';
+        const leftIdx = leftKey && orderIndex.has(leftKey) ? orderIndex.get(leftKey)! : Number.MAX_SAFE_INTEGER;
+        const rightIdx = rightKey && orderIndex.has(rightKey) ? orderIndex.get(rightKey)! : Number.MAX_SAFE_INTEGER;
+        if (leftIdx !== rightIdx) return leftIdx - rightIdx;
         return Number(left.dataset.favoriteOrder) - Number(right.dataset.favoriteOrder);
       })
       .forEach((row) => row.parentElement?.appendChild(row));
@@ -142,11 +176,12 @@ export function FavoritesView(props: { active: boolean }) {
     applyDomFilterAndSort();
   });
 
-  // Re-apply DOM filter/sort when controls change
+  // Re-apply DOM filter/sort when controls or custom order change
   createEffect(() => {
     filterType();
     sortOrder();
     totalCount();
+    appStore.userFavoriteOrder();
     if (props.active) applyDomFilterAndSort();
   });
 
@@ -421,6 +456,22 @@ export function FavoritesView(props: { active: boolean }) {
                     </label>
                   </Show>
 
+                  <Show when={totalCount() > 1}>
+                    <button
+                      type="button"
+                      class="button fav-button reorder-favorites-button"
+                      onClick={openReorder}
+                      aria-label="Reorder favorites"
+                      title="Reorder favorites"
+                    >
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="m7 15 5 5 5-5" />
+                        <path d="m7 9 5-5 5 5" />
+                      </svg>
+                      <span class="reorder-favorites-label">Reorder</span>
+                    </button>
+                  </Show>
+
                   <button type="button" class="button fav-button add-location-button" onClick={openSearch} aria-label="Add location">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
                       <path d="M12 5v14M5 12h14" />
@@ -572,6 +623,13 @@ export function FavoritesView(props: { active: boolean }) {
             </div>
           </div>
         </Show>
+
+        <ReorderFavoritesModal
+          open={reorderOpen()}
+          onClose={() => setReorderOpen(false)}
+          onSaved={() => setSortOrder('default')}
+          renderedNames={renderedNames()}
+        />
       </div>
     </Show>
   );
