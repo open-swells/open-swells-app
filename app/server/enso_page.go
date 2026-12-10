@@ -512,9 +512,9 @@ func ensoSummaries(data *ENSOPageData, d *ensoData, weeks []ninoWeek, events []e
 		rank := eventRank(d.ONI, events, *current)
 		s := fmt.Sprintf("The %s El Niño's ONI has reached %s°C (%s), ", current.label(d.ONI), signed(peak.Anom, 2), peak.Label())
 		if rank == 1 {
-			s += "the highest of any El Niño since 1950."
+			s += "the highest ONI peak of any El Niño since 1950."
 		} else {
-			s += fmt.Sprintf("the %s highest of any El Niño since 1950; the record is %s°C in %s.",
+			s += fmt.Sprintf("the %s highest ONI peak of any El Niño since 1950; the highest is %s°C, in %s.",
 				ordinal(rank), signed(d.ONI[record.Peak].Anom, 2), record.label(d.ONI))
 		}
 		data.EventSummary = s
@@ -571,14 +571,14 @@ func ensoFAQs(data ENSOPageData, d *ensoData, events []ensoEvent, current *ensoE
 
 	if current != nil {
 		peak := d.ONI[current.Peak]
-		a := fmt.Sprintf("By the Oceanic Niño Index, the %s El Niño is %s: its 3-month average has reached %s°C (%s), the %s highest of any El Niño since 1950. NOAA counts +1.5°C as strong and +2.0°C as very strong.",
+		a := fmt.Sprintf("By the historical Oceanic Niño Index (ONI), the %s El Niño is %s: its 3-month average has reached %s°C (%s), the %s highest ONI peak of any El Niño since 1950. NOAA counts +1.5°C as strong and +2.0°C as very strong.",
 			current.label(d.ONI), ensoStrength(peak.Anom), signed(peak.Anom, 2), peak.Label(), ordinal(eventRank(d.ONI, events, *current)))
 		a = strings.Replace(a, "the 1st highest", "the highest", 1)
 		faqs = append(faqs, ensoFAQ{Q: "How strong is the current El Niño?", A: a})
 	}
 
 	faqs = append(faqs,
-		ensoFAQ{Q: "What are Niño 3.4 and the ONI?", A: fmt.Sprintf("Niño 3.4 is the region of the equatorial Pacific from 5°N to 5°S and 170°W to 120°W. Its sea surface temperature anomaly is the main measure of El Niño and La Niña. The Oceanic Niño Index (ONI) is its 3-month running average; NOAA calls an El Niño when the ONI stays at +0.5°C or above for five overlapping seasons. The latest ONI, for %s, is %s°C.", oni.Label(), signed(oni.Anom, 2))},
+		ensoFAQ{Q: "What are Niño 3.4 and the ONI?", A: fmt.Sprintf("Niño 3.4 is the region of the equatorial Pacific from 5°N to 5°S and 170°W to 120°W. Its sea surface temperature anomaly is the main measure of El Niño and La Niña. The Oceanic Niño Index (ONI) is its 3-month running average, and an El Niño episode is five or more overlapping seasons at +0.5°C or above. This page's charts and event rankings use this historical ONI, which runs back to 1950. Since February 1, 2026, NOAA's Climate Prediction Center officially monitors and forecasts ENSO with the Relative Oceanic Niño Index (RONI) instead: Niño 3.4 minus the average across the global tropics, rescaled to match the ONI, so peaks and rankings here can differ from NOAA's official RONI values. The latest ONI, for %s, is %s°C.", oni.Label(), signed(oni.Anom, 2))},
 		ensoFAQ{Q: "How does El Niño affect surf?", A: "In El Niño winters the North Pacific jet stream tends to stretch east and south, so storms form closer to Hawaii and the U.S. West Coast. That usually brings bigger, more frequent and more westerly swell to Hawaii and California, along with more rain and onshore wind. The eastern Pacific hurricane season also tends to be busier, sending south swell to Mexico and Southern California. These are tendencies, not a forecast for any one swell."},
 		ensoFAQ{Q: "How often is this El Niño tracker updated?", A: "The sea surface temperature map updates daily, the Niño region temperatures weekly, and the ONI, Southern Oscillation, heat content and MEI monthly. NOAA's ENSO diagnostic discussion comes out monthly, on the second Thursday. The Pacific swell map shows the GFS-Wave model for the current hour."},
 	)
