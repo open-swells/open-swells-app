@@ -487,10 +487,41 @@
 {{end}}
 {{end}}
 
-{{/* The report followed by the full 16-day forecast chart, as on the spot
-     page. */}}
-{{define "spotreport"}}
-{{template "spotnow" .}}
+{{/* The full 16-day forecast chart under its section label. */}}
+{{define "spotforecast"}}
 <div class="section-label mt-6 mb-2 min-w-0">{{if .Model.HorizonLabel}}{{.Model.HorizonLabel}}{{else}}16 day forecast{{end}}</div>
 {{template "forecast" .}}
+{{end}}
+
+{{/* The report followed by the 16-day forecast. (The spot page places the
+     two itself, with the NWS surf zone report between them.) */}}
+{{define "spotreport"}}
+{{template "spotnow" .}}
+{{template "spotforecast" .}}
+{{end}}
+
+{{/* The NWS surf zone report for a spot with a zone (.HasZone), collapsed:
+     the text forecast's next periods. Styled by the spot page. */}}
+{{define "spotzonereport"}}
+<details class="zone-details">
+    <summary>
+        <span class="truncate">NWS surf zone report &middot; {{.Zone.ZoneName}} ({{.Zone.ZoneID}})</span>
+        <svg class="chev" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+    </summary>
+    <div class="zone-body">
+        {{if .Zone.Beaches}}<div class="zone-beaches">{{.Zone.Beaches}}</div>{{end}}
+        {{range $i, $p := .Zone.Periods}}{{if lt $i 3}}
+        <div class="zone-period">
+            <div class="zone-period-name">{{$p.Name}}</div>
+            {{if $p.RipRisk}}<div class="zone-row"><span class="k">Rip current</span><span class="v" style="color: {{ripcolor $p.RipRisk}};">{{$p.RipRisk}}</span></div>{{end}}
+            {{if $p.SurfHeight}}<div class="zone-row"><span class="k">Surf</span><span class="v">{{$p.SurfHeight}}</span></div>{{end}}
+            {{if $p.WaterTemp}}<div class="zone-row"><span class="k">Water</span><span class="v">{{$p.WaterTemp}}</span></div>{{end}}
+            {{if $p.Winds}}<div class="zone-row"><span class="k">Wind</span><span class="v">{{$p.Winds}}</span></div>{{end}}
+            {{range $p.Tides}}<div class="zone-row"><span class="k">Tide</span><span class="v">{{.}}</span></div>{{end}}
+            {{if notnone $p.Remarks}}<div class="zone-remarks">{{$p.Remarks}}</div>{{end}}
+        </div>
+        {{end}}{{end}}
+        <div class="zone-row" style="margin-top: 6px;"><span class="k">Issued by NWS {{.Zone.Office}}</span><span class="v" data-local-time="{{.Zone.Issued.UnixMilli}}">{{.Zone.Issued.Format "Jan 2 15:04 UTC"}}</span></div>
+    </div>
+</details>
 {{end}}
