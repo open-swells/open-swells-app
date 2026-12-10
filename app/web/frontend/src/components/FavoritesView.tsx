@@ -311,13 +311,13 @@ export function FavoritesView(props: { active: boolean }) {
           <section>
               <div class="favorites-toolbar">
                 <div class="favorites-toolbar-left">
-                  <p id="favoriteCount" class="mono text-[11px] uppercase tracking-wide text-[#a6aab2] truncate">
+                  <p id="favoriteCount" class="favorites-count truncate">
                     <Show when={appStore.authReady()} fallback="Loading saved locations…">
                       <Show
                         when={!appStore.summaryLoading() || appStore.summaryHtml()}
                         fallback="Loading saved locations…"
                       >
-                        {totalCount()} saved
+                        <strong>{totalCount()}</strong> saved
                         <span class="favorite-count-noun"> {totalCount() === 1 ? 'location' : 'locations'}</span>
                       </Show>
                     </Show>
@@ -491,7 +491,7 @@ export function FavoritesView(props: { active: boolean }) {
               </Show>
 
               <Show when={appStore.authReady() && appStore.favoritesLoaded() && totalCount() === 0 && !appStore.summaryLoading()}>
-                <div id="emptyFavoritesState" class="surface py-14 px-6 text-center">
+                <div id="emptyFavoritesState" class="favorites-panel py-14 px-6 text-center">
                   <div class="mx-auto w-9 h-9 grid place-items-center text-[#3b82f6]">☆</div>
                   <h2 class="mt-2 text-sm font-semibold text-white">No saved locations yet</h2>
                   <p class="mt-2 text-xs text-[#a6aab2]">
@@ -518,7 +518,7 @@ export function FavoritesView(props: { active: boolean }) {
               </Show>
 
               <Show when={appStore.summaryError() && !appStore.summaryHtml()}>
-                <div class="surface py-12 px-5 text-center text-xs text-[#a6aab2]">
+                <div class="favorites-panel py-12 px-5 text-center text-xs text-[#a6aab2]">
                   Could not load your forecast outlook. Please try again.
                 </div>
               </Show>
@@ -531,7 +531,7 @@ export function FavoritesView(props: { active: boolean }) {
               />
 
               <Show when={filterEmptyMsg()}>
-                <div id="favoritesFilterEmpty" class="surface py-12 px-5 text-center text-xs text-[#a6aab2]" role="status">
+                <div id="favoritesFilterEmpty" class="favorites-panel py-12 px-5 text-center text-xs text-[#a6aab2]" role="status">
                   {filterEmptyMsg()}
                 </div>
               </Show>
