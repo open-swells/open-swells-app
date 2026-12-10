@@ -8,6 +8,8 @@ on:
   pull_request:
     paths:
       - "app/**"
+      # The Go tests require this to match app/data/spots.json.
+      - "pipeline/spots.json"
       - ".github/workflows/app-checks.yml"
 
 permissions:
@@ -15,7 +17,7 @@ permissions:
 
 # A new push to the same PR cancels its older, now-superseded run.
 concurrency:
-  group: app-checks-${{ github.event.pull_request.number }}
+  group: app-checks-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -56,5 +58,8 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       # Plain node:test checks for logic that lives inside Go templates.
+      # Discovers *.test.{cjs,mjs,js}; fails if no tests are found.
       - name: Template script tests
-        run: node --test ../tests/*.cjs
+        working-directory: app/web/tests
+        shell: bash # -eo pipefail, so a failing test fails the step
+        run: node --test --test-reporter=tap | tee "$RUNNER_TEMP/node-test.tap" && grep -Eq '^# tests [1-9]' "$RUNNER_TEMP/node-test.tap"
