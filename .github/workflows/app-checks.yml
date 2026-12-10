@@ -1,0 +1,60 @@
+# Lightweight checks for pull requests that touch the web app. Runs the same
+# tests app/ops/deploy.sh runs before a deploy, plus the TypeScript typecheck,
+# from a clean dependency install. Read-only: no secrets, no environments, no
+# deploys (those live in deploy.yml and only run on a published release).
+name: App checks
+
+on:
+  pull_request:
+    paths:
+      - "app/**"
+      - ".github/workflows/app-checks.yml"
+
+permissions:
+  contents: read
+
+# A new push to the same PR cancels its older, now-superseded run.
+concurrency:
+  group: app-checks-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  go:
+    name: Go tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: app/go.mod
+          cache-dependency-path: app/go.sum
+      - run: go test ./...
+
+  frontend:
+    name: Frontend typecheck and tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: app/web/frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: app/web/frontend/package-lock.json
+      - run: npm ci --include=dev
+      - run: npm run typecheck
+      - run: npm test
+      # Plain node:test checks for logic that lives inside Go templates.
+      - name: Template script tests
+        run: node --test ../tests/*.cjs
