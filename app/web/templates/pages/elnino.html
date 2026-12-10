@@ -301,13 +301,13 @@
             {{if .EventNames}}
             <section class="section" aria-labelledby="events-heading">
                 <h2 id="events-heading">How this event compares</h2>
-                <p>The Oceanic Niño Index (the 3-month mean of Niño 3.4) through each event, from spring of the year it formed into the spring after, beside the strongest El Niños on record.</p>
+                <p>The Oceanic Niño Index (the 3-month mean of Niño 3.4) through each event, from spring of the year it formed into the spring after, beside the strongest El Niños by ONI since 1950.</p>
                 <ul class="legend">
                     {{range $i, $n := .EventNames}}<li><span class="sw" style="background: var(--series-{{inc $i}})"></span>{{$n}}</li>{{end}}
                 </ul>
                 {{if .EventSummary}}<p class="summary">{{.EventSummary}}</p>{{end}}
                 <div class="chart" data-chart="events" data-kind="line" data-unit="°C" data-refs="0.5,1.5,2" role="img" aria-label="Line chart comparing the ONI through this El Niño with the strongest past events"></div>
-                <h3>Strongest El Niños since 1950</h3>
+                <h3>Strongest El Niños by ONI since 1950</h3>
                 <div class="table-wrap">
                     <table class="table">
                         <thead><tr><th scope="col">Event</th><th scope="col" class="num">Peak ONI</th><th scope="col" class="hide-sm">Peak</th><th scope="col">Strength</th><th scope="col" class="hide-sm">Span</th></tr></thead>
@@ -316,7 +316,7 @@
                         </tbody>
                     </table>
                 </div>
-                <p class="source">ONI from <a href="https://www.cpc.ncep.noaa.gov/products/analysis_monitoring/ensostuff/ONI_v5.php">NOAA CPC</a>. An El Niño is five or more overlapping seasons at +0.5°C or above; an ongoing event is listed as it stands.</p>
+                <p class="source">ONI from <a href="https://www.cpc.ncep.noaa.gov/products/analysis_monitoring/ensostuff/ONI_v5.php">NOAA CPC</a>. An El Niño is five or more overlapping seasons at +0.5°C or above; an ongoing event is listed as it stands. Since February 1, 2026, NOAA officially tracks ENSO with the <a href="https://www.weather.gov/media/notification/pdf_2026/pns26-05_Relative_ONI.pdf">Relative ONI</a>, so these ONI rankings are a historical comparison, not NOAA's official ones.</p>
             </section>
             {{end}}
 
