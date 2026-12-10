@@ -74,7 +74,8 @@ jobs:
           else
             grep -q '^app/' <<<"$changed" && app=true
             grep -q '^pipeline/' <<<"$changed" && pipeline=true
-            if grep -qE '^(deploy\.sh|\.github/)' <<<"$changed"; then
+            # Only deploy machinery forces a full deploy; PR-only workflows do not.
+            if grep -qE '^(deploy\.sh|\.github/(workflows/deploy\.yml|scripts/))' <<<"$changed"; then
               app=true
               pipeline=true
             fi
