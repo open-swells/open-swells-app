@@ -366,7 +366,7 @@ input[type="range"] { accent-color: #2563eb; }
 
 /* Favorites toolbar: count + filters on the left; filter menu (phones),
    model picker and Add location on the right, always on one line. */
-.favorites-toolbar { margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.favorites-toolbar { margin-bottom: 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .favorites-toolbar-left { min-width: 0; display: flex; align-items: center; gap: 12px; }
 .favorites-toolbar-right { flex: none; display: flex; align-items: center; gap: 8px; }
 .add-location-button { gap: 6px; white-space: nowrap; }
@@ -571,8 +571,13 @@ input[type="range"] { accent-color: #2563eb; }
 .mobile-filter-clear { color: #3b82f6; font-size: 10px; font-weight: 500; }
 .mobile-filter-clear:hover { color: #b6e6de; }
 .favorite-filter-hidden { display: none !important; }
-.skeleton { height: 132px; border: 1px solid #2f3137; background: linear-gradient(90deg, #17181b 25%, #1f2026 50%, #17181b 75%); background-size: 200% 100%; animation: pulse 1.4s infinite; }
-.skeleton + .skeleton { border-top: 0; }
+.skeleton { height: 132px; border-radius: var(--radius-float); background: linear-gradient(90deg, #17181b 25%, #1f2026 50%, #17181b 75%); background-size: 200% 100%; animation: pulse 1.4s infinite; }
+.skeleton + .skeleton { margin-top: 8px; }
+/* Favorites status panels (empty, error, filtered out): flat fill, like
+   the rows they stand in for. */
+.favorites-panel { background: var(--panel); border-radius: var(--radius-float); }
+.favorites-count { font-size: 13px; font-weight: 500; color: var(--text-2); }
+.favorites-count strong { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
 @keyframes pulse { to { background-position: -200% 0; } }
 
 @media (max-width: 760px) {

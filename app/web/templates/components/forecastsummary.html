@@ -59,12 +59,31 @@
     .compact-condition { margin-top: 12px; padding-top: 9px; border-top: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; }
     .unavailable-label { color: var(--text-2); }
 
+    /* Favorites page rows follow the site's current surfaces (El Niño,
+       research): one flat panel per location, defined by fill alone, and
+       the 16-day outlook drawn straight onto it rather than in a second
+       box. The station pages keep their own boxed strip. */
+    .favorites-detailed .favorite-row { padding: 20px 24px; border: 0; border-radius: var(--radius-float); gap: 20px 32px; }
+    .favorites-detailed .favorite-row + .favorite-row { margin-top: 8px; }
+    .favorites-detailed .favorite-outlook { padding-left: 0; border-left: 0; }
+    .favorites-detailed .favorite-outlook .swell-strip { background: none; border: 0; border-radius: 0; }
+    .favorites-detailed .strip-head { padding: 0 0 8px; align-items: baseline; }
+    .favorites-detailed .strip-head .strip-title { font-family: var(--font-sans); font-size: 12px; font-weight: 500; text-transform: none; letter-spacing: 0; color: var(--text-2); }
+    .favorites-detailed .strip-head .strip-readout { font-size: 11px; }
+    .favorites-detailed .forecast-days { gap: 4px; margin-top: 10px; }
+    .favorites-detailed .forecastcard { background: var(--raised); border-color: transparent; }
+    .favorites-detailed .forecastcard:hover { background: var(--hover); border-color: transparent; }
+    .favorites-detailed .forecastcard.selectedforecast { background: #14283a; border-color: transparent; box-shadow: inset 0 2px 0 var(--accent-bright); }
+    .favorites-detailed .forecast-unavailable { background: var(--raised); border-radius: var(--radius-float); }
+
     @media (max-width: 900px) {
         .favorites-detailed .favorite-row { grid-template-columns: minmax(0, 1fr); }
-        .favorites-detailed .favorite-outlook { padding-left: 0; border-left: 0; }
+        /* stacked: a hairline marks where "now" ends and the outlook starts */
+        .favorites-detailed .favorite-outlook { padding-top: 20px; border-top: 1px solid var(--line); }
     }
     @media (max-width: 640px) {
         .favorite-row { padding: 14px 12px; }
+        .favorites-detailed .favorite-row { padding: 16px 14px; }
     }
     @media (max-width: 400px) {
         .favorites-compact .favorite-head { flex-wrap: wrap; }
