@@ -269,7 +269,12 @@
             });
         }
         if (!el || !window.d3 || !hours.length) return;
-        document.querySelector('[data-today-title]').textContent = `Today · ${dayFmt.format(now)}`;
+        // phones keep the title short so the best-hour readout beside it fits
+        const shortDayFmt = clock.formatter({ weekday: 'short' });
+        const setTitle = () => {
+            document.querySelector('[data-today-title]').textContent =
+                `Today · ${(el.clientWidth < 420 ? shortDayFmt : dayFmt).format(now)}`;
+        };
 
         const tideCurve = [];
         for (let t = +dayStart; t <= +dayEnd; t += 15 * 60e3) {
@@ -301,6 +306,7 @@
         readout.innerHTML = summary;
 
         function draw() {
+            setTitle();
             el.replaceChildren();
             const width = el.clientWidth;
             if (!width) return;
@@ -341,10 +347,15 @@
                     g.append('text').attr('class', 'y-tick').attr('x', width - right).attr('y', ys(v) - 2).attr('text-anchor', 'end').text(v);
                 }
             };
-            // a peak label kept inside the plot
-            const peakLabel = (g, px, py, text) => {
+            // a peak label kept inside the plot; one that would print over
+            // the lane's name in the top-left corner drops just below its
+            // line instead, leaving the top row to the sunrise/sunset labels
+            const peakLabel = (g, px, py, text, lane) => {
                 const edge = px > width - right - 24 ? 'end' : px < left + 24 ? 'start' : 'middle';
-                g.append('text').attr('class', 'peak').attr('x', px).attr('y', py).attr('text-anchor', edge).text(text);
+                const label = g.append('text').attr('class', 'peak').attr('x', px).attr('y', py).attr('text-anchor', edge).text(text);
+                const nameEnd = left + lane.label.length * 6.5 + 4;
+                const box = label.node().getBBox();
+                if (box.y < 12 && box.x < nameEnd) label.attr('y', Math.min(lane.h - 2, py + 15));
             };
 
             for (const lane of lanes) {
@@ -357,7 +368,7 @@
                         .attr('d', d3.area().x(at).y0(h => ys(h.ft_lo)).y1(h => ys(h.ft_hi)).curve(d3.curveMonotoneX)(hours));
                     g.append('path').attr('class', 'surf-line')
                         .attr('d', d3.line().x(at).y(h => ys(h.ft_hi)).curve(d3.curveMonotoneX)(hours));
-                    peakLabel(g, at(peakSurf), Math.max(8, ys(peakSurf.ft_hi) - 4), peakSurf.surf);
+                    peakLabel(g, at(peakSurf), Math.max(8, ys(peakSurf.ft_hi) - 4), peakSurf.surf, lane);
                 } else if (lane.key === 'tide') {
                     // room above highs and below lows for their labels
                     const ys = d3.scaleLinear().domain(d3.extent(tideCurve, p => p.ft)).range([lane.h - (narrow ? 3 : 12), narrow ? 3 : 12]);
@@ -383,7 +394,7 @@
                     g.append('g').selectAll('path').data(windHours.filter(h => clock.parts(h.t).hour % 3 === 0 && h !== peakWind)).join('path')
                         .attr('class', 'wind-arrow').attr('d', 'M0 -3.5 L2.8 3 L0 1.5 L-2.8 3 Z')
                         .attr('transform', h => `translate(${at(h)},${ys(h.wmph) - 6}) rotate(${(h.wdir + 180) % 360})`);
-                    peakLabel(g, at(peakWind), Math.max(8, ys(peakWind.wmph) - 4), `${Math.round(peakWind.wmph)}`);
+                    peakLabel(g, at(peakWind), Math.max(8, ys(peakWind.wmph) - 4), `${Math.round(peakWind.wmph)}`, lane);
                 } else {
                     g.append('g').selectAll('rect').data(hours).join('rect')
                         .attr('x', h => x(h.t) + 1).attr('width', Math.max(1, hourW - 2))
@@ -476,10 +487,41 @@
 {{end}}
 {{end}}
 
-{{/* The report followed by the full 16-day forecast chart, as on the spot
-     page. */}}
-{{define "spotreport"}}
-{{template "spotnow" .}}
+{{/* The full 16-day forecast chart under its section label. */}}
+{{define "spotforecast"}}
 <div class="section-label mt-6 mb-2 min-w-0">{{if .Model.HorizonLabel}}{{.Model.HorizonLabel}}{{else}}16 day forecast{{end}}</div>
 {{template "forecast" .}}
+{{end}}
+
+{{/* The report followed by the 16-day forecast. (The spot page places the
+     two itself, with the NWS surf zone report between them.) */}}
+{{define "spotreport"}}
+{{template "spotnow" .}}
+{{template "spotforecast" .}}
+{{end}}
+
+{{/* The NWS surf zone report for a spot with a zone (.HasZone), collapsed:
+     the text forecast's next periods. Styled by the spot page. */}}
+{{define "spotzonereport"}}
+<details class="zone-details">
+    <summary>
+        <span class="truncate">NWS surf zone report &middot; {{.Zone.ZoneName}} ({{.Zone.ZoneID}})</span>
+        <svg class="chev" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+    </summary>
+    <div class="zone-body">
+        {{if .Zone.Beaches}}<div class="zone-beaches">{{.Zone.Beaches}}</div>{{end}}
+        {{range $i, $p := .Zone.Periods}}{{if lt $i 3}}
+        <div class="zone-period">
+            <div class="zone-period-name">{{$p.Name}}</div>
+            {{if $p.RipRisk}}<div class="zone-row"><span class="k">Rip current</span><span class="v" style="color: {{ripcolor $p.RipRisk}};">{{$p.RipRisk}}</span></div>{{end}}
+            {{if $p.SurfHeight}}<div class="zone-row"><span class="k">Surf</span><span class="v">{{$p.SurfHeight}}</span></div>{{end}}
+            {{if $p.WaterTemp}}<div class="zone-row"><span class="k">Water</span><span class="v">{{$p.WaterTemp}}</span></div>{{end}}
+            {{if $p.Winds}}<div class="zone-row"><span class="k">Wind</span><span class="v">{{$p.Winds}}</span></div>{{end}}
+            {{range $p.Tides}}<div class="zone-row"><span class="k">Tide</span><span class="v">{{.}}</span></div>{{end}}
+            {{if notnone $p.Remarks}}<div class="zone-remarks">{{$p.Remarks}}</div>{{end}}
+        </div>
+        {{end}}{{end}}
+        <div class="zone-row" style="margin-top: 6px;"><span class="k">Issued by NWS {{.Zone.Office}}</span><span class="v" data-local-time="{{.Zone.Issued.UnixMilli}}">{{.Zone.Issued.Format "Jan 2 15:04 UTC"}}</span></div>
+    </div>
+</details>
 {{end}}

@@ -60,6 +60,14 @@
             .nearby-spots ul { margin-top: 8px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 16px; }
             .nearby-spots li { min-width: 0; color: var(--text-3); font-size: 11px; }
             @media (max-width: 560px) { .nearby-spots ul { grid-template-columns: 1fr; } }
+            /* phones: one breadcrumb line (the current spot, last, is the
+               heading just below, so it is what gets cut), and the text
+               sections start closer to the charts behind a hairline */
+            @media (max-width: 767px) {
+                .spot-breadcrumbs { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+                .spot-text { margin-top: 0; padding-top: 20px; border-top: 1px solid var(--line); }
+                .nearby-spots li { padding: 3px 0; font-size: 12px; }
+            }
         </style>
         <script>
             if (window.self !== window.top) document.addEventListener('DOMContentLoaded', () => document.body.classList.add('embedded'));
@@ -139,7 +147,7 @@
                 background: color-mix(in srgb, var(--warn) 10%, transparent);
                 font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .03em;
             }
-            .zone-details { border: 1px solid var(--line); background: var(--raised); margin-bottom: 12px; }
+            .zone-details { border: 1px solid var(--line); background: var(--raised); margin-top: 16px; }
             .zone-details summary {
                 cursor: pointer; padding: 8px 12px; list-style: none;
                 display: flex; align-items: center; justify-content: space-between; gap: 8px;
@@ -159,33 +167,14 @@
             .zone-row .v { color: var(--text); text-align: right; }
             .zone-remarks { color: var(--text-2); font-size: 11px; margin-top: 5px; line-height: 1.5; }
         </style>
-        <div class="mb-1">
-            {{if .Zone.Headlines}}<div class="zone-headlines">{{range .Zone.Headlines}}<div class="zone-headline">{{.}}</div>{{end}}</div>{{end}}
-            <details class="zone-details">
-                <summary>
-                    <span class="truncate">NWS surf zone report &middot; {{.Zone.ZoneName}} ({{.Zone.ZoneID}})</span>
-                    <svg class="chev" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
-                </summary>
-                <div class="zone-body">
-                    {{if .Zone.Beaches}}<div class="zone-beaches">{{.Zone.Beaches}}</div>{{end}}
-                    {{range $i, $p := .Zone.Periods}}{{if lt $i 3}}
-                    <div class="zone-period">
-                        <div class="zone-period-name">{{$p.Name}}</div>
-                        {{if $p.RipRisk}}<div class="zone-row"><span class="k">Rip current</span><span class="v" style="color: {{ripcolor $p.RipRisk}};">{{$p.RipRisk}}</span></div>{{end}}
-                        {{if $p.SurfHeight}}<div class="zone-row"><span class="k">Surf</span><span class="v">{{$p.SurfHeight}}</span></div>{{end}}
-                        {{if $p.WaterTemp}}<div class="zone-row"><span class="k">Water</span><span class="v">{{$p.WaterTemp}}</span></div>{{end}}
-                        {{if $p.Winds}}<div class="zone-row"><span class="k">Wind</span><span class="v">{{$p.Winds}}</span></div>{{end}}
-                        {{range $p.Tides}}<div class="zone-row"><span class="k">Tide</span><span class="v">{{.}}</span></div>{{end}}
-                        {{if notnone $p.Remarks}}<div class="zone-remarks">{{$p.Remarks}}</div>{{end}}
-                    </div>
-                    {{end}}{{end}}
-                    <div class="zone-row" style="margin-top: 6px;"><span class="k">Issued by NWS {{.Zone.Office}}</span><span class="v" data-local-time="{{.Zone.Issued.UnixMilli}}">{{.Zone.Issued.Format "Jan 2 15:04 UTC"}}</span></div>
-                </div>
-            </details>
-        </div>
+        {{if .Zone.Headlines}}<div class="mb-1"><div class="zone-headlines">{{range .Zone.Headlines}}<div class="zone-headline">{{.}}</div>{{end}}</div></div>{{end}}
         {{end}}
         {{if .HasForecast}}
-            {{template "spotreport" .}}
+            {{template "spotnow" .}}
+            {{/* the NWS text forecast closes the report, ahead of the
+                 16-day forecast; its headlines stay at the top */}}
+            {{if .HasZone}}{{template "spotzonereport" .}}{{end}}
+            {{template "spotforecast" .}}
             {{template "favoritecontrol" .}}
         {{else}}
             <div class="mt-8 border border-[#2f3137] bg-[#1f2026] p-6 text-sm leading-relaxed text-[#a6aab2]">
@@ -200,6 +189,7 @@
                 has no data near it, or the forecast files are still being generated.
                 {{end}}
             </div>
+            {{if .HasZone}}{{template "spotzonereport" .}}{{end}}
         {{end}}
         <section class="spot-text" aria-labelledby="spot-text-heading">
             <h2 id="spot-text-heading">About {{.SpotName}}</h2>
