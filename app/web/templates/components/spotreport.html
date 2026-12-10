@@ -269,7 +269,12 @@
             });
         }
         if (!el || !window.d3 || !hours.length) return;
-        document.querySelector('[data-today-title]').textContent = `Today · ${dayFmt.format(now)}`;
+        // phones keep the title short so the best-hour readout beside it fits
+        const shortDayFmt = clock.formatter({ weekday: 'short' });
+        const setTitle = () => {
+            document.querySelector('[data-today-title]').textContent =
+                `Today · ${(el.clientWidth < 420 ? shortDayFmt : dayFmt).format(now)}`;
+        };
 
         const tideCurve = [];
         for (let t = +dayStart; t <= +dayEnd; t += 15 * 60e3) {
@@ -301,6 +306,7 @@
         readout.innerHTML = summary;
 
         function draw() {
+            setTitle();
             el.replaceChildren();
             const width = el.clientWidth;
             if (!width) return;
@@ -341,10 +347,15 @@
                     g.append('text').attr('class', 'y-tick').attr('x', width - right).attr('y', ys(v) - 2).attr('text-anchor', 'end').text(v);
                 }
             };
-            // a peak label kept inside the plot
-            const peakLabel = (g, px, py, text) => {
+            // a peak label kept inside the plot; one that would print over
+            // the lane's name in the top-left corner drops just below its
+            // line instead, leaving the top row to the sunrise/sunset labels
+            const peakLabel = (g, px, py, text, lane) => {
                 const edge = px > width - right - 24 ? 'end' : px < left + 24 ? 'start' : 'middle';
-                g.append('text').attr('class', 'peak').attr('x', px).attr('y', py).attr('text-anchor', edge).text(text);
+                const label = g.append('text').attr('class', 'peak').attr('x', px).attr('y', py).attr('text-anchor', edge).text(text);
+                const nameEnd = left + lane.label.length * 6.5 + 4;
+                const box = label.node().getBBox();
+                if (box.y < 12 && box.x < nameEnd) label.attr('y', Math.min(lane.h - 2, py + 15));
             };
 
             for (const lane of lanes) {
@@ -357,7 +368,7 @@
                         .attr('d', d3.area().x(at).y0(h => ys(h.ft_lo)).y1(h => ys(h.ft_hi)).curve(d3.curveMonotoneX)(hours));
                     g.append('path').attr('class', 'surf-line')
                         .attr('d', d3.line().x(at).y(h => ys(h.ft_hi)).curve(d3.curveMonotoneX)(hours));
-                    peakLabel(g, at(peakSurf), Math.max(8, ys(peakSurf.ft_hi) - 4), peakSurf.surf);
+                    peakLabel(g, at(peakSurf), Math.max(8, ys(peakSurf.ft_hi) - 4), peakSurf.surf, lane);
                 } else if (lane.key === 'tide') {
                     // room above highs and below lows for their labels
                     const ys = d3.scaleLinear().domain(d3.extent(tideCurve, p => p.ft)).range([lane.h - (narrow ? 3 : 12), narrow ? 3 : 12]);
@@ -383,7 +394,7 @@
                     g.append('g').selectAll('path').data(windHours.filter(h => clock.parts(h.t).hour % 3 === 0 && h !== peakWind)).join('path')
                         .attr('class', 'wind-arrow').attr('d', 'M0 -3.5 L2.8 3 L0 1.5 L-2.8 3 Z')
                         .attr('transform', h => `translate(${at(h)},${ys(h.wmph) - 6}) rotate(${(h.wdir + 180) % 360})`);
-                    peakLabel(g, at(peakWind), Math.max(8, ys(peakWind.wmph) - 4), `${Math.round(peakWind.wmph)}`);
+                    peakLabel(g, at(peakWind), Math.max(8, ys(peakWind.wmph) - 4), `${Math.round(peakWind.wmph)}`, lane);
                 } else {
                     g.append('g').selectAll('rect').data(hours).join('rect')
                         .attr('x', h => x(h.t) + 1).attr('width', Math.max(1, hourW - 2))

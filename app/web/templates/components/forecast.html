@@ -273,7 +273,7 @@
             }
             if (CONDS.length) {
                 const title = document.querySelector('.strip-title');
-                if (title) title.innerHTML = `${SURF_MODE ? 'Surf' : 'Swell'} · wind · conditions · 16 day outlook · <span title="${resolvedTimeZone}">${zoneName}</span>`;
+                if (title) title.innerHTML = `${SURF_MODE ? 'Surf' : 'Swell'} · wind · conditions · <span class="strip-outlook">16 day outlook · </span><span title="${resolvedTimeZone}">${zoneName}</span>`;
             }
 
             const cardDayFmt = clock.formatter({ weekday: 'short' });
@@ -625,7 +625,10 @@
             const xAxisGroup = svg.append("g")
                 .attr("class", "xaxis")
                 .attr("transform", `translate(0,${height})`)
-                .call(d3.axisBottom(x).tickValues([0, 3, 6, 9, 12, 15, 18, 21]).tickFormat(fmtHour).tickSize(4).tickSizeOuter(0).tickPadding(6));
+                .call(d3.axisBottom(x).tickValues([0, 3, 6, 9, 12, 15, 18, 21])
+                    // on the narrowest phones "3am" would run into "12am",
+                    // which starts at the left edge; its tick stays
+                    .tickFormat(h => (h === 3 && x(3) < 42 ? '' : fmtHour(h))).tickSize(4).tickSizeOuter(0).tickPadding(6));
 
             var y = d3.scaleLinear()
                 .range([ height, 0 ]);
@@ -781,17 +784,26 @@
                     }
                 }
                 // title on the left, the panel's one-line summary on the right
-                const panelTitle = (y, title, summary, summaryColor) => {
-                    chrome.append("text").attr("class", "panel-title")
+                // phones get the short title; a summary that would still
+                // run into its title is cut to fit with an ellipsis
+                const narrowChart = width < 480;
+                const panelTitle = (y, title, summary, summaryColor, shortTitle) => {
+                    const titleNode = chrome.append("text").attr("class", "panel-title")
                         .attr("x", 0).attr("y", y - 9)
                         .attr("fill", CHART.title)
-                        .text(title);
+                        .text(narrowChart && shortTitle ? shortTitle : title).node();
                     if (summary) {
-                        chrome.append("text").attr("class", "panel-summary")
+                        const node = chrome.append("text").attr("class", "panel-summary")
                             .attr("x", width).attr("y", y - 9)
                             .attr("text-anchor", 'end')
                             .attr("fill", summaryColor || CHART.title)
-                            .text(summary);
+                            .text(summary).node();
+                        const room = width - titleNode.getComputedTextLength() - 12;
+                        let text = summary;
+                        while (text.length > 4 && node.getComputedTextLength() > room) {
+                            text = text.slice(0, -1);
+                            node.textContent = `${text.trimEnd()}…`;
+                        }
                     }
                 };
                 let swellSummary = '';
@@ -802,7 +814,8 @@
                     const pk = data.reduce((a, b) => (+b.PrimaryWaveHeight > +a.PrimaryWaveHeight ? b : a));
                     swellSummary = `Peak primary ${(pk.PrimaryWaveHeight * M_TO_H).toFixed(1)} ${HU} @ ${pk.PrimaryPeriod}s ${cardinal(pk.PrimaryDegrees)} at ${fmtHour(pk.hour)}`;
                 }
-                panelTitle(0, `${surfDayPts.length ? 'SURF & SWELL HEIGHT' : 'SWELL HEIGHT'} (${HU.toUpperCase()})`, swellSummary);
+                panelTitle(0, `${surfDayPts.length ? 'SURF & SWELL HEIGHT' : 'SWELL HEIGHT'} (${HU.toUpperCase()})`, swellSummary, null,
+                    `${surfDayPts.length ? 'SURF & SWELL' : 'SWELL'} (${HU.toUpperCase()})`);
 
                 const linePrimary = d3.line().x(d => x(d.hour)).y(d => y(d.PrimaryWaveHeight * M_TO_H)).curve(d3.curveMonotoneX);
                 const lineSecondary = d3.line().x(d => x(d.hour)).y(d => y(d.SecondaryWaveHeight * M_TO_H)).curve(d3.curveMonotoneX);
@@ -830,7 +843,7 @@
                 const halo = themeColor('--bg', '#0e0f12');
                 const swellArrows = (cls, rows, field, degField, color, size) => {
                     svg.selectAll(`.${cls}`)
-                        .data(rows.filter((d, i) => i % arrowEvery === 0 && parseFloat(d[field]) > 0))
+                        .data(rows.filter((d, i) => i % arrowEvery === 0 && parseFloat(d[field]) > 0 && x(d.hour) >= 16 && x(d.hour) <= width - 8))
                         .join("path").attr("class", cls)
                         .attr("transform", d => `translate(${x(d.hour)},${y(d[field] * M_TO_H)}) rotate(${travelBearing(d[degField])})`)
                         .attr("d", arrowPath(size))
@@ -914,12 +927,14 @@
                         const arrowEvery = Math.max(3, stride(22)), readingEvery = Math.max(3, stride(30));
                         hourly.forEach(w => {
                             const isPeak = w === windPeak;
-                            const showReading = isPeak || (w.hour % readingEvery === 0 && Math.abs(x(w.hour) - x(windPeak.hour)) >= 30);
+                            // (not over the mph values at the left edge)
+                            const showReading = isPeak || (w.hour % readingEvery === 0 && x(w.hour) >= 18 && Math.abs(x(w.hour) - x(windPeak.hour)) >= 30);
                             const barTop = yw(mph(w));
-                            if (w.hour % arrowEvery === 0 || isPeak) {
+                            // arrows, like readings, stay off the mph values at the left edge
+                            if ((w.hour % arrowEvery === 0 && x(w.hour) >= 14) || isPeak) {
                                 lane.append("path")
                                     .attr("d", arrowPath(6.5))
-                                    .attr("transform", `translate(${x(w.hour)}, ${barTop - (showReading ? 21 : 9)}) rotate(${travelBearing(w.d)})`)
+                                    .attr("transform", `translate(${Math.min(width - 7, x(w.hour))}, ${barTop - (showReading ? 21 : 9)}) rotate(${travelBearing(w.d)})`)
                                     .attr("fill", CHART.wind)
                                     .attr("stroke", themeColor('--bg', '#0e0f12')).attr("stroke-width", 1).attr("stroke-linejoin", 'round');
                             }
@@ -952,7 +967,8 @@
                     const station = TIDE.name && TIDE.name.length > 30 ? `${TIDE.name.slice(0, 29)}…` : (TIDE.name || TIDE.station);
                     // model tides (FES2022) are above a modeled MLLW, not NOAA's
                     const datum = (TIDE.datum || 'MLLW').toUpperCase();
-                    panelTitle(tdTop, `TIDE (${HU.toUpperCase()}, ${datum})`, `${station} · ${TIDE.km.toFixed(0)} km`, CHART.axis);
+                    panelTitle(tdTop, `TIDE (${HU.toUpperCase()}, ${datum})`, `${station} · ${TIDE.km.toFixed(0)} km`, CHART.axis,
+                        `TIDE (${HU.toUpperCase()})`);
                     for (const t of yt.ticks(4)) {
                         lane.append("line")
                             .attr("x1", 0).attr("x2", width)
@@ -986,14 +1002,17 @@
                             const when = new Date(e.t);
                             const { hour: hh, minute } = clock.parts(when);
                             const mm = String(minute).padStart(2, '0');
-                            lane.append("text").attr("class", "tide-reading")
-                                // half a label's width from either edge
-                                .attr("x", Math.max(46, Math.min(width - 46, ex)))
+                            const reading = lane.append("text").attr("class", "tide-reading")
                                 .attr("y", e.high ? ey - 7 : ey + 14)
-                                .attr("text-anchor", 'middle')
                                 .attr("fill", CHART.tide)
                                 .attr("font-weight", e.high ? 600 : 400)
                                 .text(`${ftLabel(e.ft)} ${hh % 12 || 12}:${mm}${hh < 12 ? 'am' : 'pm'}`);
+                            // centered on its turn, else held inside the plot:
+                            // after the axis values on the left, flush right
+                            const half = reading.node().getComputedTextLength() / 2;
+                            const edge = ex - half < 20 ? 'start' : ex + half > width - 2 ? 'end' : 'middle';
+                            reading.attr("text-anchor", edge)
+                                .attr("x", edge === 'start' ? 20 : edge === 'end' ? width - 2 : ex);
                         }
                     }
                 }
@@ -1006,7 +1025,7 @@
                     const dayBest = condDayPts.reduce((a, b) => (betterHour(b, a) ? b : a));
                     panelTitle(cdTop, 'SURF CONDITIONS (SCORE)',
                         `Best ${fmtHour(dayBest.hour)} · ${dayBest.rating.toUpperCase()}`,
-                        CONDITION_COLORS[dayBest.rating]);
+                        CONDITION_COLORS[dayBest.rating], 'CONDITIONS');
                     const yc = d3.scaleLinear().domain([0, 100]).range([cdBase, cdTop]);
                     for (const [, lo] of COND_BANDS) {
                         if (lo > 0) {
@@ -1069,14 +1088,22 @@
                     }
                     const marks = svg.append("g").attr("class", "sun-marks");
                     const sunMarks = [...sun.rises.map(t => ({ t, rise: true })), ...sun.sets.map(t => ({ t, rise: false }))];
+                    // the night side, else the day side, else left off,
+                    // so on a narrow plot two labels never overprint
+                    const placedSun = [];
+                    const fits = b => b.x >= 0 && b.x + b.width <= width
+                        && placedSun.every(o => b.x > o.x + o.width + 6 || b.x + b.width < o.x - 6);
                     for (const m of sunMarks) {
                         const sx = x(sunHour(m.t));
-                        // night side, unless it would run off the plot
-                        const before = m.rise ? sx > 100 : sx > width - 95;
-                        marks.append("text").attr("class", "sun-label")
-                            .attr("x", before ? sx - 4 : sx + 4).attr("y", 11)
-                            .attr("text-anchor", before ? 'end' : 'start')
+                        const label = marks.append("text").attr("class", "sun-label").attr("y", 11)
                             .text(`${m.rise ? 'sunrise' : 'sunset'} ${SUN.shortTime(m.t)}`);
+                        const place = before => label.attr("x", before ? sx - 4 : sx + 4).attr("text-anchor", before ? 'end' : 'start').node().getBBox();
+                        let box = null;
+                        for (const before of [m.rise, !m.rise]) {
+                            const b = place(before);
+                            if (fits(b)) { box = b; break; }
+                        }
+                        if (box) placedSun.push(box); else label.remove();
                     }
                 }
 
@@ -1180,6 +1207,13 @@
         /* pulse for the wind lane's loading placeholder */
         .wind-loading { animation: windPulse 1.4s ease-in-out infinite; }
         @keyframes windPulse { 0%, 100% { opacity: 0.3; } 50% { opacity: 0.85; } }
+        /* phones: the section label above already says "16 day", so the
+           strip's title drops it and fits one line; a little space keeps
+           the wrapped readout clear of the first lane's label */
+        @media (max-width: 639px) {
+            .swell-strip .strip-outlook { display: none; }
+            .swell-strip .strip-head-row { padding-bottom: 4px; }
+        }
         #tooltip {
             z-index: 20;
             min-width: 168px;
@@ -1199,8 +1233,8 @@
          band in the strip; the day cards beneath are an independent,
          horizontally scrollable row built from the same local-day grouping. -->
     <div class="swell-strip">
-        <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-0.5 px-3 pt-2">
-            <span class="strip-title text-[10px] font-semibold uppercase tracking-wide text-[#a6aab2]">Swell &amp; wind &middot; 16 day outlook &middot; <span id="forecastTimezone"></span></span>
+        <div class="strip-head-row flex flex-wrap items-center justify-between gap-x-4 gap-y-0.5 px-3 pt-2">
+            <span class="strip-title text-[10px] font-semibold uppercase tracking-wide text-[#a6aab2]">Swell &amp; wind &middot; <span class="strip-outlook">16 day outlook &middot; </span><span id="forecastTimezone"></span></span>
             <span id="stripReadout" class="text-[10px] text-[#8b9099]">Select a day for hourly detail</span>
         </div>
         <div id="swellStrip"></div>

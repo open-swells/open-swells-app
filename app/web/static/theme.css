@@ -517,6 +517,10 @@ body.embedded .page-close-button { display: inline-flex; }
     .spot-header .station-header-actions { width: auto; flex: none; flex-wrap: nowrap; gap: 6px; }
     .spot-header .model-select-wrap { display: none; }
     .spot-header .popup-only span { display: none; }
+    /* copy link goes icon-only like favorite, so a long spot name keeps
+       the width instead of wrapping into three lines */
+    .spot-header .page-share-button { width: var(--control-h); padding: 0; }
+    .spot-header .page-share-button [data-share-label] { display: none; }
     .menu-phone-only { display: block; }
     .notice { display: inline-flex; }
     html:not(.embedded) .zone-headlines { display: none; }
