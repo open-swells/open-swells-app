@@ -1,0 +1,232 @@
+[
+  {
+    "spot_id": "manasquan-inlet",
+    "label": "Jenkinson's Beach Cam",
+    "type": "youtube",
+    "video_id": "AdVmfVw0fNs",
+    "credit": "Point Pleasant Beach",
+    "network": "youtube",
+    "reason_not_included": "Boardwalk/inland view; no breaking waves visible.",
+    "youtube_url": "https://www.youtube.com/watch?v=AdVmfVw0fNs"
+  },
+  {
+    "spot_id": "rehoboth-main",
+    "label": "Rehoboth Beach Boardwalk Cam",
+    "type": "youtube",
+    "video_id": "RYDz_VEsfpg",
+    "credit": "Edgewater House",
+    "network": "youtube",
+    "reason_not_included": "Aerial boardwalk view; beach visible but boardwalk-focused.",
+    "youtube_url": "https://www.youtube.com/watch?v=RYDz_VEsfpg"
+  },
+  {
+    "spot_id": "rehoboth-main",
+    "label": "Rehoboth Boardwalk Plaza Hotel Cam",
+    "type": "youtube",
+    "video_id": "lq15dNFXISw",
+    "credit": "Boardwalk Plaza Hotel",
+    "network": "youtube",
+    "reason_not_included": "Hotel deck view at check time; ocean not confirmed.",
+    "youtube_url": "https://www.youtube.com/watch?v=lq15dNFXISw"
+  },
+  {
+    "spot_id": "ocean-city",
+    "label": "Ocean City MD Boardwalk Pan Cam",
+    "type": "youtube",
+    "video_id": "DFI784Q_S7s",
+    "credit": "Jim Ginn",
+    "network": "youtube",
+    "reason_not_included": "Boardwalk/street view only.",
+    "youtube_url": "https://www.youtube.com/watch?v=DFI784Q_S7s"
+  },
+  {
+    "spot_id": "crystals",
+    "label": "Resorts Casino Hotel Beach Cam",
+    "type": "youtube",
+    "video_id": "vVyBOU9Huvo",
+    "credit": "Resorts Casino Hotel",
+    "network": "youtube",
+    "reason_not_included": "Boardwalk view, ocean not in frame.",
+    "youtube_url": "https://www.youtube.com/watch?v=vVyBOU9Huvo"
+  },
+  {
+    "spot_id": "wildwood-2nd-street",
+    "label": "EarthCam Wildwoods Cam",
+    "type": "youtube",
+    "video_id": "-Y7U1t8iTgk",
+    "credit": "EarthCam",
+    "network": "youtube",
+    "reason_not_included": "Boardwalk sign view only.",
+    "youtube_url": "https://www.youtube.com/watch?v=-Y7U1t8iTgk"
+  },
+  {
+    "spot_id": "36th-street-usa-north-east-new-jersey",
+    "label": "Sea Isle City Multi-Cam",
+    "type": "youtube",
+    "video_id": "QQRngSljeo4",
+    "credit": "ms36K",
+    "network": "youtube",
+    "reason_not_included": "Multi-camera broadcast, not a single surf view.",
+    "youtube_url": "https://www.youtube.com/watch?v=QQRngSljeo4"
+  },
+  {
+    "spot_id": "st-augustine-beach-pier",
+    "label": "St. Augustine Beach Surf Cam",
+    "type": "youtube",
+    "video_id": "H2q_DJc33kg",
+    "credit": "SurfStationCam",
+    "network": "youtube",
+    "reason_not_included": "Showing a static promo card at check time.",
+    "youtube_url": "https://www.youtube.com/watch?v=H2q_DJc33kg"
+  },
+  {
+    "spot_id": "st-augustine-a-street",
+    "label": "Surf Station 3rd St Cam",
+    "type": "youtube",
+    "video_id": "Lqr8XeVLMhI",
+    "credit": "SurfStationCam",
+    "network": "youtube",
+    "reason_not_included": "Black/offline-looking frame at check time.",
+    "youtube_url": "https://www.youtube.com/watch?v=Lqr8XeVLMhI"
+  },
+  {
+    "spot_id": "st-augustine-pier",
+    "label": "Surf Station North Pier Cam",
+    "type": "youtube",
+    "video_id": "Q6eZVkUKFxo",
+    "credit": "SurfStationCam",
+    "network": "youtube",
+    "reason_not_included": "Frame faces street/parking, not the surf.",
+    "youtube_url": "https://www.youtube.com/watch?v=Q6eZVkUKFxo"
+  },
+  {
+    "spot_id": "ponce-inlet",
+    "label": "Ponce Inlet Beach Cam 180",
+    "type": "youtube",
+    "video_id": "ZCozdEGwkDI",
+    "credit": "Volusia Beaches",
+    "network": "youtube",
+    "reason_not_included": "Blank white frame at check time.",
+    "youtube_url": "https://www.youtube.com/watch?v=ZCozdEGwkDI"
+  },
+  {
+    "spot_id": "jupiter-inlet-north-south-side",
+    "label": "Jupiter Reef Club Cam",
+    "type": "youtube",
+    "video_id": "1FYgBpkM7SA",
+    "credit": "Jupiter Reef Club",
+    "network": "youtube",
+    "reason_not_included": "Pool deck view, not surf.",
+    "youtube_url": "https://www.youtube.com/watch?v=1FYgBpkM7SA"
+  },
+  {
+    "spot_id": "jupiter-inlet-north-south-side",
+    "label": "Jupiter Reef Club Cam 2",
+    "type": "youtube",
+    "video_id": "4y7kDbwBuh0",
+    "credit": "Jupiter Reef Club",
+    "network": "youtube",
+    "reason_not_included": "Second pool/black angle.",
+    "youtube_url": "https://www.youtube.com/watch?v=4y7kDbwBuh0"
+  },
+  {
+    "spot_id": "clearwater",
+    "label": "Edge Hotel Clearwater Beach",
+    "type": "youtube",
+    "video_id": "V7sUbjD_e3I",
+    "credit": "Clearwater Beach Live Cams",
+    "network": "youtube",
+    "reason_not_included": "Pool deck view.",
+    "youtube_url": "https://www.youtube.com/watch?v=V7sUbjD_e3I"
+  },
+  {
+    "spot_id": "clearwater",
+    "label": "Clearwater Beach Axis Cam",
+    "type": "youtube",
+    "video_id": "2jgXAQTOAlw",
+    "credit": "Clearwater Beach Live",
+    "network": "youtube",
+    "reason_not_included": "Dark/unknown street angle.",
+    "youtube_url": "https://www.youtube.com/watch?v=2jgXAQTOAlw"
+  },
+  {
+    "spot_id": "south-padre-island",
+    "label": "Courtyard South Padre Island Cam",
+    "type": "youtube",
+    "video_id": "dzylsC0KcOE",
+    "credit": "South Padre Island",
+    "network": "youtube",
+    "reason_not_included": "Pool deck view.",
+    "youtube_url": "https://www.youtube.com/watch?v=dzylsC0KcOE"
+  },
+  {
+    "spot_id": "alabama-point",
+    "label": "FOX10 Orange Beach & the Gulf",
+    "type": "youtube",
+    "video_id": "5Ijk8QsR-nw",
+    "credit": "FOX10 News",
+    "network": "youtube",
+    "reason_not_included": "City/skyline view, not beach.",
+    "youtube_url": "https://www.youtube.com/watch?v=5Ijk8QsR-nw"
+  },
+  {
+    "spot_id": "garden-city-pier",
+    "label": "Garden City Realty River City Cafe Cam",
+    "type": "youtube",
+    "video_id": "PdudbIiVIKQ",
+    "credit": "Garden City Realty",
+    "network": "youtube",
+    "reason_not_included": "Sponsor logo card at check time.",
+    "youtube_url": "https://www.youtube.com/watch?v=PdudbIiVIKQ"
+  },
+  {
+    "spot_id": "ocean-isle",
+    "label": "Sharky's Ocean Isle Cam",
+    "type": "youtube",
+    "video_id": "rt44Ybhzd9g",
+    "credit": "Crow's Nest Live Cams",
+    "network": "youtube",
+    "reason_not_included": "Intracoastal marina, not ocean surf.",
+    "youtube_url": "https://www.youtube.com/watch?v=rt44Ybhzd9g"
+  },
+  {
+    "spot_id": "st-george-island",
+    "label": "Blue Parrot St. George Island Cam",
+    "type": "youtube",
+    "video_id": "O1YBgMq-PQ0",
+    "credit": "Beach TV Panama City Beach",
+    "network": "youtube",
+    "reason_not_included": "Dark promo card; view unconfirmed.",
+    "youtube_url": "https://www.youtube.com/watch?v=O1YBgMq-PQ0"
+  },
+  {
+    "spot_id": "west-pass",
+    "label": "The Beach Club Resort Cam",
+    "type": "youtube",
+    "video_id": "l2em7gqBj00",
+    "credit": "The Beach Club Resort & Spa",
+    "network": "youtube",
+    "reason_not_included": "Beachfront but exact Fort Morgan spot mapping uncertain.",
+    "youtube_url": "https://www.youtube.com/watch?v=l2em7gqBj00"
+  },
+  {
+    "spot_id": "st-andrews-state-park",
+    "label": "Schooners Panama City Beach Cam",
+    "type": "youtube",
+    "video_id": "pzWkmPxhW6I",
+    "credit": "Beach TV Panama City Beach",
+    "network": "youtube",
+    "reason_not_included": "Beach-bar angle; surf view and spot distance unconfirmed.",
+    "youtube_url": "https://www.youtube.com/watch?v=pzWkmPxhW6I"
+  },
+  {
+    "spot_id": "st-andrews-state-park",
+    "label": "Pineapple Willy's Pier Cam",
+    "type": "youtube",
+    "video_id": "0pLm61T8qCU",
+    "credit": "Beach TV Panama City Beach",
+    "network": "youtube",
+    "reason_not_included": "Pier/beach angle; spot distance unconfirmed.",
+    "youtube_url": "https://www.youtube.com/watch?v=0pLm61T8qCU"
+  }
+]
