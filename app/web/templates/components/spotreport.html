@@ -41,6 +41,7 @@
     .today-chart .wind-arrow { fill: var(--wind); }
     .today-chart .tide-line { fill: none; stroke: var(--tide); stroke-width: 1.5; }
     .today-chart .tide-turn { fill: var(--tide); }
+    .today-chart .wind-reading { fill: var(--wind); paint-order: stroke; stroke: var(--bg); stroke-width: 3px; stroke-linejoin: round; }
     .today-chart .tide-text { paint-order: stroke; stroke: var(--bg); stroke-width: 3px; stroke-linejoin: round; }
     .today-chart .peak { fill: var(--text-1); font-weight: 600; }
     .today-chart .now-line { stroke: var(--accent-soft); stroke-width: 1; stroke-dasharray: 2 2; }
@@ -322,7 +323,8 @@
             const lanes = [
                 { key: 'surf', label: 'Surf', h: 52 },
                 ...(hasTide ? [{ key: 'tide', label: 'Tide', h: 40 }] : []),
-                ...(hasWind ? [{ key: 'wind', label: 'Wind', h: 40 }] : []),
+                // headroom over the bars for the speed readings and arrows
+                ...(hasWind ? [{ key: 'wind', label: 'Wind', h: 56 }] : []),
                 { key: 'cond', label: 'Rating', h: 11 },
             ];
             const gap = 10, axisH = 14;
@@ -379,30 +381,39 @@
                     peakLabel(g, at(peakSurf), Math.max(8, ys(peakSurf.ft_hi) - 4), peakSurf.surf, lane);
                 } else if (lane.key === 'tide') {
                     // room above highs and below lows for their labels
-                    const ys = d3.scaleLinear().domain(d3.extent(tideCurve, p => p.ft)).range([lane.h - (narrow ? 3 : 12), narrow ? 3 : 12]);
+                    const ys = d3.scaleLinear().domain(d3.extent(tideCurve, p => p.ft)).range([lane.h - 12, 12]);
                     g.append('path').attr('class', 'tide-line')
                         .attr('d', d3.line().x(p => x(p.t)).y(p => ys(p.ft)).curve(d3.curveMonotoneX)(tideCurve));
                     for (const e of turns) {
                         const tx = x(new Date(e.t)), ty = ys(e.ft);
                         g.append('circle').attr('class', 'tide-turn').attr('cx', tx).attr('cy', ty).attr('r', 2);
-                        if (narrow) continue;
-                        // a high near the left edge starts after the lane label
                         const edge = tx > width - right - 40 ? 'end' : tx < left + 40 ? 'start' : 'middle';
-                        const lx = edge === 'start' && e.high ? Math.max(tx, 34) : tx;
-                        g.append('text').attr('class', 'tide-text').attr('x', lx).attr('y', e.high ? ty - 5 : ty + 11)
+                        const label = g.append('text').attr('class', 'tide-text').attr('x', tx).attr('y', e.high ? ty - 5 : ty + 11)
                             .attr('text-anchor', edge).text(`${e.ft.toFixed(1)}${HU} ${shortTime(new Date(e.t))}`);
+                        // one that would print over the lane's name starts after it
+                        const nameEnd = left + lane.label.length * 6.5 + 4;
+                        const box = label.node().getBBox();
+                        if (box.y < 10 && box.x < nameEnd) label.attr('x', nameEnd + 2).attr('text-anchor', 'start');
                     }
                 } else if (lane.key === 'wind') {
-                    const ys = d3.scaleLinear().domain([0, Math.max(15 * MPH_TO_S, peakWind.wmph * 1.25)]).range([lane.h, 4]);
+                    const ys = d3.scaleLinear().domain([0, Math.max(15 * MPH_TO_S, peakWind.wmph * 1.15)]).range([lane.h, 28]);
                     yTicks(g, ys);
                     g.append('g').selectAll('rect').data(windHours).join('rect').attr('class', 'wind-bar')
                         .attr('x', h => x(h.t) + 1).attr('width', Math.max(1, hourW - 2))
                         .attr('y', h => ys(h.wmph)).attr('height', h => lane.h - ys(h.wmph));
-                    // where the wind blows to, every three hours (not under the peak label)
-                    g.append('g').selectAll('path').data(windHours.filter(h => clock.parts(h.t).hour % 3 === 0 && h !== peakWind)).join('path')
+                    // the speed over its bar and where the wind blows to
+                    // above that, every three hours (thinned so readings
+                    // never crowd); the peak is always read out, in bold
+                    const every = 3 * Math.max(1, Math.ceil(26 / (3 * hourW)));
+                    const read = windHours.filter(h => h === peakWind
+                        || (clock.parts(h.t).hour % every === 0 && Math.abs(at(h) - at(peakWind)) >= 26));
+                    g.append('g').selectAll('path').data(read).join('path')
                         .attr('class', 'wind-arrow').attr('d', 'M0 -3.5 L2.8 3 L0 1.5 L-2.8 3 Z')
-                        .attr('transform', h => `translate(${at(h)},${ys(h.wmph) - 6}) rotate(${(h.wdir + 180) % 360})`);
-                    peakLabel(g, at(peakWind), Math.max(8, ys(peakWind.wmph) - 4), `${Math.round(peakWind.wmph)}`, lane);
+                        .attr('transform', h => `translate(${at(h)},${ys(h.wmph) - 16}) rotate(${(h.wdir + 180) % 360})`);
+                    g.append('g').selectAll('text').data(read).join('text')
+                        .attr('class', h => (h === peakWind ? 'wind-reading peak' : 'wind-reading'))
+                        .attr('x', h => Math.max(left + 7, Math.min(width - right - 7, at(h)))).attr('y', h => ys(h.wmph) - 4)
+                        .attr('text-anchor', 'middle').text(h => Math.round(h.wmph));
                 } else {
                     g.append('g').selectAll('rect').data(hours).join('rect')
                         .attr('x', h => x(h.t) + 1).attr('width', Math.max(1, hourW - 2))
@@ -442,7 +453,6 @@
                 && taken.every(o => b.x > o.x + o.width + 3 || b.x + b.width < o.x - 3 || b.y > o.y + o.height || b.y + b.height < o.y);
             for (const m of sunMarks) {
                 const sx = x(new Date(m.t));
-                if (narrow) continue;
                 const text = svg.append('text').attr('class', 'sun-label').attr('y', 9)
                     .text(`${m.rise ? 'sunrise' : 'sunset'} ${SUN.shortTime(m.t)}`);
                 // the night side, else the day side, else left off
