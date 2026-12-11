@@ -448,5 +448,410 @@
     "channel_id": "UCgdZeUkH7FOY1PhaCXSXpxA",
     "credit": "Streamer Haffner",
     "network": "youtube"
+  },
+  {
+    "spot_id": "cox-bay",
+    "label": "Cox Bay — Long Beach Lodge Surf Cam",
+    "type": "youtube",
+    "video_id": "sCo9q5S52EM",
+    "channel_id": "UCuZpFoR29hw2aw_crGm6zzg",
+    "credit": "Long Beach Lodge Resort",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "cox-bay",
+    "label": "Cox Bay — Pacific Sands Surf Cam",
+    "type": "youtube",
+    "video_id": "LqaP8m2OIqM",
+    "channel_id": "UCh3WeKSQz23ahcYu045b1Pg",
+    "credit": "Pacific Sands Beach Resort",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "cox-bay",
+    "label": "Cox Bay — Pacific Sands HD Beach Cam",
+    "type": "youtube",
+    "video_id": "Tbt6_787CB8",
+    "channel_id": "UCh3WeKSQz23ahcYu045b1Pg",
+    "credit": "Pacific Sands Beach Resort",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "chestermans-beach-north",
+    "label": "North Chesterman Beach — Wickaninnish Inn Cam",
+    "type": "youtube",
+    "video_id": "mipOAPioCQg",
+    "channel_id": "UCW1DIPA5POQZ1Jh1x_vl_uQ",
+    "credit": "Wickaninnish Inn",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "tofino",
+    "label": "MacKenzie Beach — Ocean Village Resort Cam",
+    "type": "youtube",
+    "video_id": "5WdsHkKVanA",
+    "channel_id": "UC5sls141Xdq9tQdxCv4In7A",
+    "credit": "Ocean Village Resort",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "tofino",
+    "label": "MacKenzie Beach — Crystal Cove Beach Resort Cam",
+    "type": "youtube",
+    "video_id": "AovvFApVnKc",
+    "channel_id": "UCJA-llhMSoLAV9tH8JOZ_LQ",
+    "credit": "Crystal Cove Beach Resort",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "tobay-beach",
+    "label": "TOBAY Beach Live Cam",
+    "type": "youtube",
+    "video_id": "Qzcvhq34p6w",
+    "channel_id": "UCQY024kp7zb5Ejogq2dhWUg",
+    "credit": "Town of Oyster Bay",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "georgica-pond",
+    "label": "Georgica Beach Surf & Weather Cam",
+    "type": "youtube",
+    "video_id": "xvMcuLPJbbs",
+    "channel_id": "UCZcwNw0XY08aump35U1UDkw",
+    "credit": "East End Ocean Rescue",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "higgins-beach",
+    "label": "Higgins Beach Live Webcam",
+    "type": "youtube",
+    "video_id": "CNjJze-S_R4",
+    "channel_id": "UCZ63kVFT7hf1K-Mx82MxFnQ",
+    "credit": "Higgins Beach",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "kennebunk-beach",
+    "label": "Kennebunk Beach — Seaside Inn Cam",
+    "type": "youtube",
+    "video_id": "MnBqd6bB4Jw",
+    "channel_id": "UC8gbWbcNNyb5-NIXvFklkOA",
+    "credit": "Boston and Maine Live",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "plum-island",
+    "label": "Plum Island Beach South Cam",
+    "type": "youtube",
+    "video_id": "ZPbgf9jLD4E",
+    "channel_id": "UCvB8asb1Wbc-Mur7oIZ3TxA",
+    "credit": "Newburyport.com",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "ogunquit-beach",
+    "label": "Ogunquit — Marginal Way Lighthouse Cam",
+    "type": "youtube",
+    "video_id": "RLIRtD89O7g",
+    "channel_id": "UCALmdjIUxpKqyUTxg5QOSMQ",
+    "credit": "Marginal Way Preservation Fund",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "surfside-pier",
+    "label": "Surfside Beach Oceanfront Hotel Cam",
+    "type": "youtube",
+    "video_id": "EaYwBsJERv0",
+    "channel_id": "UCyCEeUC3SHdsMP_3bLaYv4w",
+    "credit": "Surfside Beach Oceanfront Hotel",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "dania-beach",
+    "label": "Dania Beach Pier Cam",
+    "type": "youtube",
+    "video_id": "o1eTLR7Degs",
+    "channel_id": "UCpJ4goz4R_g2GqQHfixq3Xw",
+    "credit": "City of Dania Beach",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "fort-lauderdale-14th-street",
+    "label": "Fort Lauderdale Beach — Elbo Room Surf Cam",
+    "type": "youtube",
+    "video_id": "1j1lgppb0PY",
+    "channel_id": "UCUkUjr4syovc3NbLWtuVfYw",
+    "credit": "Elbo Room (ElboTV)",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "carolina-beach",
+    "label": "Carolina Beach — Hamlet Ave Surf Cam",
+    "type": "youtube",
+    "video_id": "cVRG4zYdUP0",
+    "channel_id": "UCcISj1EEVFEUN-92YN7Xntg",
+    "credit": "Tony Silvagni Surf School",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "sunset-beach-usa-south-east-southern-north-carolina",
+    "label": "Sunset Beach Pier Cam",
+    "type": "youtube",
+    "video_id": "XrYV0wKDCMo",
+    "channel_id": "UCYP2o52KVpbcd8Y23moa2KA",
+    "credit": "Carolina Webcam Streaming",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "galveston",
+    "label": "Galveston Seawall Surf Cam",
+    "type": "youtube",
+    "video_id": "r9PwbZwEFas",
+    "channel_id": "UCTprn7AEnBMwRwkhs9jUFTg",
+    "credit": "Galveston TV",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "galveston-flagship",
+    "label": "Galveston — Murdoch's Seawall Cam",
+    "type": "youtube",
+    "video_id": "aZ0tx7eeLYU",
+    "channel_id": "UCTprn7AEnBMwRwkhs9jUFTg",
+    "credit": "Galveston TV",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "navarre-beach-pier",
+    "label": "Navarre Beach Pier Cam",
+    "type": "youtube",
+    "video_id": "EftSqhizPWQ",
+    "channel_id": "UClhCuebiP1AXXMxsYreHibw",
+    "credit": "Navarre Beach Pier Live",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "navarre-beach-pier",
+    "label": "Navarre Beach Cam",
+    "type": "youtube",
+    "video_id": "KeSCA73GFK0",
+    "channel_id": "UClhCuebiP1AXXMxsYreHibw",
+    "credit": "Navarre Beach Pier Live",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "pensacola-beach-pier",
+    "label": "Pensacola Beach — SRIA East Cam",
+    "type": "youtube",
+    "video_id": "890WmHX7h6U",
+    "channel_id": "UCC04nMAlJcTwsNUP4F3h2gw",
+    "credit": "Santa Rosa Island Authority",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "pensacola-beach-pier",
+    "label": "Pensacola Beach — SRIA West Cam",
+    "type": "youtube",
+    "video_id": "HKIc6CYlMzI",
+    "channel_id": "UCC04nMAlJcTwsNUP4F3h2gw",
+    "credit": "Santa Rosa Island Authority",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "pensacola-beach-pier",
+    "label": "Pensacola Beach — SRIA South Cam",
+    "type": "youtube",
+    "video_id": "Gmsn2Js2V4Q",
+    "channel_id": "UCC04nMAlJcTwsNUP4F3h2gw",
+    "credit": "Santa Rosa Island Authority",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "pensacola-beach",
+    "label": "Pensacola Beach — Resort Gulf & Pier Cam",
+    "type": "youtube",
+    "video_id": "vdr7QQ_HAgQ",
+    "channel_id": "UC6RbL0ZAyA_rc__Acbqh2mw",
+    "credit": "BLC Streams",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "st-andrews-state-park",
+    "label": "Shell Island — St. Andrews State Park Cam",
+    "type": "youtube",
+    "video_id": "Z27rB-CvPag",
+    "channel_id": "UC9-7NK79k1yRDvY6w2QHw8w",
+    "credit": "Beach TV Panama City Beach",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "alabama-point",
+    "label": "Orange Beach — Turquoise Place Cam",
+    "type": "youtube",
+    "video_id": "pJqrjIuvGFE",
+    "channel_id": "UCgrwcVSkW2L6rKCaRmLNfrw",
+    "credit": "Spectrum Resorts",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "burleigh-heads",
+    "label": "Burleigh Heads — Beach Cam",
+    "type": "hls",
+    "stream_url": "https://d1nm4r8e5x1rwd.cloudfront.net/cw/burleighheadscamera.stream/playlist.m3u8",
+    "source_url": "https://www.goldcoast.qld.gov.au/Things-to-do/Gold-Coast-beaches/Beach-cameras",
+    "credit": "City of Gold Coast",
+    "network": "gold-coast"
+  },
+  {
+    "spot_id": "burleigh-heads",
+    "label": "Burleigh Heads — High Cam",
+    "type": "hls",
+    "stream_url": "https://d1nm4r8e5x1rwd.cloudfront.net/cw/burleighhighcamera.stream/playlist.m3u8",
+    "source_url": "https://www.goldcoast.qld.gov.au/Things-to-do/Gold-Coast-beaches/Beach-cameras",
+    "credit": "City of Gold Coast",
+    "network": "gold-coast"
+  },
+  {
+    "spot_id": "currumbin-alley",
+    "label": "Currumbin Alley — Surf Cam",
+    "type": "hls",
+    "stream_url": "https://d1nm4r8e5x1rwd.cloudfront.net/cw/currumbincamera.stream/playlist.m3u8",
+    "source_url": "https://www.goldcoast.qld.gov.au/Things-to-do/Gold-Coast-beaches/Beach-cameras",
+    "credit": "City of Gold Coast",
+    "network": "gold-coast"
+  },
+  {
+    "spot_id": "kirra",
+    "label": "Kirra Beach — Surf Cam",
+    "type": "hls",
+    "stream_url": "https://d1nm4r8e5x1rwd.cloudfront.net/cw/kirracamera.stream/playlist.m3u8",
+    "source_url": "https://www.goldcoast.qld.gov.au/Things-to-do/Gold-Coast-beaches/Beach-cameras",
+    "credit": "City of Gold Coast",
+    "network": "gold-coast"
+  },
+  {
+    "spot_id": "main-beach",
+    "label": "Main Beach — Surf Cam",
+    "type": "hls",
+    "stream_url": "https://d1nm4r8e5x1rwd.cloudfront.net/cw/mainbeachcamera.stream/playlist.m3u8",
+    "source_url": "https://www.goldcoast.qld.gov.au/Things-to-do/Gold-Coast-beaches/Beach-cameras",
+    "credit": "City of Gold Coast",
+    "network": "gold-coast"
+  },
+  {
+    "spot_id": "narrow-neck",
+    "label": "Narrow Neck — High Cam",
+    "type": "hls",
+    "stream_url": "https://d1nm4r8e5x1rwd.cloudfront.net/cw/narrowneckhighcamera.stream/playlist.m3u8",
+    "source_url": "https://www.goldcoast.qld.gov.au/Things-to-do/Gold-Coast-beaches/Beach-cameras",
+    "credit": "City of Gold Coast",
+    "network": "gold-coast"
+  },
+  {
+    "spot_id": "rainbow-bay",
+    "label": "Rainbow Bay — Surf Cam",
+    "type": "hls",
+    "stream_url": "https://d1nm4r8e5x1rwd.cloudfront.net/cw/rainbowbaycamera.stream/playlist.m3u8",
+    "source_url": "https://www.goldcoast.qld.gov.au/Things-to-do/Gold-Coast-beaches/Beach-cameras",
+    "credit": "City of Gold Coast",
+    "network": "gold-coast"
+  },
+  {
+    "spot_id": "surfers-paradise",
+    "label": "Surfers Paradise — Beach Cam",
+    "type": "hls",
+    "stream_url": "https://d1nm4r8e5x1rwd.cloudfront.net/cw/surfersparadisecamera.stream/playlist.m3u8",
+    "source_url": "https://www.goldcoast.qld.gov.au/Things-to-do/Gold-Coast-beaches/Beach-cameras",
+    "credit": "City of Gold Coast",
+    "network": "gold-coast"
+  },
+  {
+    "spot_id": "surfers-paradise",
+    "label": "Surfers Paradise — High Cam",
+    "type": "hls",
+    "stream_url": "https://d1nm4r8e5x1rwd.cloudfront.net/cw/surfersparadisehighcamera.stream/playlist.m3u8",
+    "source_url": "https://www.goldcoast.qld.gov.au/Things-to-do/Gold-Coast-beaches/Beach-cameras",
+    "credit": "City of Gold Coast",
+    "network": "gold-coast"
+  },
+  {
+    "spot_id": "the-spit-australia-qld-gold-coast",
+    "label": "The Spit — Beach Cam",
+    "type": "hls",
+    "stream_url": "https://d1nm4r8e5x1rwd.cloudfront.net/cw/seawaypolecamera.stream/playlist.m3u8",
+    "source_url": "https://www.goldcoast.qld.gov.au/Things-to-do/Gold-Coast-beaches/Beach-cameras",
+    "credit": "City of Gold Coast",
+    "network": "gold-coast"
+  },
+  {
+    "spot_id": "tugun",
+    "label": "Tugun Beach — Surf Cam",
+    "type": "hls",
+    "stream_url": "https://d1nm4r8e5x1rwd.cloudfront.net/cw/tuguncamera.stream/playlist.m3u8",
+    "source_url": "https://www.goldcoast.qld.gov.au/Things-to-do/Gold-Coast-beaches/Beach-cameras",
+    "credit": "City of Gold Coast",
+    "network": "gold-coast"
+  },
+  {
+    "spot_id": "bondi-beach",
+    "label": "Bondi Beach — Pavilion Surf Cam",
+    "type": "iframe",
+    "embed_url": "https://g3.ipcamlive.com/player/player.php?alias=646f0edf4f480&autoplay=1&mute=1",
+    "source_url": "https://www.waverley.nsw.gov.au/explore-waverley/our-beaches-and-ocean-pools/surf-conditions",
+    "credit": "Bondi Surf Bathers’ Life Saving Club",
+    "network": "ipcamlive"
+  },
+  {
+    "spot_id": "sayulita",
+    "label": "Sayulita — Live Surf Cam",
+    "source_url": "https://thesurfersview.com/live-cams/mexico/sayulita-webcam-and-surf-report/",
+    "credit": "The Surfers View / The Dock Sayulita",
+    "type": "hls",
+    "stream_url": "https://sayulita.cdn.coastalcameranetwork.com/ptzcamera/sayulita/index.m3u8",
+    "network": "coastal-camera-network"
+  },
+  {
+    "spot_id": "playa-los-cerritos",
+    "label": "Cerritos Beach — Live Surf Cam",
+    "source_url": "https://thesurfersview.com/live-cams/mexico/cerritos-beach-cam-and-surf-report/",
+    "credit": "The Surfers View / Penthouse 11 at The Point",
+    "type": "hls",
+    "stream_url": "https://cerritos.cdn.coastalcameranetwork.com/ptzcamera/cerritosmex/index.m3u8",
+    "network": "coastal-camera-network"
+  },
+  {
+    "spot_id": "great-western",
+    "label": "Great Western Beach — North Shore Surf Cam",
+    "source_url": "https://www.northshorenewquay.co.uk/pages/surf-cam-live",
+    "credit": "North Shore Newquay",
+    "type": "iframe",
+    "embed_url": "https://g0.ipcamlive.com/player/player.php?alias=5d3eae691a269&autoplay=1&mute=1",
+    "network": "ipcamlive"
+  },
+  {
+    "spot_id": "rossnowlagh",
+    "label": "Rossnowlagh — Surf Club Cam",
+    "source_url": "https://rossnowlaghsurfclub.ie/surfcam/",
+    "credit": "Rossnowlagh Surf Club",
+    "type": "iframe",
+    "embed_url": "https://g0.ipcamlive.com/player/player.php?alias=641c1c9267f16&autoplay=1&mute=1",
+    "network": "ipcamlive"
+  },
+  {
+    "spot_id": "strandhill",
+    "label": "Strandhill — Surf School Cam",
+    "source_url": "https://strandhillsurfschool.com/live-cam/",
+    "credit": "Strandhill Surf School",
+    "type": "iframe",
+    "embed_url": "https://g0.ipcamlive.com/player/player.php?alias=strandhillsurfsch&autoplay=1&mute=1",
+    "network": "ipcamlive"
+  },
+  {
+    "spot_id": "mondello",
+    "label": "Mondello — Le Lunette Surf Cam",
+    "source_url": "https://vedetta.org/webcam/italia/sicilia/palermo/mondello-le-lunette/",
+    "credit": "Vedetta / Le Lunette",
+    "type": "hls",
+    "stream_url": "https://5e0add8153fcd.streamlock.net:1936/vedetta/mondello-le-lunette.stream/playlist.m3u8",
+    "network": "vedetta"
   }
 ]

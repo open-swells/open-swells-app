@@ -1,0 +1,263 @@
+[
+  {
+    "spot_id": "cox-bay",
+    "label": "Cox Bay — Long Beach Lodge Surf Cam",
+    "type": "youtube",
+    "video_id": "sCo9q5S52EM",
+    "channel_id": "UCuZpFoR29hw2aw_crGm6zzg",
+    "credit": "Long Beach Lodge Resort",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "cox-bay",
+    "label": "Cox Bay — Pacific Sands Surf Cam",
+    "type": "youtube",
+    "video_id": "LqaP8m2OIqM",
+    "channel_id": "UCh3WeKSQz23ahcYu045b1Pg",
+    "credit": "Pacific Sands Beach Resort",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "cox-bay",
+    "label": "Cox Bay — Pacific Sands HD Beach Cam",
+    "type": "youtube",
+    "video_id": "Tbt6_787CB8",
+    "channel_id": "UCh3WeKSQz23ahcYu045b1Pg",
+    "credit": "Pacific Sands Beach Resort",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "chestermans-beach-north",
+    "label": "North Chesterman Beach — Wickaninnish Inn Cam",
+    "type": "youtube",
+    "video_id": "mipOAPioCQg",
+    "channel_id": "UCW1DIPA5POQZ1Jh1x_vl_uQ",
+    "credit": "Wickaninnish Inn",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "tofino",
+    "label": "MacKenzie Beach — Ocean Village Resort Cam",
+    "type": "youtube",
+    "video_id": "5WdsHkKVanA",
+    "channel_id": "UC5sls141Xdq9tQdxCv4In7A",
+    "credit": "Ocean Village Resort",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "cox-bay",
+    "label": "Cox Bay — Crystal Cove Beach Resort Cam",
+    "type": "youtube",
+    "video_id": "AovvFApVnKc",
+    "channel_id": "UCJA-llhMSoLAV9tH8JOZ_LQ",
+    "credit": "Crystal Cove Beach Resort",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "tobay-beach",
+    "label": "TOBAY Beach Live Cam",
+    "type": "youtube",
+    "video_id": "Qzcvhq34p6w",
+    "channel_id": "UCQY024kp7zb5Ejogq2dhWUg",
+    "credit": "Town of Oyster Bay",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "georgica-pond",
+    "label": "Georgica Beach Surf & Weather Cam",
+    "type": "youtube",
+    "video_id": "xvMcuLPJbbs",
+    "channel_id": "UCZcwNw0XY08aump35U1UDkw",
+    "credit": "East End Ocean Rescue",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "higgins-beach",
+    "label": "Higgins Beach Live Webcam",
+    "type": "youtube",
+    "video_id": "CNjJze-S_R4",
+    "channel_id": "UCZ63kVFT7hf1K-Mx82MxFnQ",
+    "credit": "Higgins Beach",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "kennebunk-beach",
+    "label": "Kennebunk Beach — Seaside Inn Cam",
+    "type": "youtube",
+    "video_id": "MnBqd6bB4Jw",
+    "channel_id": "UC8gbWbcNNyb5-NIXvFklkOA",
+    "credit": "Boston and Maine Live",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "plum-island",
+    "label": "Plum Island Beach South Cam",
+    "type": "youtube",
+    "video_id": "ZPbgf9jLD4E",
+    "channel_id": "UCvB8asb1Wbc-Mur7oIZ3TxA",
+    "credit": "Newburyport.com",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "ogunquit-beach",
+    "label": "Ogunquit — Marginal Way Lighthouse Cam",
+    "type": "youtube",
+    "video_id": "RLIRtD89O7g",
+    "channel_id": "UCALmdjIUxpKqyUTxg5QOSMQ",
+    "credit": "Marginal Way Preservation Fund",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "ocean-city",
+    "label": "Ocean City MD — Econolodge Oceanfront Cam",
+    "type": "youtube",
+    "video_id": "zGima24vRHM",
+    "channel_id": "UCaB5aGiO7SXlksQrt18CWVA",
+    "credit": "Comfort Inn Boardwalk",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "surfside-pier",
+    "label": "Surfside Beach Oceanfront Hotel Cam",
+    "type": "youtube",
+    "video_id": "EaYwBsJERv0",
+    "channel_id": "UCyCEeUC3SHdsMP_3bLaYv4w",
+    "credit": "Surfside Beach Oceanfront Hotel",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "dania-beach",
+    "label": "Dania Beach Pier Cam",
+    "type": "youtube",
+    "video_id": "o1eTLR7Degs",
+    "channel_id": "UCpJ4goz4R_g2GqQHfixq3Xw",
+    "credit": "City of Dania Beach",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "fort-lauderdale-14th-street",
+    "label": "Fort Lauderdale Beach — Elbo Room Surf Cam",
+    "type": "youtube",
+    "video_id": "1j1lgppb0PY",
+    "channel_id": "UCUkUjr4syovc3NbLWtuVfYw",
+    "credit": "Elbo Room (ElboTV)",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "flagler",
+    "label": "Flagler Beach Pier Cam",
+    "type": "youtube",
+    "video_id": "iv7n8iufcVM",
+    "channel_id": "UC_0XgSLP4kJWRtrHfaikZyg",
+    "credit": "FlaglerA1A",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "carolina-beach",
+    "label": "Carolina Beach — Hamlet Ave Surf Cam",
+    "type": "youtube",
+    "video_id": "cVRG4zYdUP0",
+    "channel_id": "UCcISj1EEVFEUN-92YN7Xntg",
+    "credit": "Tony Silvagni Surf School",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "sunset-beach-usa-south-east-southern-north-carolina",
+    "label": "Sunset Beach Pier Cam",
+    "type": "youtube",
+    "video_id": "XrYV0wKDCMo",
+    "channel_id": "UCYP2o52KVpbcd8Y23moa2KA",
+    "credit": "Carolina Webcam Streaming",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "galveston",
+    "label": "Galveston Seawall Surf Cam",
+    "type": "youtube",
+    "video_id": "r9PwbZwEFas",
+    "channel_id": "UCTprn7AEnBMwRwkhs9jUFTg",
+    "credit": "Galveston TV",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "galveston-flagship",
+    "label": "Galveston — Murdoch's Seawall Cam",
+    "type": "youtube",
+    "video_id": "aZ0tx7eeLYU",
+    "channel_id": "UCTprn7AEnBMwRwkhs9jUFTg",
+    "credit": "Galveston TV",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "navarre-beach-pier",
+    "label": "Navarre Beach Pier Cam",
+    "type": "youtube",
+    "video_id": "EftSqhizPWQ",
+    "channel_id": "UClhCuebiP1AXXMxsYreHibw",
+    "credit": "Navarre Beach Pier Live",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "navarre-beach-pier",
+    "label": "Navarre Beach Cam",
+    "type": "youtube",
+    "video_id": "KeSCA73GFK0",
+    "channel_id": "UClhCuebiP1AXXMxsYreHibw",
+    "credit": "Navarre Beach Pier Live",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "pensacola-beach-pier",
+    "label": "Pensacola Beach — SRIA East Cam",
+    "type": "youtube",
+    "video_id": "890WmHX7h6U",
+    "channel_id": "UCC04nMAlJcTwsNUP4F3h2gw",
+    "credit": "Santa Rosa Island Authority",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "pensacola-beach-pier",
+    "label": "Pensacola Beach — SRIA West Cam",
+    "type": "youtube",
+    "video_id": "HKIc6CYlMzI",
+    "channel_id": "UCC04nMAlJcTwsNUP4F3h2gw",
+    "credit": "Santa Rosa Island Authority",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "pensacola-beach-pier",
+    "label": "Pensacola Beach — SRIA South Cam",
+    "type": "youtube",
+    "video_id": "Gmsn2Js2V4Q",
+    "channel_id": "UCC04nMAlJcTwsNUP4F3h2gw",
+    "credit": "Santa Rosa Island Authority",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "pensacola-beach",
+    "label": "Pensacola Beach — Resort Gulf & Pier Cam",
+    "type": "youtube",
+    "video_id": "vdr7QQ_HAgQ",
+    "channel_id": "UC6RbL0ZAyA_rc__Acbqh2mw",
+    "credit": "BLC Streams",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "st-andrews-state-park",
+    "label": "Shell Island — St. Andrews State Park Cam",
+    "type": "youtube",
+    "video_id": "Z27rB-CvPag",
+    "channel_id": "UC9-7NK79k1yRDvY6w2QHw8w",
+    "credit": "Beach TV Panama City Beach",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "alabama-point",
+    "label": "Orange Beach — Turquoise Place Cam",
+    "type": "youtube",
+    "video_id": "pJqrjIuvGFE",
+    "channel_id": "UCgrwcVSkW2L6rKCaRmLNfrw",
+    "credit": "Spectrum Resorts",
+    "network": "youtube"
+  }
+]
