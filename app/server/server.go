@@ -96,7 +96,9 @@ type LandingPageData struct {
 	SEO       SEOPage
 	SpotCount int
 	BuoyCount int
-	Live      LandingReport
+	// CamCount is how many spots have their own live cam.
+	CamCount int
+	Live     LandingReport
 	// ENSO is the El Niño popup; nil when ENSO is neutral or not loaded.
 	ENSO *ensoTeaser
 }
@@ -1625,11 +1627,12 @@ func run() {
 		renderTemplate(c, tmpl, "landing.html", LandingPageData{
 			SEO: SEOPage{
 				Title:       "OpenSwells | Free 16-Day Surf Forecasts",
-				Description: "Explore free 16-day swell forecasts and current conditions for thousands of surf spots worldwide.",
+				Description: "Explore free 16-day swell forecasts, current conditions and live surf cams for thousands of surf spots worldwide.",
 				Canonical:   siteURL + "/", OpenGraphTitle: "OpenSwells Surf Forecasts",
 			},
 			SpotCount: spotStore.Count(),
 			BuoyCount: stationStore.ActiveCount(),
+			CamCount:  camStore.SpotCount(),
 			Live:      landing.reportForModel(forecastDir, spotStore, surfZoneStore, siteURL, c.Query("spot"), c.Query("model")),
 			ENSO:      newENSOTeaser(ensoTracker.Current()),
 		})

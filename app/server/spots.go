@@ -1156,7 +1156,8 @@ func spotPageDataForModel(baseForecastDir string, zones *SurfZoneStore, siteURL 
 		tide, hasTide = spotTide(baseForecastDir, spot.ID,
 			rows[0].Time.Add(-24*time.Hour), rows[len(rows)-1].Time.Add(24*time.Hour))
 	}
-	seo := spotSEOPage(siteURL, spotStore, spot)
+	cams := camStore.ForSpotWithNearby(spot, spotStore, defaultNearbyCamMiles)
+	seo := spotSEOPage(siteURL, spotStore, spot, cams)
 	nearby := spotStore.Nearby(spot, 6)
 	region, _ := regionTree.ForSpot(spot.ID)
 	crumbs := []Crumb{{Name: "Map", URL: "/map?spot=" + spot.ID + modelAmpQuery(model.ID)}}
@@ -1173,7 +1174,6 @@ func spotPageDataForModel(baseForecastDir string, zones *SurfZoneStore, siteURL 
 	seo.OGDescription = text.Summary
 	seo.ImageURL = siteURL + SpotCardPath(baseForecastDir, spot.ID, "")
 	seo.ImageAlt = fmt.Sprintf("Swell height map around %s with the swells arriving there now", spotStore.SEOName(spot))
-	cams := camStore.ForSpotWithNearby(spot, spotStore, defaultNearbyCamMiles)
 	return SpotPageData{
 		TimeZone:        loc.String(),
 		SEO:             seo,
@@ -1194,7 +1194,7 @@ func spotPageDataForModel(baseForecastDir string, zones *SurfZoneStore, siteURL 
 		Exposure:        exposure,
 		HasExposure:     hasExposure,
 		ExposureMapURL:  "/surf-spots/" + url.PathEscape(spot.ID) + "/exposure.png",
-		PageHeading:     seo.OpenGraphTitle,
+		PageHeading:     spotStore.SEOName(spot) + " Surf Forecast",
 		Coordinates:     coordinateLabel(spot.Lat, spot.Lon),
 		Latitude:        spot.Lat,
 		Longitude:       spot.Lon,
