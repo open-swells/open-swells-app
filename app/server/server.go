@@ -1453,6 +1453,13 @@ func run() {
 	if err != nil {
 		log.Fatalf("failed to load surf spots: %v", err)
 	}
+	camStore, err = NewCamStore(getenvDefault("CAMS_PATH", "./data/cams.json"))
+	if err != nil {
+		log.Printf("warning: failed to load live cams: %v", err)
+		camStore = &CamStore{bySpot: map[string][]SpotCam{}}
+	} else if camStore.Count() > 0 {
+		log.Printf("loaded %d live cams across %d spots", camStore.Count(), camStore.SpotCount())
+	}
 	siteURL, err := canonicalSiteURL(getenvDefault("SITE_URL", "https://openswells.com"))
 	if err != nil {
 		log.Fatal(err)
@@ -1598,6 +1605,7 @@ func run() {
 	router.GET("/api/spots", publicCORS(), spotStore.handleList)
 	router.GET("/api/spots/:slug", publicCORS(), expensiveConcurrency, spotAPISnapshotHandler(forecastDir, siteURL))
 	router.GET("/api/detail/spot/:slug", expensiveConcurrency, spotDetailHandler(forecastDir, surfZoneStore, siteURL))
+	router.GET("/api/spots/:slug/cams", spotCamsHandler())
 	router.GET("/api/detail/buoy/:stationId", expensiveLimiter.middleware(clientIPKey), expensiveConcurrency, buoyDetailHandler(cache, siteURL))
 	router.GET("/embed/spot/:slug", expensiveConcurrency, embedSpotHandler(tmpl, forecastDir, siteURL))
 	router.GET(developersPagePath, developersPageHandler(tmpl, siteURL))

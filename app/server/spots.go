@@ -1063,6 +1063,8 @@ type SpotPageData struct {
 	NearbySpots    []NearbySpot
 	Tide           SpotTide
 	HasTide        bool
+	Cams           []SpotCam
+	HasCams        bool
 	// Crumbs lead from the region pages down to the spot (Map alone
 	// for a spot without a region).
 	Crumbs  []Crumb
@@ -1171,6 +1173,7 @@ func spotPageDataForModel(baseForecastDir string, zones *SurfZoneStore, siteURL 
 	seo.OGDescription = text.Summary
 	seo.ImageURL = siteURL + SpotCardPath(baseForecastDir, spot.ID, "")
 	seo.ImageAlt = fmt.Sprintf("Swell height map around %s with the swells arriving there now", spotStore.SEOName(spot))
+	cams := camStore.ForSpotWithNearby(spot, spotStore, defaultNearbyCamMiles)
 	return SpotPageData{
 		TimeZone:        loc.String(),
 		SEO:             seo,
@@ -1198,6 +1201,8 @@ func spotPageDataForModel(baseForecastDir string, zones *SurfZoneStore, siteURL 
 		NearbySpots:     nearby,
 		Tide:            tide,
 		HasTide:         hasTide,
+		Cams:            cams,
+		HasCams:         len(cams) > 0,
 		Crumbs:          crumbs,
 		Text:            text,
 		SiteURL:         siteURL,

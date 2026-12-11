@@ -1,0 +1,452 @@
+[
+  {
+    "spot_id": "pipeline",
+    "label": "Banzai Pipeline Live Surf Cam",
+    "type": "youtube",
+    "video_id": "Fp7l8XASb9Y",
+    "channel_id": "UCJRuk-FJ6dzX0MOpnd0UDCg",
+    "credit": "Explore.org",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "queens-usa-hawaii-oahu",
+    "label": "Waikiki Beach — Park Shore Cam",
+    "type": "youtube",
+    "video_id": "kCPppYpcY_s",
+    "channel_id": "UCspnu6n44ydqafj6nFIw5hw",
+    "credit": "Ozolio Plus",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "queens-usa-hawaii-oahu",
+    "label": "Waikiki Beach — Marriott Resort Cam",
+    "type": "youtube",
+    "video_id": "YN_hKunSIg0",
+    "channel_id": "UC5lNakfSdpqXCW214H5sBgQ",
+    "credit": "Ozolio Live",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "canoe-s",
+    "label": "Waikiki Beach — Park Shore Cam",
+    "type": "youtube",
+    "video_id": "kCPppYpcY_s",
+    "channel_id": "UCspnu6n44ydqafj6nFIw5hw",
+    "credit": "Ozolio Plus",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "walls",
+    "label": "South Shore Surf Cam — Waikiki Aquarium",
+    "type": "youtube",
+    "video_id": "WIUg8wzhq1g",
+    "channel_id": "UCJW_nwNBvudCacX7c5hR6aA",
+    "credit": "Waikiki Aquarium",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "huntington-pier",
+    "label": "Huntington Beach Pier Cam",
+    "type": "youtube",
+    "video_id": "mhQjsLBfOoY",
+    "channel_id": "UCqaosllyy3vU5eHadlDShpg",
+    "credit": "City of Huntington Beach",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "huntington-pier",
+    "label": "Huntington Beach Lifeguard HQ Cam",
+    "type": "youtube",
+    "video_id": "RGYlFjV-dtc",
+    "channel_id": "UCqaosllyy3vU5eHadlDShpg",
+    "credit": "City of Huntington Beach",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "manhattan-beach-pier",
+    "label": "Manhattan Beach Pier Surf Cam",
+    "type": "youtube",
+    "video_id": "tBEIYdw1HeM",
+    "channel_id": "UCb9l_tMje_158WFOEkQ_bcA",
+    "credit": "The Surfers View",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "venice-breakwater",
+    "label": "Venice Beach & Breakwater Live Surf Cam",
+    "type": "youtube",
+    "video_id": "GBcHDAT_8H4",
+    "channel_id": "UCqzKLAP6vM4t4zn2ZOtMPIw",
+    "credit": "Venice Vive",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "venice-breakwater",
+    "label": "Venice Beach — Venice V Hotel Cam",
+    "type": "youtube",
+    "video_id": "EO_1LWqsCNE",
+    "channel_id": "UCegzBUd6-PYoO_v7gjJgufg",
+    "credit": "Teleport.camera",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "santa-monica-samo-20",
+    "label": "Santa Monica Beach & Pier Cam",
+    "type": "youtube",
+    "video_id": "v97JpT3ZA0w",
+    "channel_id": "UCJRuk-FJ6dzX0MOpnd0UDCg",
+    "credit": "Explore.org",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "redondo-beach",
+    "label": "Redondo Beach Pier Cam",
+    "type": "youtube",
+    "video_id": "TuVOKRP7IBA",
+    "channel_id": "UCixOCrY4J6zCwJ2xP2TO1Mw",
+    "credit": "City of Redondo Beach",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "campus-point",
+    "label": "Campus Point Surf Cam",
+    "type": "youtube",
+    "video_id": "Gku_mSvCB8o",
+    "channel_id": "UCxd6_Ql2p4OoSXbKZGP0bmg",
+    "credit": "GRIT",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "oceanside-pier",
+    "label": "Oceanside Wide West Beach Cam",
+    "type": "youtube",
+    "video_id": "OYqo4dqYjh0",
+    "channel_id": "UC88QpAaX8sdqm1fWYSjzbSQ",
+    "credit": "San Diego Web Cam",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "south-carlsbad-state-beach",
+    "label": "Carlsbad Beach Live Cam",
+    "type": "youtube",
+    "video_id": "dyX57HKeckg",
+    "channel_id": "UCdMUgj9aXg5rBjw3ep8R7Pg",
+    "credit": "Earth Watch Live",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "la-jolla-shores",
+    "label": "La Jolla Beach Live Cam",
+    "type": "youtube",
+    "video_id": "Hs1bzxJe-oc",
+    "channel_id": "UCdMUgj9aXg5rBjw3ep8R7Pg",
+    "credit": "Earth Watch Live",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "linda-mar-usa-california-san-mateo",
+    "label": "Mori Point, Pacifica 4K Live Cam",
+    "type": "youtube",
+    "video_id": "iQ7XJDXYSMo",
+    "channel_id": "UC029bcZGqxOsRkvWrZLhgKQ",
+    "credit": "Chamberlin Nature",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "linda-mar-usa-california-sf-marin",
+    "label": "Mori Point, Pacifica 4K Live Cam",
+    "type": "youtube",
+    "video_id": "iQ7XJDXYSMo",
+    "channel_id": "UC029bcZGqxOsRkvWrZLhgKQ",
+    "credit": "Chamberlin Nature",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "lover-s-point",
+    "label": "Monterey Bay Live Cam",
+    "type": "youtube",
+    "video_id": "fVa6-zCBR7A",
+    "channel_id": "UCnM5iMGiKsZg-iOlIO2ZkdQ",
+    "credit": "Monterey Bay Aquarium",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "jax-beach-pier",
+    "label": "Jacksonville Beach Live Surf Cam",
+    "type": "youtube",
+    "video_id": "bZ4uxyLqV-E",
+    "channel_id": "UCGG6iTf5eFcFY0OeIyjfbVQ",
+    "credit": "911 Surf Report",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "new-smyrna-inlet",
+    "label": "New Smyrna Beach 180° Cam",
+    "type": "youtube",
+    "video_id": "550p9smwjPM",
+    "channel_id": "UCjYc5xAEWCYIcqG1-KC9nZQ",
+    "credit": "Volusia Beaches",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "vilano-beach",
+    "label": "North Vilano — South Ponte Vedra Surf Cam",
+    "type": "youtube",
+    "video_id": "o4BJ-eDgYrM",
+    "channel_id": "UCGKOoJhHZiQhDyfvaZ8aAYw",
+    "credit": "SurfStationCam",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "south-ponte-vedra-beach",
+    "label": "North Vilano — South Ponte Vedra Surf Cam",
+    "type": "youtube",
+    "video_id": "o4BJ-eDgYrM",
+    "channel_id": "UCGKOoJhHZiQhDyfvaZ8aAYw",
+    "credit": "SurfStationCam",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "deerfield-beach-pier",
+    "label": "Deerfield Beach Live Cam",
+    "type": "youtube",
+    "video_id": "rdeoEeJ00xA",
+    "channel_id": "UCGOxU-8iNOeoG3a337shXoA",
+    "credit": "Deerfield Beach Live",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "commercial-pier",
+    "label": "Pompano Beach Live Cam",
+    "type": "youtube",
+    "video_id": "zclpD3QKEK4",
+    "channel_id": "UCDDd_7qKvp35LC_Pps6NQSg",
+    "credit": "Florida Live",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "destin",
+    "label": "Destin Live Beach Cam",
+    "type": "youtube",
+    "video_id": "_Zqi24i0fl4",
+    "channel_id": "UCjbR87d5cOpRcPU13fAmPMQ",
+    "credit": "Ocean Reef Resorts",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "point-o-rocks",
+    "label": "Siesta Key Beach Live Cam",
+    "type": "youtube",
+    "video_id": "NLhxcyzXQxM",
+    "channel_id": "UCgPDwePWls1uuZx0109bWzg",
+    "credit": "Siesta Beach Live",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "nags-head",
+    "label": "Nags Head Oceanfront 4K Beach Cam",
+    "type": "youtube",
+    "video_id": "nqzBqUyaWiM",
+    "channel_id": "UCrn0oLlqBp1z5sh_wdqMqIg",
+    "credit": "Sunnyside Up Weather",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "mason-s-inlet",
+    "label": "Johnnie Mercers Pier — North View (Wrightsville Beach)",
+    "type": "youtube",
+    "video_id": "yQG1M1GU_pI",
+    "channel_id": "UCB7ob4yc62yZAs24KYh3IjQ",
+    "credit": "Johnnie Mercers Fishing Pier",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "mason-s-inlet",
+    "label": "Johnnie Mercers Pier — South View (Wrightsville Beach)",
+    "type": "youtube",
+    "video_id": "itXoEFJZtD0",
+    "channel_id": "UCB7ob4yc62yZAs24KYh3IjQ",
+    "credit": "Johnnie Mercers Fishing Pier",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "holden-beach",
+    "label": "Holden Beach Live Webcam",
+    "type": "youtube",
+    "video_id": "sBtvpwKH2BE",
+    "channel_id": "UCYP2o52KVpbcd8Y23moa2KA",
+    "credit": "Carolina Webcam Streaming",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "surfside-pier",
+    "label": "Surfside Beach Pier Cam",
+    "type": "youtube",
+    "video_id": "hXqjUfQJf9U",
+    "channel_id": "UCOkHmC8gMrifs24PrPmTumg",
+    "credit": "Town of Surfside Beach",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "myrtle-beach-38th-to-41st",
+    "label": "Myrtle Beach Boardwalk Cam",
+    "type": "youtube",
+    "video_id": "UKtfCDXhCq0",
+    "channel_id": "UC_fclmrAMo6eXyXCZ9LILew",
+    "credit": "Myrtle Beach Today",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "ocean-city-8th-street",
+    "label": "Ocean City NJ Live Beach & Surf Cams",
+    "type": "youtube",
+    "video_id": "1l-nqyyhzro",
+    "channel_id": "UCpb8WxAsZPIwaAsNbbKLzmg",
+    "credit": "ms36K",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "ocean-city-14th-15th-st",
+    "label": "Ocean City Fishing Club Cam",
+    "type": "youtube",
+    "video_id": "9S4VUEFfo_g",
+    "channel_id": "UC-szBTOZqw5cvTbOtgwy7KA",
+    "credit": "Jim Ginn",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "36th-street-usa-north-east-new-jersey",
+    "label": "Sea Isle City Beach Patrol Webcam",
+    "type": "youtube",
+    "video_id": "FYOGiFH60uM",
+    "channel_id": "UC0BaUi4Ob9uA1qKsF6N8D6Q",
+    "credit": "Sea Isle City Beach Patrol",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "36th-street-usa-north-east-new-jersey",
+    "label": "Sea Isle City Spinnaker Beach Cam",
+    "type": "youtube",
+    "video_id": "BY_Lar5zLr8",
+    "channel_id": "UC1ia-zIvH6uuHAEfdNUEVqA",
+    "credit": "seethisview",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "the-cove-cape-may",
+    "label": "Cape May Cove Beach & Lighthouse Cam",
+    "type": "youtube",
+    "video_id": "gV2Lj_a-IoQ",
+    "channel_id": "UC-szBTOZqw5cvTbOtgwy7KA",
+    "credit": "Jim Ginn",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "margate-pier",
+    "label": "Margate Fishing Pier Surf Cam",
+    "type": "youtube",
+    "video_id": "rA2dkqcDGM4",
+    "channel_id": "UC-caLIi1HspXkq2Dwh-kC9A",
+    "credit": "seethisview-ventnor",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "supertubes-j-bay",
+    "label": "Jeffreys Bay — Supertubes & Lower Point Live Cam",
+    "type": "youtube",
+    "video_id": "7rdk79WCsQs",
+    "channel_id": "UCLmKcWr9EjhgrlivvJQovOQ",
+    "credit": "SA Webcams",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "muizenburg-corner",
+    "label": "Muizenberg Beach Live Surf Cam",
+    "type": "youtube",
+    "video_id": "JkK8vMtHo24",
+    "channel_id": "UCef_Yfk6baScsTCcDxzXE5Q",
+    "credit": "REEF South Africa",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "milnerton",
+    "label": "Milnerton Beach & Table Mountain Live Cam",
+    "type": "youtube",
+    "video_id": "4pIX1LDow44",
+    "channel_id": "UCFugE3twPWhIJnZsrFjJaBg",
+    "credit": "Key to Cape Town",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "costa-da-caparica",
+    "label": "Costa da Caparica Panoramic Live Cam",
+    "type": "youtube",
+    "video_id": "_LUOa8uffGE",
+    "channel_id": "UCHSNLuGE3aeMG1RaS4r6sFg",
+    "credit": "Playocean",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "albufeira",
+    "label": "Albufeira Beach Live Cam",
+    "type": "youtube",
+    "video_id": "GeQVAs9N490",
+    "channel_id": "UC7ekPkSzne_PsGbRJP0nkeg",
+    "credit": "Webcams Online",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "polzeath",
+    "label": "Polzeath Beach Community Webcam",
+    "type": "youtube",
+    "video_id": "diIR3SN_c6k",
+    "channel_id": "UCiizs91Obdveqoce7kSmImA",
+    "credit": "Polzeath House",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "jimbaran-shorey",
+    "label": "Bukit Jimbaran 4K Coastal Panorama Cam",
+    "type": "youtube",
+    "video_id": "L1duJDAqbJY",
+    "channel_id": "UCjc3XanPPTV1Ar1ec6ElXTg",
+    "credit": "Bali Weather Live Stream",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "tamarindo-costa-rica-guanacaste",
+    "label": "Tamarindo Beach Live Cam",
+    "type": "youtube",
+    "video_id": "QT-KDqUpqsI",
+    "channel_id": "UCdMUgj9aXg5rBjw3ep8R7Pg",
+    "credit": "Earth Watch Live",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "tamarindo-costa-rica-guanacaste",
+    "label": "Tamarindo Diria Beach Live Cam",
+    "type": "youtube",
+    "video_id": "cdcBYdVh3To",
+    "channel_id": "UCdMUgj9aXg5rBjw3ep8R7Pg",
+    "credit": "Earth Watch Live",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "hermosa",
+    "label": "Playa Hermosa (Jaco) 24/7 Live Beach Cam",
+    "type": "youtube",
+    "video_id": "Yo5Xg9v7qfY",
+    "channel_id": "UCpQl8iyncZbhSDL9UmrgLLA",
+    "credit": "LocalView",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "maspalomas",
+    "label": "Playa del Ingles / Maspalomas Live Cam",
+    "type": "youtube",
+    "video_id": "4sBtmiClPQs",
+    "channel_id": "UCgdZeUkH7FOY1PhaCXSXpxA",
+    "credit": "Streamer Haffner",
+    "network": "youtube"
+  }
+]

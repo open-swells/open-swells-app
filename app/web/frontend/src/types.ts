@@ -110,6 +110,24 @@ export interface BuoyDetailResponse {
   hasForecastError: boolean;
 }
 
+export interface SpotCam {
+  spot_id: string;
+  label: string;
+  type: 'youtube' | 'hls' | 'image' | 'iframe';
+  video_id?: string;
+  channel_id?: string;
+  stream_url?: string;
+  embed_url?: string;
+  thumbnail_url?: string;
+  source_url?: string;
+  credit?: string;
+  network?: string;
+  nearby?: boolean;
+  distance_mi?: number;
+  from_spot_id?: string;
+  from_spot_name?: string;
+}
+
 export interface SpotDetailResponse {
   kind: 'spot';
   id: string;
@@ -136,6 +154,8 @@ export interface SpotDetailResponse {
   hasZone: boolean;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   zone: any;
+  hasCams?: boolean;
+  cams?: SpotCam[];
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   forecastSummary: Array<{ Date: string; DateAbv: string; WaveHeight: string; Condition: string }>;
 }
