@@ -35,7 +35,7 @@ func TestSpotSEOIdentitiesAreUnique(t *testing.T) {
 	canonicals := make(map[string]string, store.Count())
 	headings := make(map[string]string, store.Count())
 	for _, spot := range store.All() {
-		seo := spotSEOPage("https://openswells.com", store, spot)
+		seo := spotSEOPage("https://openswells.com", store, spot, nil)
 		values := []struct {
 			kind  string
 			value string
@@ -216,5 +216,30 @@ func TestSurfSpotCanonicalRouteAndRenderedSEO(t *testing.T) {
 		if response.Code != http.StatusNotFound {
 			t.Errorf("%s status = %d, want 404", path, response.Code)
 		}
+	}
+}
+
+func TestSpotSEOMentionsLiveCams(t *testing.T) {
+	store, err := NewSpotStore(filepath.Join("..", "data", "spots.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	spot, ok := store.Get("huntington-pier")
+	if !ok {
+		t.Fatal("huntington-pier missing from spots.json")
+	}
+	plain := spotSEOPage("https://openswells.com", store, spot, nil)
+	if strings.Contains(plain.Title, "Live Cam") || strings.Contains(plain.Description, "live") {
+		t.Errorf("spot without cams mentions one: %q / %q", plain.Title, plain.Description)
+	}
+	own := spotSEOPage("https://openswells.com", store, spot, []SpotCam{{Label: "Pier"}})
+	if !strings.HasSuffix(own.Title, "Surf Forecast & Live Cam | OpenSwells") ||
+		own.OpenGraphTitle != strings.TrimSuffix(own.Title, " | OpenSwells") ||
+		!strings.HasPrefix(own.Description, "Live surf cam") {
+		t.Errorf("own cam SEO = %q / %q / %q", own.Title, own.OpenGraphTitle, own.Description)
+	}
+	nearby := spotSEOPage("https://openswells.com", store, spot, []SpotCam{{Nearby: true, FromSpotName: "Bolsa Chica"}})
+	if nearby.Title != plain.Title || !strings.HasSuffix(nearby.Description, "Includes a live cam at nearby Bolsa Chica.") {
+		t.Errorf("nearby cam SEO = %q / %q", nearby.Title, nearby.Description)
 	}
 }

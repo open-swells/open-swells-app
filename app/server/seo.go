@@ -46,7 +46,12 @@ func canonicalSiteURL(raw string) (string, error) {
 	return raw, nil
 }
 
-func spotSEOPage(siteURL string, store *SpotStore, spot Spot) SEOPage {
+// spotSEOPage is a spot page's search and link-preview metadata. cams are
+// the live cams the page shows (camStore.ForSpotWithNearby): a spot with
+// its own cam says so in its title and description, and one showing a
+// nearby spot's cam mentions it in the description only, since the cam is
+// not of this break.
+func spotSEOPage(siteURL string, store *SpotStore, spot Spot, cams []SpotCam) SEOPage {
 	name := store.SEOName(spot)
 	canonical := siteURL + "/surf-spots/" + url.PathEscape(spot.ID)
 	region := strings.TrimSpace(spot.Region)
@@ -60,6 +65,15 @@ func spotSEOPage(siteURL string, store *SpotStore, spot Spot) SEOPage {
 	}
 	description := fmt.Sprintf("Current and upcoming surf conditions for %s%s, including swell height, period, direction, wind, and tide information when available.", name, where)
 	heading := name + " Surf Forecast"
+	title := heading
+	hasOwnCam := len(cams) > 0 && !cams[0].Nearby
+	switch {
+	case hasOwnCam:
+		title = heading + " & Live Cam"
+		description = fmt.Sprintf("Live surf cam plus current and upcoming surf conditions for %s%s, including swell height, period, direction, wind, and tide information when available.", name, where)
+	case len(cams) > 0 && cams[0].FromSpotName != "":
+		description += fmt.Sprintf(" Includes a live cam at nearby %s.", cams[0].FromSpotName)
+	}
 	placeID := canonical + "#place"
 	// Breadcrumbs follow the region hub pages down to the spot, or
 	// fall back to the map for a spot without a region.
@@ -81,7 +95,7 @@ func spotSEOPage(siteURL string, store *SpotStore, spot Spot) SEOPage {
 		"@graph": []interface{}{
 			map[string]interface{}{
 				"@type": "WebPage", "@id": canonical + "#webpage", "url": canonical,
-				"name": heading, "description": description,
+				"name": title, "description": description,
 				"mainEntity": map[string]interface{}{"@id": placeID},
 				"breadcrumb": map[string]interface{}{"@id": canonical + "#breadcrumb"},
 			},
@@ -98,8 +112,8 @@ func spotSEOPage(siteURL string, store *SpotStore, spot Spot) SEOPage {
 		},
 	}
 	return SEOPage{
-		Title: heading + " | OpenSwells", Description: description, Canonical: canonical,
-		OpenGraphTitle: heading, StructuredData: structuredData,
+		Title: title + " | OpenSwells", Description: description, Canonical: canonical,
+		OpenGraphTitle: title, StructuredData: structuredData,
 	}
 }
 

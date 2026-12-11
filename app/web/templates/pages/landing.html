@@ -262,7 +262,7 @@
                 OpenSwells
             </h1>
             <p class="hero-pitch mt-4 max-w-xl mx-auto text-[15px] md:text-base leading-relaxed text-[#b7bac1] [text-wrap:balance]">
-                <strong>Free, 16-day swell forecasts</strong> for {{formatcount .SpotCount}} surf spots{{if .BuoyCount}} and {{formatcount .BuoyCount}} live buoys{{end}}. Open-source, no subscription.
+                <strong>Free, 16-day swell forecasts</strong> for {{formatcount .SpotCount}} surf spots{{if .BuoyCount}} and {{formatcount .BuoyCount}} live buoys{{end}}{{if .CamCount}}, plus live surf cams at {{formatcount .CamCount}} breaks{{end}}. Open-source, no subscription.
             </p>
             <div class="hero-actions mt-6 max-w-xl mx-auto flex items-center gap-2">
                 <div class="spot-search" data-spot-search>
