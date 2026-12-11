@@ -1,0 +1,22 @@
+[
+  {
+    "spot_id": "poipu",
+    "label": "Poipu Beach \u2014 Sheraton Kauai Cam",
+    "type": "youtube",
+    "video_id": "tuj4OvU6UZI",
+    "channel_id": "UCspnu6n44ydqafj6nFIw5hw",
+    "source_url": "https://www.youtube.com/watch?v=tuj4OvU6UZI",
+    "credit": "Ozolio Plus",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "queens-usa-hawaii-oahu",
+    "label": "Waikiki Beach \u2014 Marriott Resort Ozolio Plus Cam",
+    "type": "youtube",
+    "video_id": "_tF6BRZxzXI",
+    "channel_id": "UCspnu6n44ydqafj6nFIw5hw",
+    "source_url": "https://www.youtube.com/watch?v=_tF6BRZxzXI",
+    "credit": "Ozolio Plus",
+    "network": "youtube"
+  }
+]

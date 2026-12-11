@@ -1,0 +1,82 @@
+[
+  {
+    "spot_id": "praia-do-norte-portugal-north-beira",
+    "label": "Nazaré — Praia do Norte Live",
+    "type": "youtube",
+    "video_id": "_Gi8UC_HPKM",
+    "channel_id": "UCJRuk-FJ6dzX0MOpnd0UDCg",
+    "source_url": "https://www.youtube.com/watch?v=_Gi8UC_HPKM",
+    "credit": "Explore.org",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "costa-da-caparica",
+    "label": "Costa da Caparica — Panoramic Live Cam",
+    "type": "youtube",
+    "video_id": "oDbKeeojgyk",
+    "channel_id": "UCHSNLuGE3aeMG1RaS4r6sFg",
+    "source_url": "https://www.youtube.com/watch?v=oDbKeeojgyk",
+    "credit": "Playocean",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "praia-do-meco",
+    "label": "Praia do Meco Live Cam",
+    "type": "youtube",
+    "video_id": "EqnyST2s53I",
+    "channel_id": "UCHSNLuGE3aeMG1RaS4r6sFg",
+    "source_url": "https://www.youtube.com/watch?v=EqnyST2s53I",
+    "credit": "Playocean",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "somo",
+    "label": "Loredo and Somo Surf Cam",
+    "type": "youtube",
+    "video_id": "bV_ltoX7Jy8",
+    "channel_id": "UCHu6Tk3ZKYpLxPNF4SyXpqA",
+    "source_url": "https://www.youtube.com/watch?v=bV_ltoX7Jy8",
+    "credit": "SurfCam.io",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "paguera-tora",
+    "label": "Paguera Tora Beach Live Cam",
+    "type": "youtube",
+    "video_id": "pOBUep2YwDE",
+    "channel_id": "UCe5o5VIs9avmljPs_pJCHtQ",
+    "source_url": "https://www.youtube.com/watch?v=pOBUep2YwDE",
+    "credit": "Mallorca Webcam",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "scheveningen",
+    "label": "Scheveningen Beach Live Cam",
+    "type": "youtube",
+    "video_id": "A5kXiKzbBFs",
+    "channel_id": "UCgDKPUQWlxzaqPm6tOFrInw",
+    "source_url": "https://www.youtube.com/watch?v=A5kXiKzbBFs",
+    "credit": "Strandweer.nu",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "ter-heijde",
+    "label": "Ter Heijde Beach Live Cam",
+    "type": "youtube",
+    "video_id": "fXL2w_ZBQp8",
+    "channel_id": "UCgDKPUQWlxzaqPm6tOFrInw",
+    "source_url": "https://www.youtube.com/watch?v=fXL2w_ZBQp8",
+    "credit": "Strandweer.nu",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "texel-paal-17",
+    "label": "Texel Paal 17 Beach Live Cam",
+    "type": "youtube",
+    "video_id": "Hq2Qbcuph4w",
+    "channel_id": "UCne6b1whLLhDRJ-IXWNWZbQ",
+    "source_url": "https://www.youtube.com/watch?v=Hq2Qbcuph4w",
+    "credit": "TexelInformatie",
+    "network": "youtube"
+  }
+]

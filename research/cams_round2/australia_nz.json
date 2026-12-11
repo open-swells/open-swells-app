@@ -1,0 +1,93 @@
+[
+  {
+    "spot_id": "brunswick-heads-north",
+    "label": "Brunswick Heads bar — live coastal cam",
+    "type": "hls",
+    "stream_url": "https://d1nm4r8e5x1rwd.cloudfront.net/cw/brunswickheadscamera.stream/playlist.m3u8",
+    "source_url": "https://www.nsw.gov.au/driving-boating-and-transport/using-waterways-boating-and-transport-information/conditions-weather-and-tides/webcams/brunswick-heads",
+    "credit": "Transport for NSW",
+    "network": "coastalcoms"
+  },
+  {
+    "spot_id": "evans-head-main-beach",
+    "label": "Evans Head bar — live coastal cam",
+    "type": "hls",
+    "stream_url": "https://d1nm4r8e5x1rwd.cloudfront.net/cw/evansheadcamera.stream/playlist.m3u8",
+    "source_url": "https://www.nsw.gov.au/driving-boating-and-transport/using-waterways-boating-and-transport-information/conditions-weather-and-tides/webcams/evans-head",
+    "credit": "Transport for NSW",
+    "network": "coastalcoms"
+  },
+  {
+    "spot_id": "nambucca-heads-breakwater",
+    "label": "Nambucca Heads bar — live coastal cam",
+    "type": "hls",
+    "stream_url": "https://d1nm4r8e5x1rwd.cloudfront.net/cw/nambuccacamera.stream/playlist.m3u8",
+    "source_url": "https://www.nsw.gov.au/driving-boating-and-transport/using-waterways-boating-and-transport-information/conditions-weather-and-tides/webcams/nambucca-heads",
+    "credit": "Transport for NSW",
+    "network": "coastalcoms"
+  },
+  {
+    "spot_id": "north-wall-australia-nsw-mid-north-coast",
+    "label": "Port Macquarie bar — live coastal cam",
+    "type": "hls",
+    "stream_url": "https://d1nm4r8e5x1rwd.cloudfront.net/cw/portmacquariecamera.stream/playlist.m3u8",
+    "source_url": "https://www.nsw.gov.au/driving-boating-and-transport/using-waterways-boating-and-transport-information/conditions-weather-and-tides/webcams/port-macquarie",
+    "credit": "Transport for NSW",
+    "network": "coastalcoms"
+  },
+  {
+    "spot_id": "kingscliff",
+    "label": "Cudgen Creek entrance — live coastal cam",
+    "type": "hls",
+    "stream_url": "https://d1nm4r8e5x1rwd.cloudfront.net/cw/cudgencamera.stream/playlist.m3u8",
+    "source_url": "https://www.nsw.gov.au/driving-boating-and-transport/using-waterways-boating-and-transport-information/conditions-weather-and-tides/webcams/cudgen",
+    "credit": "Transport for NSW",
+    "network": "coastalcoms"
+  },
+  {
+    "spot_id": "tuncurry-breakwall",
+    "label": "Forster–Tuncurry entrance — live coastal cam",
+    "type": "hls",
+    "stream_url": "https://d1nm4r8e5x1rwd.cloudfront.net/cw/forstercamera.stream/playlist.m3u8",
+    "source_url": "https://www.nsw.gov.au/driving-boating-and-transport/using-waterways-boating-and-transport-information/conditions-weather-and-tides/webcams/forster",
+    "credit": "Transport for NSW",
+    "network": "coastalcoms"
+  },
+  {
+    "spot_id": "moruya-rivermouth",
+    "label": "Moruya River entrance — live coastal cam",
+    "type": "hls",
+    "stream_url": "https://d1nm4r8e5x1rwd.cloudfront.net/cw/moruyacamera.stream/playlist.m3u8",
+    "source_url": "https://www.nsw.gov.au/driving-boating-and-transport/using-waterways-boating-and-transport-information/conditions-weather-and-tides/webcams/moruya",
+    "credit": "Transport for NSW",
+    "network": "coastalcoms"
+  },
+  {
+    "spot_id": "narooma-breakwall",
+    "label": "Narooma bar — live coastal cam",
+    "type": "hls",
+    "stream_url": "https://d1nm4r8e5x1rwd.cloudfront.net/cw/naroomacamera.stream/playlist.m3u8",
+    "source_url": "https://www.nsw.gov.au/driving-boating-and-transport/using-waterways-boating-and-transport-information/conditions-weather-and-tides/webcams/narooma",
+    "credit": "Transport for NSW",
+    "network": "coastalcoms"
+  },
+  {
+    "spot_id": "merimbula-bar",
+    "label": "Merimbula bar — live coastal cam",
+    "type": "hls",
+    "stream_url": "https://d1nm4r8e5x1rwd.cloudfront.net/cw/merimbulacamera.stream/playlist.m3u8",
+    "source_url": "https://www.nsw.gov.au/driving-boating-and-transport/using-waterways-boating-and-transport-information/conditions-weather-and-tides/webcams/merimbula",
+    "credit": "Transport for NSW",
+    "network": "coastalcoms"
+  },
+  {
+    "spot_id": "raglan-manu-bay",
+    "label": "Manu Bay live surf cam",
+    "type": "youtube",
+    "video_id": "7N_KlxHzrkg",
+    "channel_id": "UCqR6Fd9jS7RKKw9SWCR3HDw",
+    "source_url": "https://www.youtube.com/watch?v=7N_KlxHzrkg",
+    "credit": "Raglan Sportfishing",
+    "network": "youtube"
+  }
+]
