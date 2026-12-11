@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -9,7 +10,7 @@ const MOBILE_DIR = path.resolve(SCRIPT_DIR, '..');
 const ENV_LOCAL = path.join(MOBILE_DIR, '.env.local');
 const ENV_EXAMPLE = path.join(MOBILE_DIR, '.env.example');
 const METRO_PORT = '8082';
-const BLOCKED_WORK_PATTERN = /encore/i;
+const BLOCKED_WORK_PATTERN = /enc[o0]re/i;
 
 function parseEnvFile(filePath) {
   const out = {};
@@ -63,24 +64,156 @@ function fail(message) {
 }
 
 /**
+ * Parse a PEM certificate with openssl to extract its SHA-1 fingerprint,
+ * Organization (O = Apple Team Name) and Organizational Unit (OU = Apple Team ID).
+ * Note: the 10-character ID in parentheses in the CN (e.g. "Apple Development: Name (XXXXXXXXXX)")
+ * is the certificate/member ID, NOT the Apple Team ID.
+ */
+function inspectCertificatePem(pem) {
+  const res = capture('openssl', ['x509', '-noout', '-fingerprint', '-sha1', '-subject', '-nameopt', 'sep_multiline'], {
+    input: pem,
+  });
+  if (res.status !== 0 || !res.stdout) return null;
+  const fpMatch = /sha1\s+fingerprint=([0-9a-f:]+)/i.exec(res.stdout);
+  const sha1 = fpMatch ? fpMatch[1].replace(/:/g, '').toUpperCase() : '';
+  const ouMatch = /^\s*OU=(.+)$/m.exec(res.stdout);
+  const orgMatch = /^\s*O=(.+)$/m.exec(res.stdout);
+  const cnMatch = /^\s*CN=(.+)$/m.exec(res.stdout);
+  return {
+    sha1,
+    teamId: ouMatch ? ouMatch[1].trim() : '',
+    teamName: orgMatch ? orgMatch[1].trim() : '',
+    cn: cnMatch ? cnMatch[1].trim() : '',
+  };
+}
+
+/**
  * On macOS, inspect Keychain code-signing identities so we can list available
- * Apple teams and verify the selected APPLE_TEAM_ID is a personal team (not Encore).
+ * Apple teams (using the certificate's OU / real Team ID and O / org name)
+ * and verify the selected APPLE_TEAM_ID is a personal team (not Encore).
  */
 function listMacSigningIdentities() {
   if (process.platform !== 'darwin') return [];
   const res = capture('security', ['find-identity', '-v', '-p', 'codesigning']);
   if (res.status !== 0 || !res.stdout) return [];
+
   const seen = new Map();
   for (const line of res.stdout.split(/\r?\n/)) {
-    // Example: 1) ABC... "Apple Development: Evan Coons (ABCDE12345)"
-    const match = /"([^"]+\(([A-Z0-9]{10})\))"/.exec(line);
+    // Example: 1) 244E7D... "Apple Development: Evan Coons (5PTCC3LRX9)"
+    const match = /^\s*\d+\)\s+([0-9A-Fa-f]{40})\s+"([^"]+)"/.exec(line);
     if (!match) continue;
-    const [, label, teamId] = match;
+    const sha1 = match[1].toUpperCase();
+    const label = match[2];
+    const certIdMatch = /\(([A-Z0-9]{10})\)\s*$/.exec(label);
+    const certId = certIdMatch ? certIdMatch[1] : '';
+
+    let teamId = '';
+    let teamName = '';
+    const pemRes = capture('security', ['find-certificate', '-c', label, '-p', '-a']);
+    if (pemRes.status === 0 && pemRes.stdout) {
+      const pems = pemRes.stdout.match(/-----BEGIN CERTIFICATE-----[\s\S]*?-----END CERTIFICATE-----/g) ?? [];
+      for (const pem of pems) {
+        const info = inspectCertificatePem(pem);
+        if (!info) continue;
+        if (info.sha1 === sha1 || pems.length === 1) {
+          teamId = info.teamId;
+          teamName = info.teamName;
+          break;
+        }
+      }
+    }
+
+    if (!teamId) continue;
+    const isWork = BLOCKED_WORK_PATTERN.test(label) || BLOCKED_WORK_PATTERN.test(teamName);
     if (!seen.has(teamId)) {
-      seen.set(teamId, { teamId, label, isWork: BLOCKED_WORK_PATTERN.test(label) });
+      seen.set(teamId, { teamId, teamName, certId, label, isWork });
     }
   }
   return [...seen.values()];
+}
+
+function getProvisioningProfileDirs() {
+  if (process.platform !== 'darwin') return [];
+  const home = os.homedir();
+  return [
+    path.join(home, 'Library', 'Developer', 'Xcode', 'UserData', 'Provisioning Profiles'),
+    path.join(home, 'Library', 'MobileDevice', 'Provisioning Profiles'),
+  ].filter((dir) => fs.existsSync(dir));
+}
+
+function hasValidProvisioningProfile(teamId, bundleId, deviceUdid = '') {
+  const dirs = getProvisioningProfileDirs();
+  const exactAppId = `${teamId}.${bundleId}`;
+  const wildcardAppId = `${teamId}.*`;
+  const now = Date.now();
+
+  for (const dir of dirs) {
+    for (const file of fs.readdirSync(dir)) {
+      if (!file.endsWith('.mobileprovision')) continue;
+      let raw;
+      try {
+        raw = fs.readFileSync(path.join(dir, file), 'latin1');
+      } catch {
+        continue;
+      }
+      const start = raw.indexOf('<plist');
+      const end = raw.indexOf('</plist>');
+      if (start === -1 || end === -1) continue;
+      const plist = raw.slice(start, end + '</plist>'.length);
+
+      const appIdMatch = /<key>application-identifier<\/key>\s*<string>([^<]+)<\/string>/.exec(plist);
+      if (!appIdMatch) continue;
+      const appId = appIdMatch[1].trim();
+      if (appId !== exactAppId && appId !== wildcardAppId) continue;
+
+      const expMatch = /<key>ExpirationDate<\/key>\s*<date>([^<]+)<\/date>/.exec(plist);
+      if (!expMatch || Date.parse(expMatch[1].trim()) <= now) continue;
+
+      if (deviceUdid) {
+        const devicesMatch = /<key>ProvisionedDevices<\/key>\s*<array>([\s\S]*?)<\/array>/.exec(plist);
+        if (!devicesMatch || !devicesMatch[1].includes(`<string>${deviceUdid}</string>`)) {
+          continue;
+        }
+      }
+      return true;
+    }
+  }
+  return false;
+}
+
+function findConnectedIosDevice(preferredDevice = '') {
+  if (process.platform !== 'darwin') return null;
+  const res = capture('xcrun', ['xctrace', 'list', 'devices']);
+  if (res.status !== 0 || !res.stdout) return null;
+
+  const devices = [];
+  let inDevicesSection = false;
+  for (const line of res.stdout.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (trimmed === '== Devices ==') {
+      inDevicesSection = true;
+      continue;
+    }
+    if (trimmed.startsWith('== ')) {
+      inDevicesSection = false;
+      continue;
+    }
+    if (!inDevicesSection || !trimmed) continue;
+    // Physical iOS devices include an OS version before the UDID:
+    // "My iPhone (18.4) (00008140-001055D10A8B001C)"
+    // The host Mac does not have an OS version in parentheses.
+    const match = /^(.+?)\s+\(\d+(?:\.\d+)+\)\s+\(([0-9A-Fa-f-]+)\)$/.exec(trimmed);
+    if (match) {
+      devices.push({ name: match[1].trim(), udid: match[2].trim() });
+    }
+  }
+  if (devices.length === 0) return null;
+  if (preferredDevice) {
+    const wanted = preferredDevice.toLowerCase();
+    const matched = devices.find((d) => d.udid.toLowerCase() === wanted || d.name.toLowerCase() === wanted);
+    if (matched) return matched;
+  }
+  return devices[0];
 }
 
 function readIosProjectSigning() {
@@ -135,7 +268,8 @@ function cmdSigningTeams() {
   console.log('Installed Apple code-signing teams:\n');
   for (const item of identities) {
     const tag = item.isWork ? ' [WORK / DO NOT USE]' : ' [personal candidate]';
-    console.log(`  ${item.teamId}  ${item.label}${tag}`);
+    const org = item.teamName ? ` (${item.teamName})` : '';
+    console.log(`  ${item.teamId}  ${item.label}${org}${tag}`);
   }
   console.log('\nCopy your personal 10-character Team ID into mobile/.env.local as APPLE_TEAM_ID=...');
 }
@@ -162,9 +296,26 @@ function cmdSigningCheck({ requireAppleTeam = false, checkEas = false } = {}) {
       fail(`APPLE_TEAM_ID="${teamId}" is listed in BLOCKED_APPLE_TEAM_IDS. Switch mobile/.env.local to your personal Apple Team ID.`);
     }
     const identities = listMacSigningIdentities();
+    const matchedByCertId = identities.find(
+      (id) => id.certId && id.certId.toUpperCase() === teamId.toUpperCase() && id.teamId.toUpperCase() !== teamId.toUpperCase(),
+    );
+    if (matchedByCertId) {
+      if (matchedByCertId.isWork) {
+        fail(
+          `APPLE_TEAM_ID="${teamId}" is a certificate member ID (not a Team ID) belonging to work org "${matchedByCertId.teamName}" (Team ID: ${matchedByCertId.teamId}).\n` +
+            'Run `bun run signing:teams` and set APPLE_TEAM_ID in mobile/.env.local to your personal Team ID.',
+        );
+      }
+      fail(
+        `APPLE_TEAM_ID="${teamId}" is a certificate member ID, not an Apple Team ID.\n` +
+          `Set APPLE_TEAM_ID=${matchedByCertId.teamId} in mobile/.env.local (Team: ${matchedByCertId.teamName || matchedByCertId.label}).`,
+      );
+    }
     const matched = identities.find((id) => id.teamId.toUpperCase() === teamId.toUpperCase());
     if (matched?.isWork) {
-      fail(`APPLE_TEAM_ID="${teamId}" resolves to "${matched.label}" (Encore). Use your personal Apple Team ID instead.`);
+      fail(
+        `APPLE_TEAM_ID="${teamId}" resolves to "${matched.teamName || matched.label}" (Encore). Use your personal Apple Team ID instead.`,
+      );
     }
   } else if (requireAppleTeam) {
     fail(
@@ -211,6 +362,21 @@ function cmdSigningCheck({ requireAppleTeam = false, checkEas = false } = {}) {
   return { env, teamId, bundleId, iosProject };
 }
 
+function parseFlagValue(args, names) {
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    for (const name of names) {
+      if (arg === name && i + 1 < args.length && !args[i + 1].startsWith('-')) {
+        return args[i + 1];
+      }
+      if (arg.startsWith(`${name}=`)) {
+        return arg.slice(name.length + 1);
+      }
+    }
+  }
+  return '';
+}
+
 function cmdIosDevice(extraArgs) {
   if (process.platform !== 'darwin') {
     fail('`bun run ios:device` requires macOS with Xcode to build and sign with a free Personal Team.');
@@ -226,6 +392,52 @@ function cmdIosDevice(extraArgs) {
   if (needsPrebuild) {
     console.log(`[mobile] Regenerating ios/ project with APPLE_TEAM_ID=${teamId} (${bundleId})...`);
     run('bunx', ['expo', 'prebuild', '--platform', 'ios', '--clean'], { env });
+  }
+
+  // Expo CLI omits `-allowProvisioningUpdates` when DEVELOPMENT_TEAM is already
+  // set in project.pbxproj, which causes xcodebuild to fail on first builds,
+  // 7-day Personal Team renewals, or new devices/bundle IDs. When no valid
+  // local provisioning profile matches (teamId, bundleId, device), run
+  // xcodebuild once with provisioning updates enabled so Xcode creates/downloads
+  // the profile and warms DerivedData before `expo run:ios` installs & launches.
+  const preferredDevice = parseFlagValue(extraArgs, ['--device', '-d']);
+  const configuration = parseFlagValue(extraArgs, ['--configuration']) || 'Debug';
+  const device = findConnectedIosDevice(preferredDevice);
+  const workspace = path.join(MOBILE_DIR, 'ios', 'OpenSwells.xcworkspace');
+
+  if (fs.existsSync(workspace) && !hasValidProvisioningProfile(teamId, bundleId, device?.udid || '')) {
+    const destination = device ? `id=${device.udid}` : 'generic/platform=iOS';
+    console.log(
+      `[mobile] No valid provisioning profile found for ${teamId}.${bundleId}` +
+        `${device ? ` on ${device.name}` : ''}; running xcodebuild with -allowProvisioningUpdates...`,
+    );
+    const res = spawnSync(
+      'xcodebuild',
+      [
+        '-workspace',
+        workspace,
+        '-configuration',
+        configuration,
+        '-scheme',
+        'OpenSwells',
+        '-destination',
+        destination,
+        `DEVELOPMENT_TEAM=${teamId}`,
+        '-allowProvisioningUpdates',
+        '-allowProvisioningDeviceRegistration',
+        'COCOAPODS_PARALLEL_CODE_SIGN=true',
+        'COMPILER_INDEX_STORE_ENABLE=NO',
+      ],
+      { cwd: MOBILE_DIR, stdio: 'inherit', env },
+    );
+    if (res.error) throw res.error;
+    if (res.status !== 0) {
+      fail(
+        `xcodebuild provisioning/build failed (exit ${res.status}).\n` +
+          `If Xcode reported that "${bundleId}" is unavailable for team ${teamId}, set a unique\n` +
+          'IOS_BUNDLE_IDENTIFIER (e.g. com.yourname.openswells) in mobile/.env.local and re-run `bun run ios:device`.',
+      );
+    }
   }
 
   run('bunx', ['expo', 'run:ios', '--device', '--port', METRO_PORT, ...extraArgs], { env });
