@@ -20,7 +20,7 @@ const blockedTeamIds = (process.env.BLOCKED_APPLE_TEAM_IDS ?? '')
   .filter(Boolean);
 
 // Guard against accidentally building or signing under a work/Encore account.
-if (expoOwner && /encore/i.test(expoOwner)) {
+if (expoOwner && /enc[o0]re/i.test(expoOwner)) {
   throw new Error(
     `Refusing to configure Expo with work owner "${expoOwner}". Set EXPO_OWNER in mobile/.env.local to your personal Expo username.`,
   );
