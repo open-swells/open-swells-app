@@ -169,6 +169,7 @@
         </style>
         {{if .Zone.Headlines}}<div class="mb-1"><div class="zone-headlines">{{range .Zone.Headlines}}<div class="zone-headline">{{.}}</div>{{end}}</div></div>{{end}}
         {{end}}
+        {{if .HasCams}}{{template "spotlivecams" .}}{{end}}
         {{if .HasForecast}}
             {{template "spotnow" .}}
             {{/* the NWS text forecast closes the report, ahead of the

@@ -5,6 +5,7 @@ import { canNativeShare, shareOrCopy, withViewParams } from '../lib/share';
 import { appStore } from '../store/appStore';
 import { track } from '../lib/track';
 import { ForecastChart } from './ForecastChart';
+import { LiveCamSection } from './LiveCamSection';
 import { OptionsMenu } from './OptionsMenu';
 
 type DetailPayload = BuoyDetailResponse | SpotDetailResponse;
@@ -400,6 +401,10 @@ export function ForecastDetail(props: {
                   const r = s().report;
                   return (
                     <>
+                      <Show when={s().hasCams && s().cams?.length}>
+                        <LiveCamSection cams={s().cams!} />
+                      </Show>
+
                       <Show when={s().hasReport}>
                         <div class="section-label mb-2 min-w-0">
                           Current conditions{' '}

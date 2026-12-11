@@ -1,0 +1,328 @@
+{{define "spotlivecams"}}
+<style>
+    .live-cam-card {
+        margin-top: 16px;
+        margin-bottom: 16px;
+        border: 1px solid var(--line);
+        background: var(--raised);
+    }
+    .live-cam-header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 8px 12px;
+        border-bottom: 1px solid var(--line);
+    }
+    .live-cam-title {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font-family: var(--font-mono);
+        font-size: 10px;
+        font-weight: 600;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--text-1);
+    }
+    .live-cam-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 999px;
+        background: var(--negative);
+        display: inline-block;
+    }
+    .live-cam-nearby-pill {
+        padding: 1px 6px;
+        border: 1px solid var(--line-strong);
+        border-radius: var(--radius-control);
+        background: var(--panel);
+        font-family: var(--font-sans);
+        font-size: 10px;
+        font-weight: 400;
+        letter-spacing: normal;
+        text-transform: none;
+        color: var(--text-2);
+    }
+    .live-cam-nearby-pill a {
+        color: var(--accent-soft);
+        text-decoration: underline;
+        text-underline-offset: 2px;
+    }
+    .live-cam-tabs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+    }
+    .live-cam-tab {
+        padding: 3px 8px;
+        border-radius: var(--radius-control);
+        font-size: 11px;
+        color: var(--text-3);
+        background: transparent;
+        border: 0;
+        cursor: pointer;
+    }
+    .live-cam-tab:hover { color: var(--text-1); }
+    .live-cam-tab[aria-selected="true"] {
+        background: var(--hover);
+        color: #fff;
+    }
+    .live-cam-stage {
+        position: relative;
+        width: 100%;
+        aspect-ratio: 16 / 9;
+        background: var(--bg);
+        overflow: hidden;
+    }
+    .live-cam-poster {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        padding: 0;
+        border: 0;
+        background: var(--bg);
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .live-cam-poster img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        opacity: 0.78;
+        transition: opacity 150ms ease;
+    }
+    .live-cam-poster:hover img { opacity: 0.92; }
+    .live-cam-scrim {
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(to top, rgba(0, 0, 0, 0.72), rgba(0, 0, 0, 0.18), transparent);
+    }
+    .live-cam-play {
+        position: absolute;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 8px;
+    }
+    .live-cam-play-btn {
+        width: 48px;
+        height: 48px;
+        border-radius: 999px;
+        background: rgba(30, 58, 138, 0.92);
+        color: #fff;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        transition: transform 150ms ease, background 150ms ease;
+    }
+    .live-cam-poster:hover .live-cam-play-btn {
+        transform: scale(1.06);
+        background: var(--accent-hover);
+    }
+    .live-cam-play-label {
+        padding: 4px 10px;
+        border-radius: var(--radius-control);
+        background: rgba(0, 0, 0, 0.72);
+        color: #fff;
+        font-size: 12px;
+        font-weight: 500;
+    }
+    .live-cam-stage iframe,
+    .live-cam-stage video,
+    .live-cam-stage .live-cam-snapshot {
+        width: 100%;
+        height: 100%;
+        border: 0;
+        display: block;
+    }
+    .live-cam-stage video { background: #000; object-fit: contain; }
+    .live-cam-stage .live-cam-snapshot { object-fit: cover; }
+    .live-cam-error {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: rgba(0, 0, 0, 0.8);
+        color: var(--text-2);
+        font-size: 12px;
+        padding: 16px;
+        text-align: center;
+    }
+    .live-cam-footer {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 7px 12px;
+        border-top: 1px solid var(--line);
+        font-size: 11px;
+        color: var(--text-3);
+    }
+    .live-cam-footer .live-cam-meta { color: var(--text-2); }
+    .live-cam-footer a {
+        color: var(--accent-soft);
+        text-decoration: underline;
+        text-underline-offset: 2px;
+    }
+</style>
+<section class="live-cam-card" data-live-cams aria-label="Live surf cams">
+    <div class="live-cam-header">
+        {{$first := index .Cams 0}}
+        <div class="live-cam-title">
+            <span class="live-cam-dot" aria-hidden="true"></span>
+            <span data-cam-heading>{{if $first.Nearby}}Nearby Live Cam{{else}}Live Cam{{end}}</span>
+            {{if $first.Nearby}}
+            <span class="live-cam-nearby-pill" data-cam-nearby>{{if $first.FromSpotID}}<a href="/surf-spots/{{$first.FromSpotID}}" target="_top">{{$first.FromSpotName}}</a>{{else if $first.FromSpotName}}{{$first.FromSpotName}}{{end}}{{if gt $first.DistanceMi 0.0}}{{if $first.FromSpotName}} &middot; {{end}}{{printf "%.1f" $first.DistanceMi}} mi{{end}}</span>
+            {{end}}
+            {{if gt (len .Cams) 1}}<span style="font-weight:400;color:var(--text-3)">({{len .Cams}})</span>{{end}}
+        </div>
+        {{if gt (len .Cams) 1}}
+        <div class="live-cam-tabs" role="tablist" aria-label="Choose camera">
+            {{range $i, $cam := .Cams}}
+            <button type="button" class="live-cam-tab" role="tab" data-cam-tab="{{$i}}" aria-selected="{{if eq $i 0}}true{{else}}false{{end}}">{{$cam.Label}}</button>
+            {{end}}
+        </div>
+        {{end}}
+    </div>
+    <div class="live-cam-stage" data-cam-stage></div>
+    <div class="live-cam-footer">
+        {{with index .Cams 0}}
+        <span class="live-cam-meta" data-cam-credit>{{.Label}}{{if .Credit}} &middot; {{.Credit}}{{end}}</span>
+        <a data-cam-source href="{{.SourceURL}}" target="_blank" rel="noopener noreferrer"{{if not .SourceURL}} hidden{{end}}>Open source &#8599;</a>
+        {{end}}
+    </div>
+</section>
+<script>
+(function () {
+    const cams = {{.Cams}};
+    const root = document.querySelector('[data-live-cams]');
+    if (!root || !Array.isArray(cams) || !cams.length) return;
+
+    const stage = root.querySelector('[data-cam-stage]');
+    const creditEl = root.querySelector('[data-cam-credit]');
+    const sourceEl = root.querySelector('[data-cam-source]');
+    const tabs = Array.from(root.querySelectorAll('[data-cam-tab]'));
+    let activeIdx = 0;
+    let hlsInstance = null;
+    let refreshTimer = null;
+
+    function cleanup() {
+        if (hlsInstance) { try { hlsInstance.destroy(); } catch (_) {} hlsInstance = null; }
+        if (refreshTimer) { clearInterval(refreshTimer); refreshTimer = null; }
+    }
+
+    function loadHlsScript() {
+        if (window.Hls) return Promise.resolve();
+        if (window.__osHlsPromise) return window.__osHlsPromise;
+        window.__osHlsPromise = new Promise((resolve, reject) => {
+            const s = document.createElement('script');
+            s.src = 'https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js';
+            s.async = true;
+            s.onload = () => resolve();
+            s.onerror = () => { window.__osHlsPromise = null; reject(new Error('hls load failed')); };
+            document.head.appendChild(s);
+        });
+        return window.__osHlsPromise;
+    }
+
+    function updateMeta(cam) {
+        if (creditEl) {
+            creditEl.textContent = cam.credit ? cam.label + ' \u00b7 ' + cam.credit : cam.label;
+        }
+        if (sourceEl) {
+            if (cam.source_url) {
+                sourceEl.href = cam.source_url;
+                sourceEl.hidden = false;
+            } else {
+                sourceEl.hidden = true;
+            }
+        }
+        tabs.forEach((btn, i) => btn.setAttribute('aria-selected', i === activeIdx ? 'true' : 'false'));
+    }
+
+    function playCam(idx) {
+        cleanup();
+        activeIdx = idx;
+        const cam = cams[idx];
+        if (!cam) return;
+        updateMeta(cam);
+        stage.innerHTML = '';
+
+        if (cam.type === 'youtube' || cam.type === 'iframe') {
+            const iframe = document.createElement('iframe');
+            iframe.src = cam.embed_url;
+            iframe.title = cam.label;
+            iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen';
+            iframe.allowFullscreen = true;
+            iframe.referrerPolicy = 'strict-origin-when-cross-origin';
+            stage.appendChild(iframe);
+            return;
+        }
+
+        if (cam.type === 'hls' && cam.stream_url) {
+            const video = document.createElement('video');
+            video.controls = true;
+            video.autoplay = true;
+            video.muted = true;
+            video.playsInline = true;
+            video.setAttribute('aria-label', cam.label);
+            stage.appendChild(video);
+
+            const showErr = (msg) => {
+                const div = document.createElement('div');
+                div.className = 'live-cam-error';
+                div.textContent = msg;
+                stage.appendChild(div);
+            };
+
+            if (video.canPlayType('application/vnd.apple.mpegurl')) {
+                video.src = cam.stream_url;
+                video.play().catch(() => {});
+            } else {
+                loadHlsScript().then(() => {
+                    if (!window.Hls || !window.Hls.isSupported()) {
+                        showErr('HLS live playback is not supported in this browser.');
+                        return;
+                    }
+                    const hls = new window.Hls({ lowLatencyMode: true });
+                    hlsInstance = hls;
+                    hls.loadSource(cam.stream_url);
+                    hls.attachMedia(video);
+                    hls.on(window.Hls.Events.ERROR, (_, data) => {
+                        if (data && data.fatal) showErr('Stream unavailable right now.');
+                    });
+                }).catch(() => showErr('Could not load HLS player.'));
+            }
+            return;
+        }
+
+        if (cam.type === 'image' && cam.stream_url) {
+            const img = document.createElement('img');
+            img.className = 'live-cam-snapshot';
+            img.alt = cam.label;
+            const refresh = () => {
+                const sep = cam.stream_url.includes('?') ? '&' : '?';
+                img.src = cam.stream_url + sep + '_t=' + Date.now();
+            };
+            refresh();
+            refreshTimer = setInterval(refresh, 30000);
+            stage.appendChild(img);
+        }
+    }
+
+    tabs.forEach((btn, i) => {
+        btn.addEventListener('click', () => playCam(i));
+    });
+    playCam(0);
+    window.addEventListener('beforeunload', cleanup);
+})();
+</script>
+{{end}}

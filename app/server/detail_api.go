@@ -52,6 +52,8 @@ type SpotDetailResponse struct {
 	Tide            SpotTide          `json:"tide"`
 	HasZone         bool              `json:"hasZone"`
 	Zone            SurfZoneForecast  `json:"zone"`
+	HasCams         bool              `json:"hasCams"`
+	Cams            []SpotCam         `json:"cams,omitempty"`
 	ForecastSummary []ForecastSummary `json:"forecastSummary"`
 	Model           ForecastModel     `json:"model"`
 	Models          []ForecastModel   `json:"models"`
@@ -141,9 +143,30 @@ func spotDetailHandler(staticDir string, zones *SurfZoneStore, siteURL string) g
 			Tide:            data.Tide,
 			HasZone:         data.HasZone,
 			Zone:            data.Zone,
+			HasCams:         data.HasCams,
+			Cams:            data.Cams,
 			ForecastSummary: data.ForecastSummary,
 			Model:           data.Model,
 			Models:          data.Models,
+		})
+	}
+}
+
+func spotCamsHandler() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		spot, ok := spotStore.Get(c.Param("slug"))
+		if !ok {
+			c.JSON(http.StatusNotFound, gin.H{"error": "Unknown spot"})
+			return
+		}
+		cams := camStore.ForSpotWithNearby(spot, spotStore, defaultNearbyCamMiles)
+		if cams == nil {
+			cams = []SpotCam{}
+		}
+		c.Header("Cache-Control", "public, max-age=300")
+		c.JSON(http.StatusOK, gin.H{
+			"spotId": spot.ID,
+			"cams":   cams,
 		})
 	}
 }
