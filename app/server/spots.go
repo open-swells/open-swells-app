@@ -491,7 +491,9 @@ func lerpSwell(a, b swellPoint, frac float64) swellPoint {
 }
 
 // lerpNwps blends two nearshore samples; when only the earlier end exists
-// (the 144 h NWPS horizon falls mid-interval) its value is held.
+// (the 144 h NWPS horizon falls mid-interval) its value is held. Optional
+// fields (S, P, D) are only interpolated when both endpoints carry them, so
+// a missing value at one end never pulls the midpoint toward zero.
 func lerpNwps(a, b *nwpsPoint, frac float64) *nwpsPoint {
 	if a == nil {
 		return nil
@@ -499,18 +501,28 @@ func lerpNwps(a, b *nwpsPoint, frac float64) *nwpsPoint {
 	out := *a
 	if b != nil {
 		out.H = a.H + (b.H-a.H)*frac
-		out.S = a.S + (b.S-a.S)*frac
-		out.P = a.P + (b.P-a.P)*frac
-		out.D = lerpAngle(a.D, b.D, frac)
+		if a.S > 0 && b.S > 0 {
+			out.S = a.S + (b.S-a.S)*frac
+		} else {
+			out.S = 0
+		}
+		if a.P > 0 && b.P > 0 {
+			out.P = a.P + (b.P-a.P)*frac
+			out.D = lerpAngle(a.D, b.D, frac)
+		} else if a.P <= 0 && b.P > 0 {
+			out.P = b.P
+			out.D = b.D
+		}
 	}
 	return &out
 }
 
-// swellRow renders one forecast row. With an NWPS sample the combined
-// nearshore sea state is the headline (primary) and the global partitions
-// shift down a slot as the breakdown; without one the partitions fill the
-// slots from primary as before.
-func swellRow(p swellPoint, n *nwpsPoint, t time.Time) ForecastRow {
+// swellRow renders one forecast row from the hour's (nearshore-calibrated)
+// wave trains: swell partitions fill primary/secondary/tertiary in order
+// and local wind sea fills the separate wind-sea fields, so the displayed
+// trains match the classifier 1-to-1 and never double-count NWPS combined
+// seas alongside raw global partitions.
+func swellRow(comps []SwellComponent, t time.Time) ForecastRow {
 	row := ForecastRow{
 		Date: fmt.Sprintf("%d %d", t.Day(), t.Hour()),
 		Time: t,
@@ -519,28 +531,24 @@ func swellRow(p swellPoint, n *nwpsPoint, t time.Time) ForecastRow {
 		{&row.PrimaryWaveHeight, &row.PrimaryPeriod, &row.PrimaryDegrees},
 		{&row.SecondaryWaveHeight, &row.SecondaryPeriod, &row.SecondaryDegrees},
 		{&row.TertiaryWaveHeight, &row.TertiaryPeriod, &row.TertiaryDegrees},
-		{&row.QuaternaryWaveHeight, &row.QuaternaryPeriod, &row.QuaternaryDegrees},
 	}
 	next := 0
-	if n != nil {
-		*slots[0][0] = fmt.Sprintf("%.1f", n.H)
-		*slots[0][1] = fmt.Sprintf("%.1f", n.P)
-		*slots[0][2] = fmt.Sprintf("%.0f", n.D)
-		next = 1
-	}
-	for i := 0; i < 3 && next < len(slots); i++ {
-		if !p.Has[i] {
+	for _, c := range comps {
+		if c.WindSea {
+			if row.WindSeaHeight == "" && c.HeightM >= 0.05 {
+				row.WindSeaHeight = fmt.Sprintf("%.1f", c.HeightM)
+				row.WindSeaPeriod = fmt.Sprintf("%.1f", c.PeriodS)
+				row.WindSeaDegrees = fmt.Sprintf("%.0f", c.DirDeg)
+			}
 			continue
 		}
-		*slots[next][0] = fmt.Sprintf("%.1f", p.H[i])
-		*slots[next][1] = fmt.Sprintf("%.1f", p.P[i])
-		*slots[next][2] = fmt.Sprintf("%.0f", p.D[i])
+		if c.HeightM <= 0 || next >= len(slots) {
+			continue
+		}
+		*slots[next][0] = fmt.Sprintf("%.1f", c.HeightM)
+		*slots[next][1] = fmt.Sprintf("%.1f", c.PeriodS)
+		*slots[next][2] = fmt.Sprintf("%.0f", c.DirDeg)
 		next++
-	}
-	if p.HasWindSea {
-		row.WindSeaHeight = fmt.Sprintf("%.1f", p.WindSea.H)
-		row.WindSeaPeriod = fmt.Sprintf("%.1f", p.WindSea.P)
-		row.WindSeaDegrees = fmt.Sprintf("%.0f", p.WindSea.D)
 	}
 	return row
 }
@@ -656,12 +664,12 @@ func attachNwps(staticDir string, samples []spotSample, lat, lon float64) {
 }
 
 // buildSpotForecast interpolates model samples (hourly or 3-hourly) to
-// hourly forecast rows.
+// hourly forecast rows, calibrates wave trains to NWPS nearshore energy
+// where available, and renders forecast rows from the calibrated trains.
 func buildSpotForecast(start time.Time, samples []spotSample) (ForecastData, []hourSwells) {
 	if len(samples) == 0 {
 		return ForecastData{}, nil
 	}
-	var rows []ForecastRow
 	var hours []hourSwells
 	var nearshore []*nwpsPoint
 	for i := 0; i < len(samples)-1; i++ {
@@ -672,18 +680,20 @@ func buildSpotForecast(start time.Time, samples []spotSample) (ForecastData, []h
 			p := lerpSwell(samples[i].p, samples[i+1].p, frac)
 			n := lerpNwps(samples[i].nwps, samples[i+1].nwps, frac)
 			t := start.Add(time.Duration(hour) * time.Hour)
-			rows = append(rows, swellRow(p, n, t))
 			hours = append(hours, hourSwells{Time: t, Comps: swellComps(p)})
 			nearshore = append(nearshore, n)
 		}
 	}
 	last := samples[len(samples)-1]
 	lastT := start.Add(time.Duration(last.hour) * time.Hour)
-	rows = append(rows, swellRow(last.p, last.nwps, lastT))
 	hours = append(hours, hourSwells{Time: lastT, Comps: swellComps(last.p)})
 	nearshore = append(nearshore, last.nwps)
 	calibrateNearshore(hours, nearshore)
 
+	rows := make([]ForecastRow, len(hours))
+	for i, h := range hours {
+		rows[i] = swellRow(h.Comps, h.Time)
+	}
 	return ForecastData{Forecast: rows, Date: start.Format("2006010215")}, hours
 }
 
@@ -880,6 +890,7 @@ func spotFavoriteEntry(staticDir string, spot Spot, loc *time.Location) SpotFavo
 	entry.Report, entry.HasReport = spotReport(staticDir, spot, forecastData)
 	if c, ok := conditionNear(conditions, entry.Report.ValidUnixMs); ok && entry.HasReport {
 		entry.Report.Surf = c.Surf
+		entry.Report.Rating = c.Rating
 	}
 	return entry
 }
@@ -897,18 +908,19 @@ type SpotReport struct {
 	HasSecondary                                       bool
 	WindSpeed, WindDir                                 string // mph, degrees true
 	HasWind                                            bool
-	// Set when the primary values are NWPS nearshore data: the primary
-	// height is then combined seas (wind waves + swell) and SwellHeight
-	// is the true swell with wind sea excluded, in feet.
-	SwellHeight string
+	// Set when NWPS nearshore data calibrated this hour; SwellHeight holds
+	// NWPS's total swell height in feet when reported.
+	HasNearshore bool
+	SwellHeight  string
 	// Local wind sea, feet / seconds / degrees true.
 	WindSeaHeight, WindSeaPeriod, WindSeaDegrees string
 	HasWindSea                                   bool
 	// Set when no swell is running and the primary card shows the
 	// wind sea instead (enclosed seas, onshore blows).
 	PrimaryIsWindSea bool
-	// Breaking surf range at the beach this hour, e.g. "3–4ft".
-	Surf string
+	// Breaking surf range and rating at the beach this hour, e.g. "3–4ft", "fair".
+	Surf   string
+	Rating string
 }
 
 // spotReport picks the forecast row whose valid time is closest to now
@@ -972,12 +984,15 @@ func spotReportAt(staticDir string, spot Spot, forecastData ForecastData, at tim
 
 	start, err := time.Parse("20060102_15Z", windForecastStart(staticDir))
 	if err == nil {
-		// NWPS swell magnitude at the nearest 3-hourly sample, so the card
-		// can pair "seas" (the primary height) with the actual swell.
+		// Record whether NWPS nearshore data calibrated this hour, and its
+		// total swell height when present.
 		hour := int(math.Round(row.Time.Sub(start).Hours()/3)) * 3
 		if hour >= 0 {
 			if n := nwpsSample(staticDir, nwpsDomainsNear(staticDir, nwpsPointDomains(staticDir), lat, lon), hour, lat, lon); n != nil {
-				report.SwellHeight = fmt.Sprintf("%.1f", n.S*3.28084)
+				report.HasNearshore = true
+				if n.S > 0 {
+					report.SwellHeight = fmt.Sprintf("%.1f", n.S*3.28084)
+				}
 			}
 		}
 	}
@@ -1131,6 +1146,7 @@ func spotPageDataForModel(baseForecastDir string, zones *SurfZoneStore, siteURL 
 	hasNow = hasNow && hasReport
 	if hasNow {
 		report.Surf = now.Surf
+		report.Rating = now.Rating
 	}
 	// Summaries and browser charts share the beach's local calendar days.
 	loc := spotLocation(spot)

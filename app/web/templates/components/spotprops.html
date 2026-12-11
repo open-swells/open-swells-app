@@ -6,7 +6,7 @@
     <section class="rp-group rp-swell" aria-label="Swell">
         <h4 class="rp-cap">Swell</h4>
         <ul>
-            <li title="{{if .SwellHeight}}Combined seas{{else if .PrimaryIsWindSea}}Wind sea{{else}}Primary swell{{end}}">
+            <li title="{{if .PrimaryIsWindSea}}Wind sea{{else}}Primary swell{{end}}">
                 <svg class="rp-arrow primary" viewBox="0 0 16 16" aria-hidden="true" style="transform: rotate({{.PrimaryDegrees}}deg);"><path d="M7 2 H9 V9 H12 L8 14 L4 9 H7 Z"/></svg>
                 <span class="v" data-u="h" data-v="{{.PrimaryHeight}}">{{.PrimaryHeight}}ft</span>
                 <span class="d"><span class="p"><span class="at">@ </span>{{.PrimaryPeriod}}s</span> <span class="m">{{bearing .PrimaryDegrees}}</span></span>

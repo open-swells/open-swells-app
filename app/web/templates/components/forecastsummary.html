@@ -172,7 +172,12 @@
             {{/* the spot page's "now" report: rating and surf height, then
                  the swell trains beside the wind */}}
             <section class="favorite-report" aria-label="Current conditions">
-                {{if gt (len .Summary) 0}}
+                {{if and .HasReport .Report.Rating .Report.Surf}}
+                <div class="rp-now" data-favorite-condition-card style="--condition-color: {{template "condcolor" .Report.Rating}};">
+                    <div class="rp-rating">{{.Report.Rating}}</div>
+                    <div class="rp-height" data-u="surf">{{.Report.Surf}}</div>
+                </div>
+                {{else if gt (len .Summary) 0}}
                 {{$current := index .Summary 0}}
                 <div class="rp-now" data-favorite-condition-card style="--condition-color: {{template "condcolor" $current.Condition}};">
                     <div class="rp-rating">{{$current.Condition}}</div>

@@ -137,6 +137,35 @@ def _download(session: requests.Session, url: str, file_path: str, attempts: int
     return False
 
 
+def _combine_swell_messages(messages) -> np.ndarray:
+    """Resolve one forecast step's swell messages into total swell height (m).
+
+    GRIB2 uses the same parameter name ("Significant height of total swell")
+    for both a single surface total-swell grid and ordered-sequence swell
+    partitions (1 in sequence, 2 in sequence, ...). Prefer a surface total
+    when present; otherwise combine all partitions in energy (RSS) rather than
+    letting the last (smallest) partition overwrite earlier ones.
+    """
+    for message in messages:
+        if getattr(message, "typeOfLevel", None) == "surface":
+            values, _ = decode(message)
+            return values
+    if len(messages) == 1:
+        values, _ = decode(messages[0])
+        return values
+    energy = None
+    has_any = None
+    for message in messages:
+        values, mask = decode(message)
+        valid = ~mask & np.isfinite(values) & (values >= 0)
+        if energy is None:
+            energy = np.zeros(values.shape, dtype=np.float64)
+            has_any = np.zeros(values.shape, dtype=bool)
+        energy = np.where(valid, energy + values.astype(np.float64) ** 2, energy)
+        has_any |= valid
+    return np.where(has_any, np.sqrt(energy), np.nan).astype(np.float32)
+
+
 def extract_nwps_fields(filepath: str) -> dict:
     """Read every forecast step of the height, period and direction fields.
 
@@ -155,8 +184,19 @@ def extract_nwps_fields(filepath: str) -> dict:
         for message in height_msgs:
             height, mask = decode(message)
             steps[int(message.forecastTime)] = {"height": height, "mask": mask}
+        try:
+            swell_msgs = grbs.select(name=TOTAL_SWELL_NAME)
+        except ValueError:
+            logger.warning("No %r field in %s", TOTAL_SWELL_NAME, filepath)
+            swell_msgs = []
+        swell_by_step: dict[int, list] = {}
+        for message in swell_msgs:
+            ft = int(message.forecastTime)
+            if ft in steps:
+                swell_by_step.setdefault(ft, []).append(message)
+        for ft, msgs in swell_by_step.items():
+            steps[ft]["swell"] = _combine_swell_messages(msgs)
         for name, key in (
-            (TOTAL_SWELL_NAME, "swell"),
             (PRIMARY_PERIOD_NAME, "period"),
             (PRIMARY_DIRECTION_NAME, "direction"),
         ):
@@ -167,7 +207,9 @@ def extract_nwps_fields(filepath: str) -> dict:
                 continue
             for message in messages:
                 step = steps.get(int(message.forecastTime))
-                if step is not None:
+                if step is not None and (
+                    key not in step or getattr(message, "typeOfLevel", None) == "surface"
+                ):
                     step[key], _ = decode(message)
         return {
             "lon": np.asarray(lons, dtype=np.float64)[0, :],

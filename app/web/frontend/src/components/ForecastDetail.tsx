@@ -201,6 +201,10 @@ export function ForecastDetail(props: {
           const buoy = !isSpot ? (d as BuoyDetailResponse) : null;
 
           const currentCond = () => {
+            const r = spot?.report;
+            if (r?.Rating && r?.Surf) {
+              return { Condition: r.Rating, WaveHeight: r.Surf };
+            }
             if (!spot?.forecastSummary?.length) return null;
             return spot.forecastSummary[0];
           };
@@ -439,7 +443,7 @@ export function ForecastDetail(props: {
                             <section class="rp-group rp-swell" aria-label="Swell">
                               <h4 class="rp-cap">Swell</h4>
                               <ul>
-                                <li title={r.SwellHeight ? 'Combined seas' : r.PrimaryIsWindSea ? 'Wind sea' : 'Primary swell'}>
+                                <li title={r.PrimaryIsWindSea ? 'Wind sea' : 'Primary swell'}>
                                   <svg class="rp-arrow primary" viewBox="0 0 16 16" aria-hidden="true" style={{ transform: `rotate(${r.PrimaryDegrees}deg)` }}>
                                     <path d="M7 2 H9 V9 H12 L8 14 L4 9 H7 Z" />
                                   </svg>

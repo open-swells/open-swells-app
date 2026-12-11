@@ -77,6 +77,8 @@ export interface SpotReportData {
   ValidUnixMs: number;
   ValidTime: string;
   Surf: string;
+  Rating?: string;
+  HasNearshore?: boolean;
   PrimaryHeight: string;
   PrimaryPeriod: string;
   PrimaryDegrees: string;
