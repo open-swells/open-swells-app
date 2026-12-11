@@ -1,0 +1,22 @@
+[
+  {
+    "spot_id": "chacmool",
+    "label": "Cancún — Grand Park Royal Beach Cam",
+    "type": "youtube",
+    "video_id": "hAGNCcPGae8",
+    "channel_id": "UC1Lz8E2e08WqN6q7p2pgdAg",
+    "source_url": "https://www.youtube.com/watch?v=hAGNCcPGae8",
+    "credit": "Webcams de México",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "playa-delphine",
+    "label": "Cancún — Hotel Emporio Beach Cam",
+    "type": "youtube",
+    "video_id": "vCxkIILJsHs",
+    "channel_id": "UCJuQw8L4bXPY4K5cwAuX0tg",
+    "source_url": "https://www.youtube.com/watch?v=vCxkIILJsHs",
+    "credit": "Webcams de México",
+    "network": "youtube"
+  }
+]

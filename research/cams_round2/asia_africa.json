@@ -1,0 +1,50 @@
+[
+  {
+    "spot_id": "blaauwberg",
+    "label": "Bloubergstrand Beach — Table Mountain Live",
+    "type": "youtube",
+    "video_id": "vOLCjL4kv-w",
+    "channel_id": "UCLaxio5CTbT1gl5i8FB2-yw",
+    "source_url": "https://divefree.co.za/dive/live",
+    "credit": "Table Mountain Live",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "plett-wedge",
+    "label": "Plettenberg Bay — The Wedge to Beacon Isle",
+    "type": "youtube",
+    "video_id": "sXWLXNSGX68",
+    "channel_id": "UCtLaqdQYL-JPh2YarCGOPOw",
+    "source_url": "https://divefree.co.za/dive/live",
+    "credit": "TCS Live",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "nature-s-valley",
+    "label": "Nature's Valley Beach",
+    "type": "youtube",
+    "video_id": "bVtf0Qcc_gY",
+    "channel_id": "UCtLaqdQYL-JPh2YarCGOPOw",
+    "source_url": "https://divefree.co.za/dive/live",
+    "credit": "TCS Live",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "north-beach-south-africa-durban",
+    "label": "Durban North Beach — Blue Waters Hotel",
+    "type": "iframe",
+    "embed_url": "https://v.angelcam.com/iframe?v=m17yd197ye",
+    "source_url": "https://divefree.co.za/dive/live",
+    "credit": "Blue Waters Hotel",
+    "network": "angelcam"
+  },
+  {
+    "spot_id": "north-beach-south-africa-durban",
+    "label": "Durban Marine Parade — Belaire Suites",
+    "type": "iframe",
+    "embed_url": "https://v.angelcam.com/iframe?v=27r3477vyx",
+    "source_url": "https://divefree.co.za/dive/live",
+    "credit": "Belaire Suites",
+    "network": "angelcam"
+  }
+]

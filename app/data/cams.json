@@ -853,5 +853,380 @@
     "type": "hls",
     "stream_url": "https://5e0add8153fcd.streamlock.net:1936/vedetta/mondello-le-lunette.stream/playlist.m3u8",
     "network": "vedetta"
+  },
+  {
+    "spot_id": "sharp-park",
+    "label": "Sharp Park Beach, Pacifica 4K Live Cam",
+    "type": "youtube",
+    "video_id": "z9iRUzmXhBQ",
+    "channel_id": "UC029bcZGqxOsRkvWrZLhgKQ",
+    "credit": "Chamberlin Nature",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "sharp-park",
+    "label": "Pacifica Pier and Beach 4K Live Cam",
+    "type": "youtube",
+    "video_id": "3vqiXAw1Km4",
+    "channel_id": "UC029bcZGqxOsRkvWrZLhgKQ",
+    "credit": "Chamberlin Nature",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "cayucos",
+    "label": "Cayucos Beach & Pier Cam",
+    "type": "youtube",
+    "video_id": "_ngSQv9o41o",
+    "channel_id": "UCWAerqypqqkyxvy8vskAjrg",
+    "source_url": "https://805webcams.com/cayucos-beach-pier-california-webcam/",
+    "credit": "805 Webcams",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "pismo-beach",
+    "label": "Pismo Beach — Vespera Hotel Cam",
+    "type": "youtube",
+    "video_id": "PPXm94iyebQ",
+    "channel_id": "UCWAerqypqqkyxvy8vskAjrg",
+    "source_url": "https://805webcams.com/pismo-beach-live-webcam/",
+    "credit": "805 Webcams",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "pismo-beach",
+    "label": "Pismo Beach — Pacific Point Resort Cam",
+    "type": "youtube",
+    "video_id": "60kJ99oz7D0",
+    "channel_id": "UCWAerqypqqkyxvy8vskAjrg",
+    "source_url": "https://805webcams.com/pismo-beach-live-webcam-shore-cliff/",
+    "credit": "805 Webcams",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "moonstone-usa-california-san-luis-obispo",
+    "label": "Cambria — Moonstone Beach Cam",
+    "type": "youtube",
+    "video_id": "Z78U4xvjwuA",
+    "channel_id": "UCWAerqypqqkyxvy8vskAjrg",
+    "source_url": "https://805webcams.com/cambria-moonstone-beach-webcam/",
+    "credit": "805 Webcams",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "oceanside-pier",
+    "label": "Oceanside Pier — Mission Pacific Rooftop Cam",
+    "type": "youtube",
+    "video_id": "cvP_F-c2Upw",
+    "channel_id": "UC88QpAaX8sdqm1fWYSjzbSQ",
+    "source_url": "https://www.youtube.com/watch?v=cvP_F-c2Upw",
+    "credit": "San Diego Web Cam / Mission Pacific Beach Resort",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "poipu",
+    "label": "Poipu Beach — Sheraton Kauai Cam",
+    "type": "youtube",
+    "video_id": "tuj4OvU6UZI",
+    "channel_id": "UCspnu6n44ydqafj6nFIw5hw",
+    "source_url": "https://www.youtube.com/watch?v=tuj4OvU6UZI",
+    "credit": "Ozolio Plus",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "chacmool",
+    "label": "Cancún — Grand Park Royal Beach Cam",
+    "type": "youtube",
+    "video_id": "hAGNCcPGae8",
+    "channel_id": "UC1Lz8E2e08WqN6q7p2pgdAg",
+    "source_url": "https://www.youtube.com/watch?v=hAGNCcPGae8",
+    "credit": "Webcams de México",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "praia-brava-brazil-santa-catarina-north",
+    "label": "Praia Brava, Itajaí — Estrela do Mar",
+    "type": "youtube",
+    "video_id": "yHbiTryu8WI",
+    "channel_id": "UC37R9R29MAwvrOBafYoBtow",
+    "source_url": "https://www.camsurf.com.br/praia/praia-brava-itajai-sc",
+    "credit": "ConexãoDCTV - Oficial",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "barra-da-lagoa",
+    "label": "Barra da Lagoa — Florianópolis",
+    "type": "youtube",
+    "video_id": "-FCGfMPCJXY",
+    "channel_id": "UCt5YT3gOz4HXJcPTC_tce-A",
+    "source_url": "https://www.camsurf.com.br/praia/praia-da-barra-da-lagoa-florianopolis-sc",
+    "credit": "Barra da Lagoa Online",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "toninhas",
+    "label": "Toninhas — Canto Direito",
+    "type": "youtube",
+    "video_id": "ap50yYSfSHs",
+    "channel_id": "UCVQG1pBkRM4xlRrBmV65kUw",
+    "source_url": "https://www.camsurf.com.br/praia/praia-das-toninhas-ubatuba-sp",
+    "credit": "UBACAM",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "praia-grande-pg",
+    "label": "Praia Grande, Ubatuba — Baguari",
+    "type": "youtube",
+    "video_id": "Ryz49vCa8Qk",
+    "channel_id": "UCVQG1pBkRM4xlRrBmV65kUw",
+    "source_url": "https://www.camsurf.com.br/praia/praia-grande-ubatuba-sp",
+    "credit": "UBACAM",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "praia-grande-pg",
+    "label": "Praia Grande, Ubatuba — Baguari 1",
+    "type": "youtube",
+    "video_id": "MQyQMlMORNA",
+    "channel_id": "UCVQG1pBkRM4xlRrBmV65kUw",
+    "source_url": "https://www.camsurf.com.br/praia/praia-grande-ubatuba-sp",
+    "credit": "UBACAM",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "lusty-glaze",
+    "label": "Lusty Glaze Beach Surf Cam",
+    "type": "iframe",
+    "embed_url": "https://ipcamlive.com/player/player.php?alias=63594051c78dd",
+    "source_url": "https://surfgo.app/en/surf-cams/united-kingdom/",
+    "credit": "Lusty Glaze Beach",
+    "network": "ipcamlive"
+  },
+  {
+    "spot_id": "praia-do-norte-portugal-north-beira",
+    "label": "Nazaré — Praia do Norte Live",
+    "type": "youtube",
+    "video_id": "_Gi8UC_HPKM",
+    "channel_id": "UCJRuk-FJ6dzX0MOpnd0UDCg",
+    "source_url": "https://www.youtube.com/watch?v=_Gi8UC_HPKM",
+    "credit": "Explore.org",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "costa-da-caparica",
+    "label": "Costa da Caparica — Panoramic Live Cam",
+    "type": "youtube",
+    "video_id": "oDbKeeojgyk",
+    "channel_id": "UCHSNLuGE3aeMG1RaS4r6sFg",
+    "source_url": "https://www.youtube.com/watch?v=oDbKeeojgyk",
+    "credit": "Playocean",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "praia-do-meco",
+    "label": "Praia do Meco Live Cam",
+    "type": "youtube",
+    "video_id": "EqnyST2s53I",
+    "channel_id": "UCHSNLuGE3aeMG1RaS4r6sFg",
+    "source_url": "https://www.youtube.com/watch?v=EqnyST2s53I",
+    "credit": "Playocean",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "somo",
+    "label": "Loredo and Somo Surf Cam",
+    "type": "youtube",
+    "video_id": "bV_ltoX7Jy8",
+    "channel_id": "UCHu6Tk3ZKYpLxPNF4SyXpqA",
+    "source_url": "https://www.youtube.com/watch?v=bV_ltoX7Jy8",
+    "credit": "SurfCam.io",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "paguera-tora",
+    "label": "Paguera Tora Beach Live Cam",
+    "type": "youtube",
+    "video_id": "pOBUep2YwDE",
+    "channel_id": "UCe5o5VIs9avmljPs_pJCHtQ",
+    "source_url": "https://www.youtube.com/watch?v=pOBUep2YwDE",
+    "credit": "Mallorca Webcam",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "scheveningen",
+    "label": "Scheveningen Beach Live Cam",
+    "type": "youtube",
+    "video_id": "A5kXiKzbBFs",
+    "channel_id": "UCgDKPUQWlxzaqPm6tOFrInw",
+    "source_url": "https://www.youtube.com/watch?v=A5kXiKzbBFs",
+    "credit": "Strandweer.nu",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "ter-heijde",
+    "label": "Ter Heijde Beach Live Cam",
+    "type": "youtube",
+    "video_id": "fXL2w_ZBQp8",
+    "channel_id": "UCgDKPUQWlxzaqPm6tOFrInw",
+    "source_url": "https://www.youtube.com/watch?v=fXL2w_ZBQp8",
+    "credit": "Strandweer.nu",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "texel-paal-17",
+    "label": "Texel Paal 17 Beach Live Cam",
+    "type": "youtube",
+    "video_id": "Hq2Qbcuph4w",
+    "channel_id": "UCne6b1whLLhDRJ-IXWNWZbQ",
+    "source_url": "https://www.youtube.com/watch?v=Hq2Qbcuph4w",
+    "credit": "TexelInformatie",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "blaauwberg",
+    "label": "Bloubergstrand Beach — Table Mountain Live",
+    "type": "youtube",
+    "video_id": "vOLCjL4kv-w",
+    "channel_id": "UCLaxio5CTbT1gl5i8FB2-yw",
+    "source_url": "https://divefree.co.za/dive/live",
+    "credit": "Table Mountain Live",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "plett-wedge",
+    "label": "Plettenberg Bay — The Wedge to Beacon Isle",
+    "type": "youtube",
+    "video_id": "sXWLXNSGX68",
+    "channel_id": "UCtLaqdQYL-JPh2YarCGOPOw",
+    "source_url": "https://divefree.co.za/dive/live",
+    "credit": "TCS Live",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "nature-s-valley",
+    "label": "Nature's Valley Beach",
+    "type": "youtube",
+    "video_id": "bVtf0Qcc_gY",
+    "channel_id": "UCtLaqdQYL-JPh2YarCGOPOw",
+    "source_url": "https://divefree.co.za/dive/live",
+    "credit": "TCS Live",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "north-beach-south-africa-durban",
+    "label": "Durban North Beach — Blue Waters Hotel",
+    "type": "iframe",
+    "embed_url": "https://v.angelcam.com/iframe?v=m17yd197ye",
+    "source_url": "https://divefree.co.za/dive/live",
+    "credit": "Blue Waters Hotel",
+    "network": "angelcam"
+  },
+  {
+    "spot_id": "north-beach-south-africa-durban",
+    "label": "Durban Marine Parade — Belaire Suites",
+    "type": "iframe",
+    "embed_url": "https://v.angelcam.com/iframe?v=27r3477vyx",
+    "source_url": "https://divefree.co.za/dive/live",
+    "credit": "Belaire Suites",
+    "network": "angelcam"
+  },
+  {
+    "spot_id": "brunswick-heads-north",
+    "label": "Brunswick Heads bar — live coastal cam",
+    "type": "hls",
+    "stream_url": "https://d1nm4r8e5x1rwd.cloudfront.net/cw/brunswickheadscamera.stream/playlist.m3u8",
+    "source_url": "https://www.nsw.gov.au/driving-boating-and-transport/using-waterways-boating-and-transport-information/conditions-weather-and-tides/webcams/brunswick-heads",
+    "credit": "Transport for NSW",
+    "network": "coastalcoms"
+  },
+  {
+    "spot_id": "evans-head-main-beach",
+    "label": "Evans Head bar — live coastal cam",
+    "type": "hls",
+    "stream_url": "https://d1nm4r8e5x1rwd.cloudfront.net/cw/evansheadcamera.stream/playlist.m3u8",
+    "source_url": "https://www.nsw.gov.au/driving-boating-and-transport/using-waterways-boating-and-transport-information/conditions-weather-and-tides/webcams/evans-head",
+    "credit": "Transport for NSW",
+    "network": "coastalcoms"
+  },
+  {
+    "spot_id": "nambucca-heads-breakwater",
+    "label": "Nambucca Heads bar — live coastal cam",
+    "type": "hls",
+    "stream_url": "https://d1nm4r8e5x1rwd.cloudfront.net/cw/nambuccacamera.stream/playlist.m3u8",
+    "source_url": "https://www.nsw.gov.au/driving-boating-and-transport/using-waterways-boating-and-transport-information/conditions-weather-and-tides/webcams/nambucca-heads",
+    "credit": "Transport for NSW",
+    "network": "coastalcoms"
+  },
+  {
+    "spot_id": "north-wall-australia-nsw-mid-north-coast",
+    "label": "Port Macquarie bar — live coastal cam",
+    "type": "hls",
+    "stream_url": "https://d1nm4r8e5x1rwd.cloudfront.net/cw/portmacquariecamera.stream/playlist.m3u8",
+    "source_url": "https://www.nsw.gov.au/driving-boating-and-transport/using-waterways-boating-and-transport-information/conditions-weather-and-tides/webcams/port-macquarie",
+    "credit": "Transport for NSW",
+    "network": "coastalcoms"
+  },
+  {
+    "spot_id": "kingscliff",
+    "label": "Cudgen Creek entrance — live coastal cam",
+    "type": "hls",
+    "stream_url": "https://d1nm4r8e5x1rwd.cloudfront.net/cw/cudgencamera.stream/playlist.m3u8",
+    "source_url": "https://www.nsw.gov.au/driving-boating-and-transport/using-waterways-boating-and-transport-information/conditions-weather-and-tides/webcams/cudgen",
+    "credit": "Transport for NSW",
+    "network": "coastalcoms"
+  },
+  {
+    "spot_id": "tuncurry-breakwall",
+    "label": "Forster–Tuncurry entrance — live coastal cam",
+    "type": "hls",
+    "stream_url": "https://d1nm4r8e5x1rwd.cloudfront.net/cw/forstercamera.stream/playlist.m3u8",
+    "source_url": "https://www.nsw.gov.au/driving-boating-and-transport/using-waterways-boating-and-transport-information/conditions-weather-and-tides/webcams/forster",
+    "credit": "Transport for NSW",
+    "network": "coastalcoms"
+  },
+  {
+    "spot_id": "moruya-rivermouth",
+    "label": "Moruya River entrance — live coastal cam",
+    "type": "hls",
+    "stream_url": "https://d1nm4r8e5x1rwd.cloudfront.net/cw/moruyacamera.stream/playlist.m3u8",
+    "source_url": "https://www.nsw.gov.au/driving-boating-and-transport/using-waterways-boating-and-transport-information/conditions-weather-and-tides/webcams/moruya",
+    "credit": "Transport for NSW",
+    "network": "coastalcoms"
+  },
+  {
+    "spot_id": "narooma-breakwall",
+    "label": "Narooma bar — live coastal cam",
+    "type": "hls",
+    "stream_url": "https://d1nm4r8e5x1rwd.cloudfront.net/cw/naroomacamera.stream/playlist.m3u8",
+    "source_url": "https://www.nsw.gov.au/driving-boating-and-transport/using-waterways-boating-and-transport-information/conditions-weather-and-tides/webcams/narooma",
+    "credit": "Transport for NSW",
+    "network": "coastalcoms"
+  },
+  {
+    "spot_id": "merimbula-bar",
+    "label": "Merimbula bar — live coastal cam",
+    "type": "hls",
+    "stream_url": "https://d1nm4r8e5x1rwd.cloudfront.net/cw/merimbulacamera.stream/playlist.m3u8",
+    "source_url": "https://www.nsw.gov.au/driving-boating-and-transport/using-waterways-boating-and-transport-information/conditions-weather-and-tides/webcams/merimbula",
+    "credit": "Transport for NSW",
+    "network": "coastalcoms"
+  },
+  {
+    "spot_id": "raglan-manu-bay",
+    "label": "Manu Bay live surf cam",
+    "type": "youtube",
+    "video_id": "7N_KlxHzrkg",
+    "channel_id": "UCqR6Fd9jS7RKKw9SWCR3HDw",
+    "source_url": "https://www.youtube.com/watch?v=7N_KlxHzrkg",
+    "credit": "Raglan Sportfishing",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "linda-mar-usa-california-san-mateo",
+    "label": "Linda Mar Beach Cam, Pacifica",
+    "type": "youtube",
+    "video_id": "TDcKozRHlKs",
+    "channel_id": "UCfE8Al-UWpwUFwa78mrYPVQ",
+    "credit": "Linda Mar Beach Cam",
+    "network": "youtube"
   }
 ]

@@ -1,0 +1,62 @@
+[
+  {
+    "spot_id": "praia-brava-brazil-santa-catarina-north",
+    "label": "Praia Brava, Itajaí — Estrela do Mar",
+    "type": "youtube",
+    "video_id": "yHbiTryu8WI",
+    "channel_id": "UC37R9R29MAwvrOBafYoBtow",
+    "source_url": "https://www.camsurf.com.br/praia/praia-brava-itajai-sc",
+    "credit": "ConexãoDCTV - Oficial",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "barra-da-lagoa",
+    "label": "Barra da Lagoa — Florianópolis",
+    "type": "youtube",
+    "video_id": "-FCGfMPCJXY",
+    "channel_id": "UCt5YT3gOz4HXJcPTC_tce-A",
+    "source_url": "https://www.camsurf.com.br/praia/praia-da-barra-da-lagoa-florianopolis-sc",
+    "credit": "Barra da Lagoa Online",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "toninhas",
+    "label": "Toninhas — Canto Direito",
+    "type": "youtube",
+    "video_id": "ap50yYSfSHs",
+    "channel_id": "UCVQG1pBkRM4xlRrBmV65kUw",
+    "source_url": "https://www.camsurf.com.br/praia/praia-das-toninhas-ubatuba-sp",
+    "credit": "UBACAM",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "pier-de-mongagua",
+    "label": "Mongaguá — Plataforma de Pesca",
+    "type": "youtube",
+    "video_id": "Ir2zx193Z9c",
+    "channel_id": "UCoxZcAinAWtvq3Ff-iEDnew",
+    "source_url": "https://www.camsurf.com.br/praia/praia-de-mongagua-sp",
+    "credit": "Lente Livre - Baixada Santista ao Vivo",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "praia-grande-pg",
+    "label": "Praia Grande, Ubatuba — Baguari",
+    "type": "youtube",
+    "video_id": "Ryz49vCa8Qk",
+    "channel_id": "UCVQG1pBkRM4xlRrBmV65kUw",
+    "source_url": "https://www.camsurf.com.br/praia/praia-grande-ubatuba-sp",
+    "credit": "UBACAM",
+    "network": "youtube"
+  },
+  {
+    "spot_id": "praia-grande-pg",
+    "label": "Praia Grande, Ubatuba — Baguari 1",
+    "type": "youtube",
+    "video_id": "MQyQMlMORNA",
+    "channel_id": "UCVQG1pBkRM4xlRrBmV65kUw",
+    "source_url": "https://www.camsurf.com.br/praia/praia-grande-ubatuba-sp",
+    "credit": "UBACAM",
+    "network": "youtube"
+  }
+]
