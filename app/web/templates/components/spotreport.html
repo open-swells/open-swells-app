@@ -5,7 +5,7 @@
      only one. */}}
 {{define "spotnow"}}
 {{template "sunscript" .}}
-<div class="section-label mb-2 min-w-0">Report {{if .HasReport}}<span class="normal-case font-normal tracking-normal text-[#8b9099]">&middot; model, valid <span data-local-time="{{.Report.ValidUnixMs}}">{{.Report.Valid}}</span></span>{{end}}</div>
+{{if not .HasReport}}<div class="section-label mb-2 min-w-0">Report</div>{{end}}
 {{if .HasReport}}
 <style>
     /* The report: three columns on the page background, split by
@@ -15,6 +15,7 @@
        labels set inside the plot so it runs edge to edge. Right,
        the beach: its swell window and the swells arriving. */
     .report { display: flex; flex-wrap: wrap; }
+    .rp-report-label { flex: 0 0 100%; margin-bottom: 8px; }
     .report > section { min-width: 0; padding: 4px 24px; }
     .report > section + section { border-left: 1px solid var(--line); }
     .rp-now-col { flex: 0 0 296px; padding-left: 0 !important; }
@@ -47,7 +48,7 @@
     .today-chart .hover-line { stroke: #fff; stroke-opacity: .5; stroke-width: 1; }
 
     .exposure-map { position: relative; width: 216px; aspect-ratio: 1; overflow: hidden; background: #d4dadc; border: 1px solid var(--line); }
-    .exposure-basemap { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+    .exposure-basemap { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
     .exposure-arc { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
     .exposure-arc .open { fill: color-mix(in srgb, var(--swell) 28%, transparent); stroke: var(--swell); stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
     .exposure-arc .beach { fill: var(--kind-beach); stroke: #111214; stroke-width: 1.5; vector-effect: non-scaling-stroke; }
@@ -61,16 +62,21 @@
         .rp-map-col { padding-right: 0 !important; }
         .rp-today-col { order: 3; flex-basis: 100%; margin-top: 20px; padding-inline: 0 !important; border-left: 0 !important; }
     }
-    /* phones: headline beside the map thumbnail, structured swell/wind/tide
-       rows full width beneath, then today. */
+    /* phones: the label and headline stacked beside the map thumbnail,
+       structured swell/wind/tide rows full
+       width beneath, then today. */
     @media (max-width: 639px) {
-        .report { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "now map" "props props" "today today"; column-gap: 16px; }
-        .report:not(:has(.rp-map-col)) { grid-template-columns: minmax(0, 1fr); grid-template-areas: "now" "props" "today"; }
+        .report { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "label map" "now map" "props props" "today today"; column-gap: 16px; }
+        .report:not(:has(.rp-map-col)) { grid-template-columns: minmax(0, 1fr); grid-template-areas: "label" "now" "props" "today"; }
         .report > section { padding: 0 !important; border-left: 0 !important; }
+        .rp-report-label { grid-area: label; align-self: start; margin: 0; line-height: 1.5; }
         .rp-now-col { display: contents; }
-        .rp-now { grid-area: now; align-self: center; margin-bottom: 0; }
-        .rp-map-col { grid-area: map; align-self: center; justify-self: end; }
-        .exposure-map { width: 112px; }
+        .rp-now { grid-area: now; align-self: end; margin: 10px 0 0; }
+        /* the map adds no height of its own (contain: size) and fills
+           the label and headline rows, cropped about the beach at the
+           centre, so the text sets the row and leaves no gap */
+        .rp-map-col { grid-area: map; contain: size; width: 120px; }
+        .exposure-map { width: 100%; height: 100%; aspect-ratio: auto; }
         .rp-height { font-size: 30px; }
         .rp-props { grid-area: props; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
         .rp-today-col { grid-area: today; margin-top: 20px; }
@@ -78,6 +84,8 @@
 </style>
 {{$r := .Report}}
 <div class="report">
+    {{/* inside the report so phones can set it beside the map, over the headline */}}
+    <div class="section-label rp-report-label min-w-0">Report <span class="normal-case font-normal tracking-normal text-[#8b9099]">&middot; model, valid <span data-local-time="{{.Report.ValidUnixMs}}">{{.Report.Valid}}</span></span></div>
     <section class="rp-now-col" aria-label="Current conditions">
         {{if gt (len .ForecastSummary) 0}}
         {{$current := index .ForecastSummary 0}}
@@ -158,7 +166,7 @@
     <section class="rp-map-col" aria-label="Swell exposure">
         <div class="exposure-map" role="img" aria-label="Map of the beach showing the swell directions it is open to and the swells arriving">
             <img class="exposure-basemap" src="{{.ExposureMapURL}}" alt="" width="448" height="448" loading="lazy" decoding="async">
-            <svg class="exposure-arc" viewBox="0 0 100 100" aria-hidden="true">
+            <svg class="exposure-arc" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
                 {{if .Exposure.ArcPath}}<path class="open" d="{{.Exposure.ArcPath}}"/>{{end}}
                 {{range .Exposure.Arrows}}<path class="swell-arrow {{.Kind}}" d="{{.Path}}"/>{{end}}
                 <circle class="beach" cx="50" cy="50" r="2.2"/>
