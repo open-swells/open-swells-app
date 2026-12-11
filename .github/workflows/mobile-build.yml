@@ -1,0 +1,68 @@
+# On-demand EAS cloud builds for the Expo mobile app.
+#
+# Uses your PERSONAL Expo account via the EXPO_TOKEN secret (never a work /
+# Encore org). Android preview builds produce a direct-install APK without
+# needing any paid Apple Developer membership; iOS cloud builds and store
+# submissions require a paid personal Apple Developer account linked in EAS.
+name: Mobile build (EAS)
+
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: Platform to build
+        type: choice
+        options: [android, ios, all]
+        default: android
+      profile:
+        description: EAS build profile
+        type: choice
+        options: [preview, production, development, development-simulator]
+        default: preview
+      auto_submit:
+        description: Automatically submit production build to the store
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: EAS build (${{ inputs.profile }} / ${{ inputs.platform }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - run: bun install --frozen-lockfile
+      - run: bun test
+      - run: bun run typecheck
+      - name: Verify personal signing account and trigger EAS build
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          EXPO_OWNER: ${{ vars.EXPO_OWNER }}
+          EAS_PROJECT_ID: ${{ vars.EAS_PROJECT_ID }}
+          EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: ${{ vars.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID }}
+          EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID: ${{ vars.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID }}
+          PLATFORM: ${{ inputs.platform }}
+          PROFILE: ${{ inputs.profile }}
+          AUTO_SUBMIT: ${{ inputs.auto_submit }}
+        run: |
+          if [[ -z "${EXPO_TOKEN:-}" ]]; then
+            echo "Missing EXPO_TOKEN secret. Create a personal access token at expo.dev (under your personal account, NOT Encore) and save it as a repository secret." >&2
+            exit 1
+          fi
+          bun run signing:check -- --eas
+          args=(--profile "$PROFILE" --platform "$PLATFORM" --non-interactive --no-wait)
+          if [[ "$AUTO_SUBMIT" == "true" && "$PROFILE" == "production" ]]; then
+            args+=(--auto-submit)
+          fi
+          bunx eas-cli build "${args[@]}"

@@ -1,5 +1,5 @@
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -7,9 +7,13 @@ import { FavoriteCard } from '@/components/FavoriteCard';
 import { Icon } from '@/components/Icon';
 import { SearchOverlay } from '@/components/SearchOverlay';
 import { SignInButton } from '@/components/SignInButton';
-import type { BuoySummary, SpotSummary } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useFavorites } from '@/lib/favorites';
+import {
+  orderFavoriteRows,
+  type FavoriteFilter,
+  type FavoritesSummaryPayload,
+} from '@/lib/favoritesOrder';
 import { viewerTimeZone } from '@/lib/format';
 import { colors, radius } from '@/lib/theme';
 
@@ -17,8 +21,8 @@ import { colors, radius } from '@/lib/theme';
 // and outlook (GET /api/favorites/summary, the JSON twin of the web's
 // /forecast-summary).
 
-type Filter = 'all' | 'spot' | 'buoy';
-type Summary = { spots: SpotSummary[]; buoys: BuoySummary[] };
+type Filter = FavoriteFilter;
+type Summary = FavoritesSummaryPayload;
 
 // The summary is rate limited (SUMMARY_RATE_LIMIT_RPM): refetch on focus
 // only when the set changed or the data is getting old.
@@ -34,6 +38,21 @@ export default function FavoritesScreen() {
   const [adding, setAdding] = useState(false);
   const loadedFor = useRef<{ uid: string; version: number; at: number } | null>(null);
 
+  const summaryRef = useRef<Summary | null>(null);
+  useLayoutEffect(() => {
+    summaryRef.current = summary;
+  });
+
+  const hasMissingFavorite = (s: Summary | null) => {
+    if (!s) return true;
+    const loadedSpots = new Set(s.spots.map((x) => x.id));
+    const loadedBuoys = new Set(s.buoys.map((x) => x.id));
+    return (
+      favorites.spots.some((id) => !loadedSpots.has(id)) ||
+      favorites.buoys.some((id) => !loadedBuoys.has(id))
+    );
+  };
+
   const load = async (force = false) => {
     if (!user) {
       setSummary(null);
@@ -41,7 +60,10 @@ export default function FavoritesScreen() {
       return;
     }
     const last = loadedFor.current;
-    if (!force && last && last.uid === user.uid && last.version === favorites.version && Date.now() - last.at < STALE_MS) {
+    // Removals filter out immediately from the cached summary, so don't burn
+    // the 6 RPM summary limit unless a new favorite was added or data is stale.
+    const needsNewItems = hasMissingFavorite(summaryRef.current);
+    if (!force && last && last.uid === user.uid && !needsNewItems && Date.now() - last.at < STALE_MS) {
       return;
     }
     setLoading(true);
@@ -66,13 +88,8 @@ export default function FavoritesScreen() {
     }, [user?.uid, favorites.version]),
   );
 
-  // Rows follow the live favorites set, so a removal disappears at once.
-  const rows: (SpotSummary | BuoySummary)[] = summary
-    ? [
-        ...(filter === 'buoy' ? [] : summary.spots.filter((s) => favorites.spots.includes(s.id))),
-        ...(filter === 'spot' ? [] : summary.buoys.filter((b) => favorites.buoys.includes(b.id))),
-      ]
-    : [];
+  // Rows follow the live favorites set and custom server order.
+  const rows = orderFavoriteRows(summary, favorites.spots, favorites.buoys, favorites.order, filter);
   const count = favorites.spots.length + favorites.buoys.length;
 
   if (!ready) return <View style={styles.screen} />;

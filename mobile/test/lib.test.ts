@@ -7,7 +7,10 @@ import { describe, expect, mock, test } from 'bun:test';
 (globalThis as { __DEV__?: boolean }).__DEV__ = true;
 
 mock.module('react-native', () => ({
-  Platform: { OS: 'ios' },
+  Platform: {
+    OS: 'ios',
+    select: <T>(spec: { ios?: T; android?: T; default?: T }) => spec.ios ?? spec.default,
+  },
   AppState: { addEventListener: () => ({ remove() {} }) },
 }));
 mock.module('expo-constants', () => ({ default: { expoConfig: { hostUri: '192.168.1.20:8082' } } }));
@@ -18,6 +21,7 @@ const { toForecastRun, heatmapFrameURL, nwpsFrameURL, nearestHourIndex } = await
 const { makeUnits } = await import('../src/lib/units');
 const { searchDirectory } = await import('../src/lib/directory');
 const { cardinal, localDayKey } = await import('../src/lib/format');
+const { orderFavoriteRows } = await import('../src/lib/favoritesOrder');
 
 describe('config', () => {
   test('development uses the Metro host for the Go server', () => {
@@ -103,6 +107,40 @@ describe('forecast run', () => {
   test('the timeline opens on the hour nearest now', () => {
     expect(nearestHourIndex(run, run.start + 1.4 * 3600e3)).toBe(1);
     expect(nearestHourIndex(run, run.start + 122 * 3600e3)).toBe(4);
+  });
+
+  test('rejects missing or malformed forecast_start', () => {
+    expect(() =>
+      toForecastRun({
+        timestamp: '2026-11-25T03:40:16Z',
+        forecast_start: '',
+        hours: [],
+      }),
+    ).toThrow('Invalid forecast run start');
+  });
+});
+
+describe('favorites ordering', () => {
+  const summary = {
+    spots: [
+      { kind: 'spot' as const, id: 'rincon', name: 'Rincon', lat: 34.37, lon: -119.47, days: [], today: [], outlook: [] },
+      { kind: 'spot' as const, id: 'malibu', name: 'Malibu', lat: 34.03, lon: -118.68, days: [], today: [], outlook: [] },
+    ],
+    buoys: [
+      { kind: 'buoy' as const, id: '46221', name: 'Santa Monica Bay', lat: 33.86, lon: -118.64, days: [] },
+    ],
+    order: ['buoy:46221', 'spot:malibu', 'spot:rincon'],
+  };
+
+  test('respects unified custom order and filters cleanly', () => {
+    const all = orderFavoriteRows(summary, ['rincon', 'malibu'], ['46221'], [], 'all');
+    expect(all.map((r) => `${r.kind}:${r.id}`)).toEqual(['buoy:46221', 'spot:malibu', 'spot:rincon']);
+
+    const spotsOnly = orderFavoriteRows(summary, ['rincon', 'malibu'], ['46221'], [], 'spot');
+    expect(spotsOnly.map((r) => r.id)).toEqual(['malibu', 'rincon']);
+
+    const afterRemoval = orderFavoriteRows(summary, ['rincon'], ['46221'], ['spot:rincon', 'buoy:46221'], 'all');
+    expect(afterRemoval.map((r) => `${r.kind}:${r.id}`)).toEqual(['spot:rincon', 'buoy:46221']);
   });
 });
 

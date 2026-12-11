@@ -5,7 +5,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 import { api, type BeachDetail, type BuoySummary, type SpotSummary } from '@/lib/api';
 import { useFavorites } from '@/lib/favorites';
 import { ago, useNow } from '@/lib/format';
-import { colors, radius } from '@/lib/theme';
+import { colors, fonts, radius } from '@/lib/theme';
 import { useUnits, type Units } from '@/lib/units';
 
 import { Icon } from './Icon';
@@ -203,7 +203,7 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', gap: 8 },
   name: { color: '#fff', fontSize: 15, fontWeight: '600', lineHeight: 20 },
   meta: { flexDirection: 'row', alignItems: 'center', gap: 7, marginTop: 5 },
-  metaText: { flex: 1, color: colors.text2, fontSize: 10, fontFamily: 'Menlo' },
+  metaText: { flex: 1, color: colors.text2, fontSize: 10, fontFamily: fonts.mono },
   close: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center', marginTop: -4, marginRight: -4 },
   body: { marginTop: 12, gap: 10 },
   row: { flexDirection: 'row', gap: 16, alignItems: 'flex-start' },
@@ -220,7 +220,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     textTransform: 'uppercase',
   },
-  periodName: { color: colors.text2, fontSize: 10, fontWeight: '600', fontFamily: 'Menlo', textTransform: 'uppercase' },
+  periodName: { color: colors.text2, fontSize: 10, fontWeight: '600', fontFamily: fonts.mono, textTransform: 'uppercase' },
   surfText: { color: colors.text1, fontSize: 12, lineHeight: 17 },
   actions: { flexDirection: 'row', gap: 8, marginTop: 12 },
   primary: {

@@ -55,8 +55,11 @@ function nwpsCorners(b: Bounds): Corners {
 }
 
 function parseRunStart(forecastStart: string): number {
-  const [date, time] = forecastStart.split('_');
-  return Date.UTC(Number(date.slice(0, 4)), Number(date.slice(4, 6)) - 1, Number(date.slice(6, 8)), Number(time.slice(0, 2)));
+  const match = /^(\d{4})(\d{2})(\d{2})_(\d{2})Z$/i.exec(forecastStart?.trim() ?? '');
+  if (!match) {
+    throw new Error(`Invalid forecast run start: ${forecastStart || 'missing'}`);
+  }
+  return Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]), Number(match[4]));
 }
 
 export function toForecastRun(meta: ForecastMetadata): ForecastRun {
@@ -107,6 +110,7 @@ const REFRESH_AFTER_MS = 15 * 60 * 1000;
 export function useForecastRun() {
   const [run, setRun] = useState<ForecastRun | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const lastFetch = useRef(0);
 
   useEffect(() => {
@@ -133,7 +137,7 @@ export function useForecastRun() {
       cancelled = true;
       sub.remove();
     };
-  }, []);
+  }, [attempt]);
 
-  return { run, error };
+  return { run, error, reload: () => setAttempt((a) => a + 1) };
 }

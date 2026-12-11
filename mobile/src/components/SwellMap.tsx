@@ -231,21 +231,23 @@ export function SwellMap(props: Props) {
             paint={{ 'text-color': '#1b1c1f' }}
           />
         ) : null}
-        <Layer
-          id="spot-labels"
-          type="symbol"
-          minzoom={10}
-          filter={['!', ['has', 'point_count']]}
-          layout={{
-            'text-field': ['get', 'name'],
-            'text-font': style.labelFont ?? ['Open Sans Regular'],
-            'text-size': 11,
-            'text-offset': [0, 1.1],
-            'text-anchor': 'top',
-            'text-optional': true,
-          }}
-          paint={{ 'text-color': '#ffffff', 'text-halo-color': 'rgba(0,0,0,0.75)', 'text-halo-width': 1.2 }}
-        />
+        {style.labelFont ? (
+          <Layer
+            id="spot-labels"
+            type="symbol"
+            minzoom={10}
+            filter={['!', ['has', 'point_count']]}
+            layout={{
+              'text-field': ['get', 'name'],
+              'text-font': style.labelFont,
+              'text-size': 11,
+              'text-offset': [0, 1.1],
+              'text-anchor': 'top',
+              'text-optional': true,
+            }}
+            paint={{ 'text-color': '#ffffff', 'text-halo-color': 'rgba(0,0,0,0.75)', 'text-halo-width': 1.2 }}
+          />
+        ) : null}
       </GeoJSONSource>
 
       {/* NWS surf zones (beach forecasts) */}

@@ -23,13 +23,17 @@ const SESSION_KEY = 'openswells.session';
 const IDENTITY_TOOLKIT = 'https://identitytoolkit.googleapis.com/v1';
 const SECURE_TOKEN = 'https://securetoken.googleapis.com/v1';
 
-GoogleSignin.configure({
-  webClientId: GOOGLE_WEB_CLIENT_ID || undefined,
-  iosClientId: GOOGLE_IOS_CLIENT_ID || undefined,
-  scopes: ['email', 'profile'],
-});
-
 export const signInConfigured = Boolean(GOOGLE_WEB_CLIENT_ID) && (Platform.OS !== 'ios' || Boolean(GOOGLE_IOS_CLIENT_ID));
+
+// Without client IDs, configure() rejects on iOS (no GoogleService-Info.plist
+// to fall back on), so skip it; signIn() explains what's missing instead.
+if (signInConfigured) {
+  GoogleSignin.configure({
+    webClientId: GOOGLE_WEB_CLIENT_ID,
+    iosClientId: GOOGLE_IOS_CLIENT_ID || undefined,
+    scopes: ['email', 'profile'],
+  });
+}
 
 async function firebaseRequest<T>(url: string, init: RequestInit): Promise<T> {
   const response = await fetch(url, init);
@@ -173,7 +177,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   async function signOut() {
     try {
-      await GoogleSignin.signOut();
+      if (signInConfigured) await GoogleSignin.signOut();
     } catch {}
     await clearSession();
   }
@@ -203,11 +207,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   async function authFetch(path: string, init: RequestInit = {}): Promise<Response> {
-    const send = async (force: boolean) =>
-      fetch(`${API_URL}${path}`, {
-        ...init,
-        headers: { ...(init.headers as Record<string, string>), Authorization: `Bearer ${await getIdToken(force)}` },
-      });
+    const send = async (force: boolean) => {
+      const headers = new Headers(init.headers);
+      headers.set('Authorization', `Bearer ${await getIdToken(force)}`);
+      return fetch(`${API_URL}${path}`, { ...init, headers });
+    };
     const response = await send(false);
     // An ID token the server rejects (clock skew, revoked) gets one fresh try.
     if (response.status === 401) return send(true);

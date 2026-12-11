@@ -1,3 +1,5 @@
+import { Platform } from 'react-native';
+
 // The web design system's tokens (app/web/static/theme.css), so native
 // screens and the forecast pages they embed read as one app.
 export const colors = {
@@ -48,7 +50,7 @@ export const radius = 2;
 
 export const fonts = {
   // System fonts stand in for Inter / JetBrains Mono.
-  mono: 'Menlo',
+  mono: Platform.select({ ios: 'Menlo', android: 'monospace', default: 'monospace' }),
 };
 
 // Map marker colors, as on the web map.

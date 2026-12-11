@@ -63,7 +63,17 @@ export function Timeline({ run, index, onIndex, playing, onTogglePlay }: Props) 
       onMoveShouldSetPanResponder: () => true,
       // Keep the gesture from the map / tab navigator while scrubbing.
       onPanResponderTerminationRequest: () => false,
-      onPanResponderGrant: (e) => scrubTo(e.nativeEvent.pageX),
+      onPanResponderGrant: (e) => {
+        const pageX = e.nativeEvent.pageX;
+        if (trackRef.current?.measureInWindow) {
+          trackRef.current.measureInWindow((x) => {
+            trackX.current = x;
+            scrubTo(pageX);
+          });
+        } else {
+          scrubTo(pageX);
+        }
+      },
       onPanResponderMove: (e) => scrubTo(e.nativeEvent.pageX),
     }),
   );

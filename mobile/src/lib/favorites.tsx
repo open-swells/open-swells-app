@@ -1,11 +1,11 @@
-import { createContext, use, useEffect, useState, type ReactNode } from 'react';
+import { createContext, use, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Alert } from 'react-native';
 
 import { useAuth } from './auth';
 
 export type FavoriteKind = 'spot' | 'buoy';
 
-type FavoritesState = { spots: string[]; buoys: string[] };
+type FavoritesState = { spots: string[]; buoys: string[]; order: string[] };
 
 type FavoritesContextValue = FavoritesState & {
   loaded: boolean;
@@ -21,18 +21,35 @@ type FavoritesContextValue = FavoritesState & {
 };
 
 const FavoritesContext = createContext<FavoritesContextValue | null>(null);
-const EMPTY: FavoritesState = { spots: [], buoys: [] };
+const EMPTY: FavoritesState = { spots: [], buoys: [], order: [] };
 
 // The two favorite kinds have separate routes on the server
 // (app/server/server.go: /api/favorites/:buoyID, /api/spot-favorites/:spotID).
 const routeFor = (kind: FavoriteKind, id: string) =>
   kind === 'spot' ? `/api/spot-favorites/${encodeURIComponent(id)}` : `/api/favorites/${encodeURIComponent(id)}`;
 
+const orderKey = (kind: FavoriteKind, id: string) => `${kind}:${id}`;
+
+function parseFavoritesPayload(body: Partial<FavoritesState>): FavoritesState {
+  return {
+    spots: Array.isArray(body.spots) ? body.spots : [],
+    buoys: Array.isArray(body.buoys) ? body.buoys : [],
+    order: Array.isArray(body.order) ? body.order : [],
+  };
+}
+
 export function FavoritesProvider({ children }: { children: ReactNode }) {
   const { user, authFetch, signIn } = useAuth();
   const [state, setState] = useState<FavoritesState>(EMPTY);
   const [loaded, setLoaded] = useState(false);
   const [version, setVersion] = useState(0);
+  const stateRef = useRef(state);
+  useLayoutEffect(() => {
+    stateRef.current = state;
+  });
+  // Incremented on any local mutation so an in-flight initial load cannot
+  // clobber a newer add/remove.
+  const mutationSeq = useRef(0);
 
   // A different (or no) user: start over. Adjusting state while rendering,
   // rather than in an effect, avoids a render with the old user's stars.
@@ -50,7 +67,7 @@ export function FavoritesProvider({ children }: { children: ReactNode }) {
       const response = await authFetch('/api/favorites');
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const body = (await response.json()) as Partial<FavoritesState>;
-      return { spots: body.spots ?? [], buoys: body.buoys ?? [] };
+      return parseFavoritesPayload(body);
     } catch (error) {
       console.warn('Could not load favorites', error);
       return null;
@@ -60,9 +77,10 @@ export function FavoritesProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!uid) return;
     let cancelled = false;
+    const seq = mutationSeq.current;
     fetchFavorites().then((next) => {
       if (cancelled) return;
-      if (next) setState(next);
+      if (next && mutationSeq.current === seq) setState(next);
       setLoaded(true);
     });
     return () => {
@@ -81,6 +99,7 @@ export function FavoritesProvider({ children }: { children: ReactNode }) {
     (kind === 'spot' ? state.spots : state.buoys).includes(id);
 
   async function toggle(kind: FavoriteKind, id: string, options: { confirmRemove?: string } = {}) {
+    let current = stateRef.current;
     if (!user) {
       try {
         const signedIn = await signIn();
@@ -89,9 +108,22 @@ export function FavoritesProvider({ children }: { children: ReactNode }) {
         Alert.alert('Sign-in failed', error instanceof Error ? error.message : String(error));
         return null;
       }
-      // The favorites list reloads for the new user; add on top of it.
+      // Load the newly signed-in user's real favorites before deciding whether
+      // this place is already saved, so we never overwrite or double-add.
+      const fetched = await fetchFavorites();
+      if (fetched) {
+        current = fetched;
+        setState(fetched);
+        setLoaded(true);
+        if ((kind === 'spot' ? fetched.spots : fetched.buoys).includes(id)) {
+          setVersion((v) => v + 1);
+          return true;
+        }
+      }
     }
-    const saved = isFavorite(kind, id);
+    const key = kind === 'spot' ? 'spots' : 'buoys';
+    const itemOrderKey = orderKey(kind, id);
+    const saved = current[key].includes(id);
     if (saved && options.confirmRemove) {
       const confirmed = await new Promise<boolean>((resolve) =>
         Alert.alert('Remove favorite?', `Remove ${options.confirmRemove} from your favorites?`, [
@@ -101,19 +133,31 @@ export function FavoritesProvider({ children }: { children: ReactNode }) {
       );
       if (!confirmed) return null;
     }
-    const key = kind === 'spot' ? 'spots' : 'buoys';
+    mutationSeq.current += 1;
+    const previous = current;
     // Optimistic: the star flips at once and rolls back on failure.
-    setState((s) => ({ ...s, [key]: saved ? s[key].filter((x) => x !== id) : [...s[key], id] }));
+    setState((s) => ({
+      ...s,
+      [key]: saved ? s[key].filter((x) => x !== id) : s[key].includes(id) ? s[key] : [...s[key], id],
+      order: saved
+        ? s.order.filter((x) => x !== itemOrderKey)
+        : s.order.includes(itemOrderKey)
+          ? s.order
+          : [...s.order, itemOrderKey],
+    }));
     try {
       const response = await authFetch(routeFor(kind, id), { method: saved ? 'DELETE' : 'POST' });
+      const body = (await response.json().catch(() => ({}))) as Partial<FavoritesState> & { error?: string };
       if (!response.ok) {
-        const body = await response.json().catch(() => ({}));
         throw new Error(body?.error || `HTTP ${response.status}`);
+      }
+      if (!saved && (Array.isArray(body.spots) || Array.isArray(body.buoys))) {
+        setState(parseFavoritesPayload(body));
       }
       setVersion((v) => v + 1);
       return !saved;
     } catch (error) {
-      setState((s) => ({ ...s, [key]: saved ? [...s[key], id] : s[key].filter((x) => x !== id) }));
+      setState(previous);
       Alert.alert('Could not update favorites', error instanceof Error ? error.message : String(error));
       return null;
     }

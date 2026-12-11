@@ -104,7 +104,9 @@ export default function AccountScreen() {
 function LinkRow({ label, url, last }: { label: string; url: string; last?: boolean }) {
   return (
     <Pressable
-      onPress={() => Linking.openURL(url)}
+      onPress={() => {
+        Linking.openURL(url).catch(() => {});
+      }}
       style={({ pressed }) => [styles.row, !last && styles.rowDivider, pressed && { backgroundColor: colors.hover }]}>
       <Text style={[styles.rowText, { flex: 1 }]}>{label}</Text>
       <Icon name="external" size={14} color={colors.text3} />

@@ -1,7 +1,7 @@
 import type { CameraRef, LngLat } from '@maplibre/maplibre-react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/Icon';
@@ -29,7 +29,7 @@ const PREFETCH_AHEAD = 4;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export default function MapScreen() {
-  const { run, error: runError } = useForecastRun();
+  const { run, error: runError, reload: reloadRun } = useForecastRun();
   const directory = useDirectory();
   const favorites = useFavorites();
   const params = useLocalSearchParams<{ focusKind?: string; focusId?: string; t?: string }>();
@@ -92,6 +92,16 @@ export default function MapScreen() {
       cancelled = true;
     };
   }, [run, cache, index, hour]);
+
+  // Pause playback when the app leaves the foreground so we don't keep
+  // downloading frames in the background.
+  useEffect(() => {
+    if (!playing) return;
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') setPlaying(false);
+    });
+    return () => sub.remove();
+  }, [playing]);
 
   // Playback: step through the run, waiting for each next frame.
   const indexRef = useRef(index);
@@ -209,7 +219,12 @@ export default function MapScreen() {
           </View>
         ) : null}
         {status ? (
-          <Pressable style={styles.status} onPress={directory.reload}>
+          <Pressable
+            style={styles.status}
+            onPress={() => {
+              reloadRun();
+              directory.reload();
+            }}>
             <Text style={styles.statusText} numberOfLines={2}>
               {status} · Tap to retry
             </Text>

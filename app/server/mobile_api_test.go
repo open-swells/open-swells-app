@@ -122,4 +122,11 @@ func TestSpotSummaryHandlerUnknownSpot(t *testing.T) {
 	if got.ID != store.All()[0].ID || got.Error == "" {
 		t.Fatalf("known spot without data = %+v", got)
 	}
+
+	// Alternate model query is accepted cleanly even when that model has no files.
+	w = httptest.NewRecorder()
+	router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/spot-report/"+store.All()[0].ID+"?model=sfno", nil))
+	if w.Code != http.StatusOK {
+		t.Fatalf("known spot with model=sfno: status %d", w.Code)
+	}
 }

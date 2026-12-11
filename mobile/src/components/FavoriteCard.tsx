@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { BuoySummary, SpotSummary } from '@/lib/api';
 import { useFavorites } from '@/lib/favorites';
 import { ago, useNow } from '@/lib/format';
-import { colors, radius } from '@/lib/theme';
+import { colors, fonts, radius } from '@/lib/theme';
 import { useUnits } from '@/lib/units';
 
 import { Icon } from './Icon';
@@ -119,8 +119,8 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', gap: 10 },
   name: { color: '#fff', fontSize: 16, fontWeight: '600', lineHeight: 21 },
   meta: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4, flexWrap: 'wrap' },
-  metaText: { flexShrink: 1, color: colors.text3, fontSize: 10, fontFamily: 'Menlo', textTransform: 'uppercase' },
-  offline: { color: colors.warn, fontSize: 9, fontFamily: 'Menlo', textTransform: 'uppercase' },
+  metaText: { flexShrink: 1, color: colors.text3, fontSize: 10, fontFamily: fonts.mono, textTransform: 'uppercase' },
+  offline: { color: colors.warn, fontSize: 9, fontFamily: fonts.mono, textTransform: 'uppercase' },
   actions: { flexDirection: 'row', gap: 8 },
   action: {
     width: 36,

@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentType, type Ref } from 'react';
-import { ActivityIndicator, BackHandler, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, BackHandler, Linking, Platform, Pressable, Share, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import WebViewBase, { type WebViewMessageEvent, type WebViewProps } from 'react-native-webview';
 
@@ -25,6 +25,7 @@ type PageMessage =
   | { type: 'close' }
   | { type: 'page'; kind?: FavoriteKind; id?: string; title?: string }
   | { type: 'toggleFavorite'; kind: FavoriteKind; id: string }
+  | { type: 'share'; title?: string; url: string }
   | { type: 'units'; value: string };
 
 function bootstrapScript(units: string): string {
@@ -35,6 +36,22 @@ function bootstrapScript(units: string): string {
   // The page's close button calls window.parent.closeForecast(); in a
   // top-level WebView, window.parent is window.
   window.closeForecast = function () { post({ type: 'close' }); };
+  // Bridge navigator.share so the forecast page's Share button opens the
+  // native iOS/Android share sheet instead of falling back to clipboard copy.
+  if (navigator && typeof navigator.share !== 'function') {
+    try {
+      Object.defineProperty(navigator, 'share', {
+        configurable: true,
+        value: function (data) {
+          if (data && data.url) {
+            post({ type: 'share', title: data.title || document.title, url: String(data.url) });
+            return Promise.resolve();
+          }
+          return Promise.reject(new Error('Missing share URL'));
+        },
+      });
+    } catch (e) {}
+  }
   window.addEventListener('units:change', function (e) {
     post({ type: 'units', value: (e.detail && e.detail.system) || '' });
   });
@@ -68,7 +85,29 @@ true;`;
 type WebViewHandle = { goBack(): void; reload(): void; injectJavaScript(script: string): void };
 const WebView = WebViewBase as unknown as ComponentType<WebViewProps & { ref?: Ref<WebViewHandle> }>;
 
-const apiOrigin = API_URL.replace(/^(https?:\/\/[^/]+).*$/, '$1');
+function isSameOrigin(url: string, origin: string): boolean {
+  try {
+    return new URL(url).origin === origin;
+  } catch {
+    return false;
+  }
+}
+
+function isTopLevelForecastURL(url: string, origin: string): boolean {
+  if (!isSameOrigin(url, origin)) return false;
+  try {
+    const pathname = new URL(url).pathname;
+    return (
+      pathname.startsWith('/surf-spots/') ||
+      pathname.startsWith('/forecast/') ||
+      pathname.startsWith('/beach/')
+    );
+  } catch {
+    return false;
+  }
+}
+
+const apiOrigin = new URL(API_URL).origin;
 
 export default function ForecastScreen() {
   const params = useLocalSearchParams<{ kind: 'spot' | 'buoy' | 'beach'; id: string; name?: string }>();
@@ -125,6 +164,13 @@ export default function ForecastScreen() {
           confirmRemove: message.kind === 'spot' ? 'this beach' : 'this buoy',
         });
         break;
+      case 'share':
+        Share.share({
+          title: message.title,
+          url: message.url,
+          message: Platform.OS === 'android' ? message.url : undefined,
+        }).catch(() => {});
+        break;
       case 'units':
         if (message.value === 'metric' || message.value === 'imperial') setSystem(message.value);
         break;
@@ -146,17 +192,27 @@ export default function ForecastScreen() {
         }}
         onLoadEnd={() => setLoading(false)}
         onError={(e) => setFailed(e.nativeEvent.description || 'Could not load the forecast.')}
-        onHttpError={(e) => setFailed(`The server returned ${e.nativeEvent.statusCode}.`)}
+        onHttpError={(e) => {
+          // Ignore subresource / embedded live-cam iframe HTTP errors so they
+          // don't replace the whole forecast page with an error screen.
+          if (isTopLevelForecastURL(e.nativeEvent.url, apiOrigin)) {
+            setFailed(`The server returned ${e.nativeEvent.statusCode}.`);
+          }
+        }}
         onNavigationStateChange={(nav) => setCanGoBack(nav.canGoBack)}
         onShouldStartLoadWithRequest={(request) => {
+          // Allow embedded iframes (e.g. YouTube / live surf cams) to load in place.
+          if (request.isTopFrame === false) return true;
           // Pages on our server load here; everything else opens outside.
-          if (request.url.startsWith(apiOrigin) || request.url.startsWith('about:') || request.url.startsWith('data:')) {
+          if (isSameOrigin(request.url, apiOrigin) || request.url.startsWith('about:') || request.url.startsWith('data:')) {
             return true;
           }
-          if (request.isTopFrame === false) return true;
           Linking.openURL(request.url).catch(() => {});
           return false;
         }}
+        allowsInlineMediaPlayback
+        allowsFullscreenVideo
+        mediaPlaybackRequiresUserAction={false}
         pullToRefreshEnabled
         allowsBackForwardNavigationGestures
         decelerationRate="normal"
