@@ -341,15 +341,6 @@ export function mountForecastChart(root, opts) {
                   : '<div class="fc-cond" aria-hidden="true">&nbsp;</div>');
           container.appendChild(card);
       }
-      const current = dayStats[dayKeys[0]];
-      root.querySelectorAll('[data-current-condition-card]').forEach(card => {
-          if (!current || !current.cond) return;
-          card.style.setProperty('--condition-color', CONDITION_COLORS[current.cond]);
-          const condition = card.querySelector('[data-current-condition]');
-          const height = card.querySelector('[data-current-height]');
-          if (condition) condition.textContent = current.cond;
-          if (height) height.textContent = current.label;
-      });
   }
   buildDayCards();
 

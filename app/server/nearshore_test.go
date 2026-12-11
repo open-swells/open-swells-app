@@ -3,6 +3,7 @@ package main
 import (
 	"math"
 	"testing"
+	"time"
 )
 
 func rss(comps []SwellComponent, windSea bool) float64 {
@@ -76,5 +77,90 @@ func TestCalibrateNearshoreNoNwpsLeavesTrains(t *testing.T) {
 	calibrateNearshore(hours, []*nwpsPoint{nil})
 	if hours[0].Comps[0].HeightM != 0.5 {
 		t.Errorf("height = %v, want unchanged 0.5", hours[0].Comps[0].HeightM)
+	}
+}
+
+func TestCalibrateNearshoreConservesEnergyWithoutGlobalWindSea(t *testing.T) {
+	// El Porto scenario: global grid has a single 0.6 m @ 7.7 s swell and no
+	// WindSea (windE == 0), while NWPS has 1.1 m combined seas (0.55 m swell,
+	// 10.1 s primary period from 245 deg). The remaining 0.95 m of NWPS energy
+	// must not be dropped.
+	hours := []hourSwells{{Comps: []SwellComponent{
+		{HeightM: 0.6, PeriodS: 7.7, DirDeg: 266},
+	}}}
+	calibrateNearshore(hours, []*nwpsPoint{{H: 1.1, S: 0.55, P: 10.1, D: 245}})
+	got := hours[0].Comps
+	total := math.Hypot(rss(got, false), rss(got, true))
+	if math.Abs(total-1.1) > 1e-9 {
+		t.Fatalf("total energy = %.3f m, want 1.100 (%+v)", total, got)
+	}
+	if s := rss(got, false); math.Abs(s-0.55) > 1e-9 {
+		t.Errorf("swell = %.3f m, want 0.55", s)
+	}
+	var ws *SwellComponent
+	for i := range got {
+		if got[i].WindSea {
+			ws = &got[i]
+		}
+	}
+	if ws == nil || ws.PeriodS != 10.1 || ws.DirDeg != 245 {
+		t.Fatalf("synthesized wind sea = %+v, want period 10.1 dir 245", ws)
+	}
+
+	// Groundswell-dominated (n.S >= rem) caps synthesized wind-sea period so
+	// local wind chop isn't broken as 15 s groundswell.
+	hours = []hourSwells{{Comps: []SwellComponent{{HeightM: 0.9, PeriodS: 15, DirDeg: 210}}}}
+	calibrateNearshore(hours, []*nwpsPoint{{H: 1.1, S: 0.85, P: 15, D: 210}})
+	for _, c := range hours[0].Comps {
+		if c.WindSea && c.PeriodS != 6.0 {
+			t.Errorf("minor wind sea period = %.1f, want capped 6.0", c.PeriodS)
+		}
+	}
+
+	// Tiny residual (rem < windAddMinM) folds into the swell scale instead of
+	// creating a noisy wind-sea row, still conserving total energy n.H.
+	hours = []hourSwells{{Comps: []SwellComponent{{HeightM: 0.6, PeriodS: 10, DirDeg: 250}}}}
+	calibrateNearshore(hours, []*nwpsPoint{{H: 1.0, S: 0.98, P: 10, D: 250}})
+	if len(hours[0].Comps) != 1 || math.Abs(hours[0].Comps[0].HeightM-1.0) > 1e-9 {
+		t.Errorf("small residual comps = %+v, want single 1.0 m swell", hours[0].Comps)
+	}
+}
+
+func TestBuildSpotForecastUsesCalibratedSwellsWithoutDoubleCounting(t *testing.T) {
+	start := time.Date(2026, 12, 11, 12, 0, 0, 0, time.UTC)
+	p := swellPoint{
+		H:   [3]float64{0.8, 0.6},
+		P:   [3]float64{12.0, 8.0},
+		D:   [3]float64{250, 270},
+		Has: [3]bool{true, true},
+	}
+	// NWPS combined = 0.5 m pure swell (0.5x of global 1.0 m RSS):
+	// Primary should be calibrated Swell 1 (0.4 m @ 12 s) and Secondary
+	// should be calibrated Swell 2 (0.3 m @ 8 s), not NWPS combined + raw P1.
+	n := &nwpsPoint{H: 0.5, S: 0.5, P: 11.5, D: 248}
+	forecast, _ := buildSpotForecast(start, []spotSample{{hour: 0, p: p, nwps: n}})
+	row := forecast.Forecast[0]
+	if row.PrimaryWaveHeight != "0.4" || row.PrimaryPeriod != "12.0" || row.PrimaryDegrees != "250" {
+		t.Errorf("primary = %s @ %ss %s, want calibrated swell 1 (0.4 @ 12.0s 250)",
+			row.PrimaryWaveHeight, row.PrimaryPeriod, row.PrimaryDegrees)
+	}
+	if row.SecondaryWaveHeight != "0.3" || row.SecondaryPeriod != "8.0" || row.SecondaryDegrees != "270" {
+		t.Errorf("secondary = %s @ %ss %s, want calibrated swell 2 (0.3 @ 8.0s 270)",
+			row.SecondaryWaveHeight, row.SecondaryPeriod, row.SecondaryDegrees)
+	}
+	if row.TertiaryWaveHeight != "" {
+		t.Errorf("tertiary = %q, want empty (no shifted global partition)", row.TertiaryWaveHeight)
+	}
+}
+
+func TestLerpNwpsDoesNotInterpolateMissingSwellToZero(t *testing.T) {
+	a := &nwpsPoint{H: 1.0, S: 0.9, P: 12, D: 250}
+	b := &nwpsPoint{H: 1.2, S: 0, P: 12, D: 260}
+	mid := lerpNwps(a, b, 0.5)
+	if mid.S != 0 {
+		t.Errorf("mid.S = %.2f, want 0 so missing swell falls back to H", mid.S)
+	}
+	if math.Abs(mid.H-1.1) > 1e-9 || mid.D != 255 {
+		t.Errorf("mid = %+v, want H=1.1 D=255", mid)
 	}
 }

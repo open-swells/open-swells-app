@@ -14,17 +14,25 @@ import "math"
 // hours that have none (backfilled hours before the run, and past the 144 h
 // NWPS horizon), fading linearly back to the raw global trains. Without the
 // fade, surf heights would step at the horizon.
-const nearshoreFadeHours = 24
+const (
+	nearshoreFadeHours = 24
+	// windAddMinM is the minimum residual NWPS wind-wave height (m) worth
+	// synthesizing as a separate WindSea train when the global grid has no
+	// wind sea of its own. Smaller residuals are folded into the swell scale
+	// so total NWPS energy is conserved without cluttering the breakdown.
+	windAddMinM = 0.25
+)
 
 // nearshoreFactors is how one hour's trains are resized to NWPS: swell
-// multiplies the swell partitions' heights, wind the wind sea's. With an
-// NWPS swell height, swell partitions take its energy and the wind sea the
-// rest of the total; without one (the field can be missing), every train
-// scales together to the total. ok is false when there is nothing to scale
-// or nothing to scale it to.
-func nearshoreFactors(comps []SwellComponent, n *nwpsPoint) (swell, wind float64, ok bool) {
+// multiplies the swell partitions' heights, wind the wind sea's. When NWPS
+// has both total and swell height and the global grid has a wind sea, swell
+// partitions take NWPS swell energy and wind sea takes the remainder. When
+// the global grid has no wind sea (windE == 0), a small residual folds into
+// the swell scale while a substantial residual is returned in windAdd so
+// total NWPS energy is never dropped on the floor.
+func nearshoreFactors(comps []SwellComponent, n *nwpsPoint) (swell, wind float64, windAdd *SwellComponent, ok bool) {
 	if n == nil || n.H <= 0 {
-		return 1, 1, false
+		return 1, 1, nil, false
 	}
 	swellE, windE := 0.0, 0.0
 	for _, c := range comps {
@@ -35,17 +43,37 @@ func nearshoreFactors(comps []SwellComponent, n *nwpsPoint) (swell, wind float64
 		}
 	}
 	if swellE+windE == 0 {
-		return 1, 1, false
+		return 1, 1, nil, false
 	}
 	if n.S > 0 && swellE > 0 {
-		swell, wind = n.S/math.Sqrt(swellE), 1
+		s := math.Min(n.S, n.H)
+		rem := math.Sqrt(math.Max(0, n.H*n.H-s*s))
 		if windE > 0 {
-			wind = math.Sqrt(math.Max(0, n.H*n.H-n.S*n.S)) / math.Sqrt(windE)
+			return s / math.Sqrt(swellE), rem / math.Sqrt(windE), nil, true
 		}
-		return swell, wind, true
+		if rem >= windAddMinM {
+			// When NWPS wind waves outweigh swell, NWPS's primary period
+			// describes them directly; otherwise cap the period at typical
+			// local wind chop so minor wind waves aren't broken as groundswell.
+			period := 5.5
+			if n.P > 0 {
+				if rem > s {
+					period = n.P
+				} else {
+					period = math.Min(n.P, 6.0)
+				}
+			}
+			dir := n.D
+			if n.P <= 0 && n.D == 0 {
+				dir = comps[0].DirDeg
+			}
+			return s / math.Sqrt(swellE), 1, &SwellComponent{
+				HeightM: rem, PeriodS: period, DirDeg: dir, WindSea: true,
+			}, true
+		}
 	}
 	k := n.H / math.Sqrt(swellE+windE)
-	return k, k, true
+	return k, k, nil, true
 }
 
 // calibrateNearshore rescales each hour's trains to the hour's NWPS sample
@@ -55,22 +83,29 @@ func nearshoreFactors(comps []SwellComponent, n *nwpsPoint) (swell, wind float64
 func calibrateNearshore(hours []hourSwells, ns []*nwpsPoint) {
 	type factors struct {
 		swell, wind float64
+		windAdd     *SwellComponent
 		ok          bool
 	}
 	fs := make([]factors, len(hours))
 	calibrated := false
 	for i := range hours {
-		s, w, ok := nearshoreFactors(hours[i].Comps, ns[i])
-		fs[i] = factors{s, w, ok}
+		if len(hours[i].Comps) == 0 && ns[i] != nil && ns[i].H > 0 && ns[i].P > 0 {
+			hours[i].Comps = []SwellComponent{{HeightM: ns[i].H, PeriodS: ns[i].P, DirDeg: ns[i].D}}
+			fs[i] = factors{swell: 1, wind: 1, ok: true}
+			calibrated = true
+			continue
+		}
+		s, w, add, ok := nearshoreFactors(hours[i].Comps, ns[i])
+		fs[i] = factors{swell: s, wind: w, windAdd: add, ok: ok}
 		calibrated = calibrated || ok
 	}
 	if !calibrated {
 		return
 	}
 	for i := range hours {
-		s, w := fs[i].swell, fs[i].wind
+		s, w, add := fs[i].swell, fs[i].wind, fs[i].windAdd
 		if !fs[i].ok {
-			s, w = 1, 1
+			s, w, add = 1, 1, nil
 			for d := 1; d < nearshoreFadeHours; d++ {
 				j := -1
 				if i-d >= 0 && fs[i-d].ok {
@@ -82,21 +117,40 @@ func calibrateNearshore(hours []hourSwells, ns []*nwpsPoint) {
 					keep := 1 - float64(d)/nearshoreFadeHours
 					s = 1 + (fs[j].swell-1)*keep
 					w = 1 + (fs[j].wind-1)*keep
+					if fs[j].windAdd != nil {
+						hasWind := false
+						for _, c := range hours[i].Comps {
+							if c.WindSea {
+								hasWind = true
+								break
+							}
+						}
+						if !hasWind {
+							faded := *fs[j].windAdd
+							faded.HeightM *= keep
+							if faded.HeightM >= 0.05 {
+								add = &faded
+							}
+						}
+					}
 					break
 				}
 			}
 		}
-		if s == 1 && w == 1 {
+		if s == 1 && w == 1 && add == nil {
 			continue
 		}
-		comps := make([]SwellComponent, len(hours[i].Comps))
-		for k, c := range hours[i].Comps {
+		comps := make([]SwellComponent, 0, len(hours[i].Comps)+1)
+		for _, c := range hours[i].Comps {
 			if c.WindSea {
 				c.HeightM *= w
 			} else {
 				c.HeightM *= s
 			}
-			comps[k] = c
+			comps = append(comps, c)
+		}
+		if add != nil {
+			comps = append(comps, *add)
 		}
 		hours[i].Comps = comps
 	}

@@ -229,5 +229,63 @@ class RenderAlphaTests(unittest.TestCase):
         self.assertGreater(data[-1, -1, :3].sum(), 0)  # still colored
 
 
+class SwellExtractionTests(unittest.TestCase):
+    @staticmethod
+    def _msg(values, mask=None, *, forecast_time=0, level_type="orderedSequenceData"):
+        arr = np.ma.array(np.asarray(values, dtype=np.float32), mask=mask)
+
+        class _FakeMsg:
+            def __init__(self):
+                self.values = arr
+                self.forecastTime = forecast_time
+                self.typeOfLevel = level_type
+                self.analDate = dt.datetime(2026, 12, 11, 12)
+
+            def latlons(self):
+                lats = np.array([[33.0, 33.0], [34.0, 34.0]], dtype=np.float64)
+                lons = np.array([[241.0, 242.0], [241.0, 242.0]], dtype=np.float64)
+                return lats, lons
+
+        return _FakeMsg()
+
+    def test_multiple_swell_partitions_combine_by_rss(self):
+        p1 = self._msg([[0.8, 1.0], [0.6, 0.0]], mask=[[False, False], [False, True]])
+        p2 = self._msg([[0.6, 0.0], [0.0, 0.0]], mask=[[False, True], [True, True]])
+        combined = nwps._combine_swell_messages([p1, p2])
+        # (0,0): sqrt(0.8^2 + 0.6^2) = 1.0 (not overwritten by p2=0.6)
+        self.assertAlmostEqual(float(combined[0, 0]), 1.0, places=5)
+        # (0,1) and (1,0): p2 is masked, p1 survives
+        self.assertAlmostEqual(float(combined[0, 1]), 1.0, places=5)
+        self.assertAlmostEqual(float(combined[1, 0]), 0.6, places=5)
+        # (1,1): masked in every partition -> NaN
+        self.assertTrue(np.isnan(combined[1, 1]))
+
+    def test_surface_total_swell_wins_over_partitions(self):
+        part = self._msg([[0.4, 0.4], [0.4, 0.4]], level_type="orderedSequenceData")
+        surface = self._msg([[1.2, 1.2], [1.2, 1.2]], level_type="surface")
+        combined = nwps._combine_swell_messages([part, surface])
+        self.assertAlmostEqual(float(combined[0, 0]), 1.2, places=5)
+
+    def test_extract_nwps_fields_combines_ordered_swell_partitions(self):
+        height = self._msg([[1.1, 1.1], [1.1, 1.1]], forecast_time=6, level_type="surface")
+        p1 = self._msg([[0.8, 0.8], [0.8, 0.8]], forecast_time=6, level_type="orderedSequenceData")
+        p2 = self._msg([[0.6, 0.6], [0.6, 0.6]], forecast_time=6, level_type="orderedSequenceData")
+
+        class _FakeGrib:
+            def select(self, name):
+                if name == nwps.COMBINED_HEIGHT_NAME:
+                    return [height]
+                if name == nwps.TOTAL_SWELL_NAME:
+                    return [p1, p2]
+                raise ValueError(name)
+
+            def close(self):
+                pass
+
+        with patch("nwps.pygrib.open", return_value=_FakeGrib()):
+            data = nwps.extract_nwps_fields("fake.grib2")
+        self.assertAlmostEqual(float(data["steps"][6]["swell"][0, 0]), 1.0, places=5)
+
+
 if __name__ == "__main__":
     unittest.main()

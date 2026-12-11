@@ -260,6 +260,28 @@ func TestLoadTemplates(t *testing.T) {
 			t.Errorf("spot condition summary is missing %q", want)
 		}
 	}
+	var spotNowPage bytes.Buffer
+	if err := tmpl.ExecuteTemplate(&spotNowPage, "spot.html", SpotPageData{
+		SpotName: "El Porto", TimeZone: "America/Los_Angeles", HasForecast: true, HasReport: true,
+		Report: SpotReport{
+			ValidUnixMs: 1797012000000, Surf: "3–5ft", Rating: "fair", HasNearshore: true, SwellHeight: "3.4",
+			PrimaryHeight: "3.6", PrimaryPeriod: "10.1", PrimaryDegrees: "245",
+		},
+		ForecastData: ForecastData{Date: "2026121112", Forecast: []ForecastRow{{
+			Date: "11 18", Time: time.Date(2026, 12, 11, 18, 0, 0, 0, time.UTC), PrimaryWaveHeight: "1.1",
+		}}},
+		ForecastSummary: []ForecastSummary{{Condition: "poor", WaveHeight: "2–3ft"}},
+	}); err != nil {
+		t.Fatalf("spot now template failed to render: %v", err)
+	}
+	for _, want := range []string{`data-valid-ms="1797012000000"`, "data-current-condition>fair", "data-current-height>3–5ft", `title="Primary swell"`} {
+		if !bytes.Contains(spotNowPage.Bytes(), []byte(want)) {
+			t.Errorf("spot now report is missing %q", want)
+		}
+	}
+	if bytes.Contains(spotNowPage.Bytes(), []byte(`title="Combined seas"`)) {
+		t.Error("spot now report still mislabels primary swell as Combined seas")
+	}
 	if bytes.Contains(spotPage.Bytes(), []byte("Current outlook")) {
 		t.Error("spot page still renders the detached current outlook tag")
 	}

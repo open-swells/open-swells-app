@@ -49,7 +49,7 @@ func buildSpotText(in spotTextInput) SpotText {
 		t.Outlook = append(t.Outlook, p)
 	}
 	source := "Forecasts update every six hours from NOAA's GFS-Wave model"
-	if in.HasReport && in.Report.SwellHeight != "" {
+	if in.HasReport && (in.Report.HasNearshore || in.Report.SwellHeight != "") {
 		source += ", with nearshore detail from the National Weather Service's NWPS model"
 	}
 	if in.HasTide {

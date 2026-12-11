@@ -88,9 +88,14 @@
     {{/* inside the report so phones can set it beside the map, over the headline */}}
     <div class="section-label rp-report-label min-w-0">Report <span class="normal-case font-normal tracking-normal text-[#8b9099]">&middot; model, valid <span data-local-time="{{.Report.ValidUnixMs}}">{{.Report.Valid}}</span></span></div>
     <section class="rp-now-col" aria-label="Current conditions">
-        {{if gt (len .ForecastSummary) 0}}
+        {{if and $r.Rating $r.Surf}}
+        <div class="rp-now" data-current-condition-card data-valid-ms="{{$r.ValidUnixMs}}" style="--condition-color: {{template "condcolor" $r.Rating}};">
+            <div class="rp-rating" data-current-condition>{{$r.Rating}}</div>
+            <div class="rp-height" data-u="surf" data-current-height>{{$r.Surf}}</div>
+        </div>
+        {{else if gt (len .ForecastSummary) 0}}
         {{$current := index .ForecastSummary 0}}
-        <div class="rp-now" data-current-condition-card style="--condition-color: {{template "condcolor" $current.Condition}};">
+        <div class="rp-now" data-current-condition-card data-valid-ms="{{$r.ValidUnixMs}}" style="--condition-color: {{template "condcolor" $current.Condition}};">
             <div class="rp-rating" data-current-condition>{{$current.Condition}}</div>
             <div class="rp-height" data-u="surf" data-current-height>{{$current.WaveHeight}}</div>
         </div>
@@ -106,7 +111,7 @@
             <section class="rp-group rp-swell" aria-label="Swell">
                 <h3 class="rp-cap">Swell</h3>
                 <ul>
-                    <li title="{{if $r.SwellHeight}}Combined seas{{else if $r.PrimaryIsWindSea}}Wind sea{{else}}Primary swell{{end}}">
+                    <li title="{{if $r.PrimaryIsWindSea}}Wind sea{{else}}Primary swell{{end}}">
                         <svg class="rp-arrow primary" viewBox="0 0 16 16" aria-hidden="true" style="transform: rotate({{$r.PrimaryDegrees}}deg);"><path d="M7 2 H9 V9 H12 L8 14 L4 9 H7 Z"/></svg>
                         <span class="v" data-u="h" data-v="{{$r.PrimaryHeight}}">{{$r.PrimaryHeight}}ft</span>
                         <span class="d"><span class="p"><span class="at">@ </span>{{$r.PrimaryPeriod}}s</span> <span class="m">{{bearing $r.PrimaryDegrees}}</span></span>
@@ -262,21 +267,18 @@
         const { start: dayStart, end: dayEnd } = clock.dayBounds(todayKey);
         const hours = conds.filter(c => c.t >= dayStart && c.t < dayEnd);
 
-        // Rate today's card using the same local day as the chart, taking
-        // its best hour from the model run onward: the best with daylight,
-        // or of any hour on a day with no light ones (betterHour in
-        // server/conditions.go).
+        // Keep the "now" card aligned with the report's valid hour (matching
+        // the swell and wind rows beneath it), rather than the day's best hour.
         const betterHour = (c, best) => (c.light === best.light ? c.score > best.score : !!c.light);
-        const runStart = window.SPOT_RUN_START || 0;
-        const dayBest = hours.filter(c => +c.t >= runStart)
-            .reduce((b, c) => (!b || betterHour(c, b) ? c : b), null);
-        if (dayBest && RATING[dayBest.rating]) {
-            document.querySelectorAll('[data-current-condition-card]').forEach(card => {
-                card.style.setProperty('--condition-color', RATING[dayBest.rating]);
-                card.querySelector('[data-current-condition]').textContent = dayBest.rating;
-                if (dayBest.surf) card.querySelector('[data-current-height]').textContent = dayBest.surf;
-            });
-        }
+        document.querySelectorAll('[data-current-condition-card]').forEach(card => {
+            const validMs = Number(card.dataset.validMs);
+            if (!Number.isFinite(validMs) || validMs <= 0) return;
+            const nowCond = conds.find(c => +c.t === validMs);
+            if (!nowCond || !RATING[nowCond.rating]) return;
+            card.style.setProperty('--condition-color', RATING[nowCond.rating]);
+            card.querySelector('[data-current-condition]').textContent = nowCond.rating;
+            if (nowCond.surf) card.querySelector('[data-current-height]').textContent = nowCond.surf;
+        });
         if (!el || !window.d3 || !hours.length) return;
         // phones keep the title short so the best-hour readout beside it fits
         const shortDayFmt = clock.formatter({ weekday: 'short' });
