@@ -94,7 +94,7 @@ func normalizeCam(c SpotCam) (SpotCam, bool) {
 			return SpotCam{}, false
 		}
 		if c.VideoID != "" {
-			c.EmbedURL = "https://www.youtube-nocookie.com/embed/" + c.VideoID + "?autoplay=1&mute=1&rel=0&modestbranding=1"
+			c.EmbedURL = "https://www.youtube-nocookie.com/embed/" + c.VideoID + "?autoplay=1&mute=1&controls=0&rel=0&modestbranding=1"
 			if c.ThumbnailURL == "" {
 				c.ThumbnailURL = "https://i.ytimg.com/vi/" + c.VideoID + "/hqdefault.jpg"
 			}
@@ -102,7 +102,7 @@ func normalizeCam(c SpotCam) (SpotCam, bool) {
 				c.SourceURL = "https://www.youtube.com/watch?v=" + c.VideoID
 			}
 		} else {
-			c.EmbedURL = "https://www.youtube-nocookie.com/embed/live_stream?channel=" + c.ChannelID + "&autoplay=1&mute=1&rel=0&modestbranding=1"
+			c.EmbedURL = "https://www.youtube-nocookie.com/embed/live_stream?channel=" + c.ChannelID + "&autoplay=1&mute=1&controls=0&rel=0&modestbranding=1"
 			if c.SourceURL == "" {
 				c.SourceURL = "https://www.youtube.com/channel/" + c.ChannelID + "/live"
 			}

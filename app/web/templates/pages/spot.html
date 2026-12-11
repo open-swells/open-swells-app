@@ -26,11 +26,11 @@
             .spot-text p { margin-top: 6px; color: var(--text-2); font-size: 13px; line-height: 1.6; }
             .spot-text a { color: var(--accent-soft); text-decoration: underline; text-underline-offset: 2px; }
             html.embedded .spot-text { display: none; }
-            .spot-location { margin-top: 16px; padding: 14px; border: 1px solid var(--line); background: var(--raised); }
+            .spot-location { margin-top: 16px; padding: 14px; background: var(--raised); border-radius: var(--radius-float); }
             .spot-location h2, .nearby-spots h2 { color: #fff; font-size: 13px; font-weight: 600; }
             .spot-location p { margin-top: 5px; color: var(--text-2); font-size: 12px; }
             .spot-location a, .nearby-spots a { color: var(--accent-soft); text-decoration: underline; text-underline-offset: 2px; }
-            .spot-embed { margin-top: 16px; border: 1px solid var(--line); background: var(--raised); }
+            .spot-embed { margin-top: 8px; background: var(--raised); border-radius: var(--radius-float); }
             .spot-embed summary {
                 cursor: pointer; padding: 10px 14px; list-style: none;
                 display: flex; align-items: center; justify-content: space-between; gap: 8px;
@@ -39,7 +39,7 @@
             .spot-embed summary::-webkit-details-marker { display: none; }
             .spot-embed summary .chev { transition: transform 120ms ease; color: var(--text-3); flex: none; }
             .spot-embed[open] summary .chev { transform: rotate(180deg); }
-            .spot-embed-body { padding: 0 14px 14px; border-top: 1px solid var(--line); }
+            .spot-embed-body { padding: 0 14px 14px; }
             .spot-embed-body p { margin-top: 10px; color: var(--text-2); font-size: 12px; line-height: 1.5; }
             .spot-embed-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 10px; font-size: 11px; color: var(--text-2); }
             .spot-embed-controls label { display: inline-flex; align-items: center; gap: 6px; }
@@ -57,6 +57,12 @@
             .spot-embed-actions a { color: var(--accent-soft); text-decoration: underline; text-underline-offset: 2px; }
             html.embedded .spot-embed { display: none; }
             .nearby-spots { margin-top: 16px; }
+            /* the 16-day outlook is a flat gray panel, like the favorites
+               rows: the fill alone marks it, no border */
+            .swell-strip { border: 0; border-radius: var(--radius-float); }
+            /* with a live cam, the video sits right under the heading and
+               the header's hairline only crowds it */
+            .spot-header.has-cam { border-bottom: 0; }
             .nearby-spots ul { margin-top: 8px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 16px; }
             .nearby-spots li { min-width: 0; color: var(--text-3); font-size: 11px; }
             @media (max-width: 560px) { .nearby-spots ul { grid-template-columns: 1fr; } }
@@ -104,7 +110,7 @@
         <nav class="spot-breadcrumbs" aria-label="Breadcrumb">
             {{range .Crumbs}}<a href="{{.URL}}">{{.Name}}</a> <span aria-hidden="true">›</span> {{end}}<span aria-current="page">{{.SpotName}}</span>
         </nav>
-        <div class="station-header spot-header flex items-start justify-between gap-4 mb-4">
+        <div class="station-header spot-header{{if .HasCams}} has-cam{{end}} flex items-start justify-between gap-4 mb-4">
             <!-- Spot Name -->
             <div class="spot-heading min-w-0">
                 <h1 class="station-title">{{.PageHeading}}</h1>
@@ -147,7 +153,7 @@
                 background: color-mix(in srgb, var(--warn) 10%, transparent);
                 font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .03em;
             }
-            .zone-details { border: 1px solid var(--line); background: var(--raised); margin-top: 16px; }
+            .zone-details { background: var(--raised); border-radius: var(--radius-float); margin-top: 16px; }
             .zone-details summary {
                 cursor: pointer; padding: 8px 12px; list-style: none;
                 display: flex; align-items: center; justify-content: space-between; gap: 8px;

@@ -1,41 +1,35 @@
 {{define "spotlivecams"}}
 <style>
+    /* flat, like the rest of the spot page: no border, the video sits on
+       the gray panel, and the title, credit and camera picker share one
+       strip below it */
     .live-cam-card {
         margin-top: 16px;
         margin-bottom: 16px;
-        border: 1px solid var(--line);
         background: var(--raised);
-    }
-    .live-cam-header {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: space-between;
-        gap: 8px;
-        padding: 8px 12px;
-        border-bottom: 1px solid var(--line);
+        border-radius: var(--radius-float);
+        overflow: hidden;
     }
     .live-cam-title {
         display: inline-flex;
+        flex-wrap: wrap;
         align-items: center;
-        gap: 8px;
-        font-family: var(--font-mono);
-        font-size: 10px;
-        font-weight: 600;
-        letter-spacing: 0.06em;
-        text-transform: uppercase;
-        color: var(--text-1);
+        gap: 4px 8px;
+        min-width: 0;
+        font-size: 12px;
+        color: var(--text-2);
     }
+    .live-cam-title strong { color: #fff; font-weight: 600; }
     .live-cam-dot {
         width: 7px;
         height: 7px;
         border-radius: 999px;
         background: var(--negative);
         display: inline-block;
+        flex: none;
     }
     .live-cam-nearby-pill {
         padding: 1px 6px;
-        border: 1px solid var(--line-strong);
         border-radius: var(--radius-control);
         background: var(--panel);
         font-family: var(--font-sans);
@@ -142,6 +136,9 @@
         display: block;
     }
     .live-cam-stage video { background: #000; object-fit: contain; }
+    /* sits over YouTube players so hovering never brings up YouTube's
+       title, pause button or "More videos" overlay; the cam just plays */
+    .live-cam-shield { position: absolute; inset: 0; }
     .live-cam-stage .live-cam-snapshot { object-fit: cover; }
     .live-cam-error {
         position: absolute;
@@ -160,43 +157,37 @@
         flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
-        gap: 8px;
-        padding: 7px 12px;
-        border-top: 1px solid var(--line);
+        gap: 8px 12px;
+        padding: 10px 12px;
         font-size: 11px;
         color: var(--text-3);
     }
-    .live-cam-footer .live-cam-meta { color: var(--text-2); }
     .live-cam-footer a {
         color: var(--accent-soft);
         text-decoration: underline;
         text-underline-offset: 2px;
     }
+    .live-cam-footer .live-cam-tabs { flex-basis: 100%; }
 </style>
 <section class="live-cam-card" data-live-cams aria-label="Live surf cams">
-    <div class="live-cam-header">
-        {{$first := index .Cams 0}}
+    {{$first := index .Cams 0}}
+    <div class="live-cam-stage" data-cam-stage></div>
+    <div class="live-cam-footer">
         <div class="live-cam-title">
             <span class="live-cam-dot" aria-hidden="true"></span>
-            <span data-cam-heading>{{if $first.Nearby}}Nearby Live Cam{{else}}Live Cam{{end}}</span>
+            <strong>{{if $first.Nearby}}Nearby live cam{{else}}Live cam{{end}}</strong>
+            <span data-cam-credit>{{$first.Label}}{{if $first.Credit}} &middot; {{$first.Credit}}{{end}}</span>
             {{if $first.Nearby}}
             <span class="live-cam-nearby-pill" data-cam-nearby>{{if $first.FromSpotID}}<a href="/surf-spots/{{$first.FromSpotID}}" target="_top">{{$first.FromSpotName}}</a>{{else if $first.FromSpotName}}{{$first.FromSpotName}}{{end}}{{if gt $first.DistanceMi 0.0}}{{if $first.FromSpotName}} &middot; {{end}}{{printf "%.1f" $first.DistanceMi}} mi{{end}}</span>
             {{end}}
-            {{if gt (len .Cams) 1}}<span style="font-weight:400;color:var(--text-3)">({{len .Cams}})</span>{{end}}
         </div>
+        <a data-cam-source href="{{$first.SourceURL}}" target="_blank" rel="noopener noreferrer"{{if not $first.SourceURL}} hidden{{end}}>Open source &#8599;</a>
         {{if gt (len .Cams) 1}}
         <div class="live-cam-tabs" role="tablist" aria-label="Choose camera">
             {{range $i, $cam := .Cams}}
             <button type="button" class="live-cam-tab" role="tab" data-cam-tab="{{$i}}" aria-selected="{{if eq $i 0}}true{{else}}false{{end}}">{{$cam.Label}}</button>
             {{end}}
         </div>
-        {{end}}
-    </div>
-    <div class="live-cam-stage" data-cam-stage></div>
-    <div class="live-cam-footer">
-        {{with index .Cams 0}}
-        <span class="live-cam-meta" data-cam-credit>{{.Label}}{{if .Credit}} &middot; {{.Credit}}{{end}}</span>
-        <a data-cam-source href="{{.SourceURL}}" target="_blank" rel="noopener noreferrer"{{if not .SourceURL}} hidden{{end}}>Open source &#8599;</a>
         {{end}}
     </div>
 </section>
@@ -264,6 +255,12 @@
             iframe.allowFullscreen = true;
             iframe.referrerPolicy = 'strict-origin-when-cross-origin';
             stage.appendChild(iframe);
+            if (cam.type === 'youtube') {
+                const shield = document.createElement('div');
+                shield.className = 'live-cam-shield';
+                shield.setAttribute('aria-hidden', 'true');
+                stage.appendChild(shield);
+            }
             return;
         }
 
