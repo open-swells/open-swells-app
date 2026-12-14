@@ -35,8 +35,8 @@ export interface BundleGrid {
 export function createForecastBundles(fetchImpl: typeof fetch = fetch) {
   const HEADER_PROBE_BYTES = 32768;
 
-  async function fetchRange(url: string, start: number, end: number): Promise<ArrayBuffer> {
-    const response = await fetchImpl(url, { headers: { Range: `bytes=${start}-${end}` } });
+  async function fetchRange(url: string, start: number, end: number, signal?: AbortSignal): Promise<ArrayBuffer> {
+    const response = await fetchImpl(url, { signal, headers: { Range: `bytes=${start}-${end}` } });
     if (response.status !== 206 && response.status !== 200) {
       throw new Error(`${response.status} for ${url}`);
     }
@@ -79,6 +79,7 @@ export function createForecastBundles(fetchImpl: typeof fetch = fetch) {
     bundle: OpenedBundle,
     hour: number,
     names: string[],
+    signal?: AbortSignal,
   ): Promise<Record<string, ArrayBuffer> | null> {
     const h = bundle.hourAt.get(hour);
     if (h === undefined) return null;
@@ -95,6 +96,7 @@ export function createForecastBundles(fetchImpl: typeof fetch = fetch) {
       bundle.url,
       start,
       bundle.offsets[last] + bundle.header.chunks[last] - 1,
+      signal,
     );
     const out: Record<string, ArrayBuffer> = {};
     await Promise.all(
@@ -108,8 +110,8 @@ export function createForecastBundles(fetchImpl: typeof fetch = fetch) {
     return out;
   }
 
-  async function grid(bundle: OpenedBundle, hour: number, names: string[]): Promise<BundleGrid | null> {
-    const raw = await chunks(bundle, hour, names);
+  async function grid(bundle: OpenedBundle, hour: number, names: string[], signal?: AbortSignal): Promise<BundleGrid | null> {
+    const raw = await chunks(bundle, hour, names, signal);
     if (!raw) return null;
     const { lat, lon, nodata } = bundle.header;
     const arrays: Record<string, Int16Array> = {};
@@ -184,8 +186,9 @@ export function createForecastBundles(fetchImpl: typeof fetch = fetch) {
     return best;
   }
 
-  async function documentAt(bundle: OpenedBundle, hour: number) {
-    const raw = await chunks(bundle, hour, ['geojson']);
+  async function documentAt(bundle: OpenedBundle, hour: number, signal?: AbortSignal) {
+    const raw = await chunks(bundle, hour, ['geojson'], signal);
+    signal?.throwIfAborted();
     return raw && JSON.parse(new TextDecoder().decode(raw.geojson));
   }
 

@@ -709,11 +709,6 @@ def _process_single_hour(
     the parent to assemble. Never raises: hours are independent, so one bad
     hour must not take down the pool.
     """
-    # Free the previous hour's grids before allocating this hour's. They sit
-    # in reference cycles (matplotlib's contour objects), and an hour makes
-    # too few Python objects to trigger the collector on its own, so without
-    # this a worker's memory climbs by ~85 MB an hour for several hours.
-    gc.collect()
     base_url = (
         "https://nomads.ncep.noaa.gov/pub/data/nccf/com/gfs/prod/"
         f"gfs.{date_str}/{run_hour}/wave/gridded"
@@ -753,6 +748,7 @@ def _process_single_hour(
         data = composite_swell(
             extracted.get(GLOBAL_GRIDS[0]), extracted.get(GLOBAL_GRIDS[1])
         )
+        del extracted
         contours = calculate_contours4(
             data,
             stride=stride,
@@ -760,6 +756,10 @@ def _process_single_hour(
             simplify_tolerance=simplify_tolerance,
             extra_properties={"forecast_hour": int(forecast_hour)},
         )
+        contour_chunk = pack_document(contours)
+        del contours
+        # Release matplotlib's reference cycles before wind and heatmap buffers peak.
+        gc.collect()
         wind_extracted = {
             grid: extract_wind(path) for grid, path in grid_paths.items()
         }
@@ -767,8 +767,9 @@ def _process_single_hour(
             wind_extracted.get(GLOBAL_GRIDS[0]),
             wind_extracted.get(GLOBAL_GRIDS[1]),
         )
+        del wind_extracted
         layers = {
-            "contours": {"geojson": pack_document(contours)},
+            "contours": {"geojson": contour_chunk},
             "swell": pack_swell_partitions(data, stride=arrow_stride),
             "wind": pack_wind(wind_data, stride=arrow_stride),
             "axes": grid_axes(data, arrow_stride),

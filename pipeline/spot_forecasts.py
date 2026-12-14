@@ -60,11 +60,10 @@ for _n in (1, 2, 3):
     _DECIMALS.update({f"h{_n}": 2, f"p{_n}": 1, f"d{_n}": 0})
 _DIRECTIONS = {"d1", "d2", "d3", "wd", "dw"}
 
-# (lattice + wet-mask fingerprint) -> (tree, flat indices of wet cells).
-# The mask is effectively static across hours, so each worker builds one
-# tree per run; a changed mask (sea ice, or a degraded single-grid hour on a
-# different lattice) gets its own entry.
-_TREE_CACHE: dict[tuple, tuple[cKDTree, np.ndarray]] = {}
+# Keep only small query results, never the global KD-tree. A few entries
+# cover normal hours and degraded grids without growing with changing ice.
+_CELL_CACHE: dict[tuple, tuple[np.ndarray, np.ndarray]] = {}
+_CELL_CACHE_LIMIT = 4
 
 
 def load_spots(path: str) -> tuple[list[str], np.ndarray, np.ndarray]:
@@ -95,22 +94,9 @@ def _unit_vectors(lat_deg: np.ndarray, lon_deg: np.ndarray) -> np.ndarray:
     )
 
 
-def _wet_tree(lat2d: np.ndarray, lon2d: np.ndarray, wet: np.ndarray):
-    key = (
-        wet.shape,
-        float(lat2d.flat[0]),
-        float(lon2d.flat[0]),
-        hashlib.blake2b(np.packbits(wet).tobytes(), digest_size=16).digest(),
-    )
-    cached = _TREE_CACHE.get(key)
-    if cached is None:
-        wet_index = np.flatnonzero(wet)
-        tree = cKDTree(
-            _unit_vectors(lat2d.ravel()[wet_index], lon2d.ravel()[wet_index])
-        )
-        cached = (tree, wet_index)
-        _TREE_CACHE[key] = cached
-    return cached
+def _fingerprint(array: np.ndarray) -> tuple:
+    return (array.shape, array.dtype.str,
+            hashlib.blake2b(np.ascontiguousarray(array), digest_size=16).digest())
 
 
 def nearest_wet_cells(
@@ -125,7 +111,16 @@ def nearest_wet_cells(
 
     Index is -1 (distance NaN) where no wet cell lies within max_km.
     """
-    tree, wet_index = _wet_tree(lat2d, lon2d, wet)
+    key = (
+        _fingerprint(lat2d), _fingerprint(lon2d), _fingerprint(np.packbits(wet)),
+        _fingerprint(spot_lat), _fingerprint(spot_lon), max_km,
+    )
+    cached = _CELL_CACHE.get(key)
+    if cached is not None:
+        return cached[0].copy(), cached[1].copy()
+
+    wet_index = np.flatnonzero(wet)
+    tree = cKDTree(_unit_vectors(lat2d.ravel()[wet_index], lon2d.ravel()[wet_index]))
     max_chord = 2.0 * np.sin(max_km / (2.0 * EARTH_RADIUS_KM))
     chord, position = tree.query(
         _unit_vectors(spot_lat, spot_lon), distance_upper_bound=max_chord
@@ -135,6 +130,9 @@ def nearest_wet_cells(
     cells[found] = wet_index[position[found]]
     km = np.full(spot_lat.shape, np.nan, dtype=np.float32)
     km[found] = 2.0 * EARTH_RADIUS_KM * np.arcsin(np.minimum(chord[found] / 2.0, 1.0))
+    if len(_CELL_CACHE) >= _CELL_CACHE_LIMIT:
+        del _CELL_CACHE[next(iter(_CELL_CACHE))]
+    _CELL_CACHE[key] = (cells.copy(), km.copy())
     return cells, km
 
 
@@ -217,47 +215,51 @@ def write_spot_forecasts(
     than borrowing another run's data. Returns metadata for metadata.json.
     """
     n_spots, n_hours = len(spot_ids), len(hours)
-    cube = np.full((n_spots, n_hours, len(FIELDS)), np.nan, dtype=np.float32)
-    cell_lat = np.full(n_spots, np.nan, dtype=np.float32)
-    cell_lon = np.full(n_spots, np.nan, dtype=np.float32)
-    km = np.full(n_spots, np.nan, dtype=np.float32)
-    # Walk hours in forecast order so the reported cell is the earliest one.
-    for position in sorted(samples_by_position):
-        sample = samples_by_position[position]
-        cube[:, position, :] = sample["values"]
-        unset = np.isnan(km) & (sample["cells"] >= 0)
-        cell_lat[unset] = sample["cell_lat"][unset]
-        cell_lon[unset] = sample["cell_lon"][unset]
-        km[unset] = sample["km"][unset]
-
-    spots = {}
-    for i, spot_id in enumerate(spot_ids):
-        if np.isnan(km[i]):
-            continue
-        entry = {
-            "cell": [round(float(cell_lat[i]), 3), round(float(cell_lon[i]), 3)],
-            "km": round(float(km[i]), 1),
-        }
-        for j, field in enumerate(FIELDS):
-            entry[field] = _column(cube[i, :, j], field)
-        spots[spot_id] = entry
-
-    payload = {
+    positions = sorted(samples_by_position)
+    header = {
         "forecast_start": forecast_start,
         "hours": [int(h) for h in hours],
         "fields": list(FIELDS),
-        "spots": spots,
     }
     path = os.path.join(files_dir, OUTPUT_NAME)
-    with gzip.open(path, "wt", encoding="utf-8", compresslevel=6) as f:
-        json.dump(payload, f, separators=(",", ":"))
+    count = 0
+    # Transpose only a small batch at a time. Keep the per-hour inputs
+    # intact for callers, but never build a second full cube or JSON tree.
+    with gzip.open(path + ".part", "wt", encoding="utf-8", compresslevel=6) as f:
+        f.write(json.dumps(header, separators=(",", ":"))[:-1] + ',"spots":{')
+        for start in range(0, n_spots, 128):
+            end = min(start + 128, n_spots)
+            cube = np.full((end - start, n_hours, len(FIELDS)), np.nan, dtype=np.float32)
+            for position in positions:
+                cube[:, position, :] = samples_by_position[position]["values"][start:end]
+
+            for i in range(start, end):
+                # Cell metadata comes from the first covered hour in forecast order.
+                for position in positions:
+                    sample = samples_by_position[position]
+                    if sample["cells"][i] >= 0 and np.isfinite(sample["km"][i]):
+                        break
+                else:
+                    continue
+                entry = {
+                    "cell": [round(float(sample[k][i]), 3) for k in ("cell_lat", "cell_lon")],
+                    "km": round(float(sample["km"][i]), 1),
+                }
+                for j, field in enumerate(FIELDS):
+                    entry[field] = _column(cube[i - start, :, j], field)
+                if count:
+                    f.write(",")
+                f.write(json.dumps(spot_ids[i]) + ":" + json.dumps(entry, separators=(",", ":")))
+                count += 1
+        f.write("}}")
+    os.replace(path + ".part", path)
     logger.info(
         "Spot forecasts saved to %s (%d of %d spots, %d hours, %d with data)",
-        path, len(spots), n_spots, n_hours, len(samples_by_position),
+        path, count, n_spots, n_hours, len(samples_by_position),
     )
     return {
         "file": OUTPUT_NAME,
-        "spots": len(spots),
-        "spots_skipped": n_spots - len(spots),
+        "spots": count,
+        "spots_skipped": n_spots - count,
         "max_distance_km": MAX_DISTANCE_KM,
     }

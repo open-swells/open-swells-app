@@ -63,7 +63,7 @@ def _wind():
 
 class NearestWetCellTests(unittest.TestCase):
     def setUp(self):
-        spot_forecasts._TREE_CACHE.clear()
+        spot_forecasts._CELL_CACHE.clear()
 
     def test_land_spot_snaps_to_nearest_wet_cell(self):
         wet = LON2D < 236.0
@@ -94,16 +94,28 @@ class NearestWetCellTests(unittest.TestCase):
         cells, _ = nearest_wet_cells(lat, lon, wet, np.array([60.0]), np.array([10.0]))
         self.assertEqual(np.unravel_index(cells[0], lat.shape), (1, 1))
 
-    def test_tree_is_reused_for_same_mask(self):
+    def test_cache_reuses_only_matching_queries_and_is_bounded(self):
         wet = LON2D < 236.0
-        nearest_wet_cells(LAT2D, LON2D, wet, np.array([35.0]), np.array([-125.0]))
-        nearest_wet_cells(LAT2D, LON2D, wet, np.array([36.0]), np.array([-125.0]))
-        self.assertEqual(len(spot_forecasts._TREE_CACHE), 1)
+        lat, lon = np.array([35.0]), np.array([-125.0])
+        cells, _ = nearest_wet_cells(LAT2D, LON2D, wet, lat, lon)
+        expected = cells.copy()
+        cells[:] = -1
+        with patch.object(spot_forecasts, "cKDTree", wraps=spot_forecasts.cKDTree) as tree:
+            again, _ = nearest_wet_cells(LAT2D, LON2D, wet, lat.copy(), lon)
+            np.testing.assert_array_equal(again, expected)
+            tree.assert_not_called()
+            nearest_wet_cells(LAT2D, LON2D, wet, lat + 1, lon)
+            nearest_wet_cells(LAT2D, LON2D, wet, lat, lon + 1)
+            nearest_wet_cells(LAT2D, LON2D, wet, lat, lon, 10)
+            nearest_wet_cells(LAT2D, LON2D, ~wet, lat, lon)
+            nearest_wet_cells(LAT2D, LON2D + 1, wet, lat, lon)
+            self.assertEqual(tree.call_count, 5)
+        self.assertEqual(len(spot_forecasts._CELL_CACHE), spot_forecasts._CELL_CACHE_LIMIT)
 
 
 class SampleSpotsTests(unittest.TestCase):
     def setUp(self):
-        spot_forecasts._TREE_CACHE.clear()
+        spot_forecasts._CELL_CACHE.clear()
 
     def test_samples_every_field_at_matched_cell(self):
         sample = sample_spots(
@@ -143,7 +155,20 @@ class SampleSpotsTests(unittest.TestCase):
 
 class WriteSpotForecastsTests(unittest.TestCase):
     def setUp(self):
-        spot_forecasts._TREE_CACHE.clear()
+        spot_forecasts._CELL_CACHE.clear()
+
+    def test_multiple_batches_and_escaped_ids(self):
+        ids = [f'spot"{i}' for i in range(131)]
+        sample = sample_spots(_data(2.0), _wind(), np.full(131, 35.), np.full(131, -125.))
+        sample["values"][:, 0] = np.arange(131)
+        with tempfile.TemporaryDirectory() as tmp:
+            for samples in ({0: sample}, {}):
+                meta = write_spot_forecasts(tmp, ids, [0], samples, "run")
+                with gzip.open(os.path.join(tmp, meta["file"]), "rt") as f:
+                    spots = json.load(f)["spots"]
+                self.assertEqual(list(spots), ids if samples else [])
+                if samples:
+                    self.assertEqual(spots[ids[-1]]["hs"], [130.0])
 
     def test_payload_layout_rounding_and_failed_hours(self):
         lats, lons = np.array([35.0, 35.0]), np.array([-125.0, -100.0])
