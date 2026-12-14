@@ -108,21 +108,20 @@ export function createMapEngine(opts) {
   // heatmap ramp in gfs_to_contours.py. Storm-scale ramp
   // (weather-map convention): calm blues through green/yellow into
   // red, near-black maroon, then purple for XXL swell (10 m+, the
-  // big-wave days). `ft` is the band floor as feet surfers read
-  // it, rounded, for the imperial legend.
+  // big-wave days).
   const SWELL_BANDS = [
-      { min: 0,   ft: 0,  color: '#a5d5f0' },
-      { min: 0.5, ft: 2,  color: '#64a8e8' },
-      { min: 1,   ft: 3,  color: '#3178d2' },
-      { min: 1.5, ft: 5,  color: '#15a3a3' },
-      { min: 2,   ft: 7,  color: '#2fb54e' },
-      { min: 2.5, ft: 8,  color: '#a3c520' },
-      { min: 3,   ft: 10, color: '#f2ce08' },
-      { min: 4,   ft: 13, color: '#f59a0b' },
-      { min: 5,   ft: 16, color: '#ea4b28' },
-      { min: 6,   ft: 20, color: '#b31212' },
-      { min: 8,   ft: 26, color: '#4a0a1e' },
-      { min: 10,  ft: 33, color: '#9b3fd9' },
+      { min: 0,   color: '#a5d5f0' },
+      { min: 0.5, color: '#64a8e8' },
+      { min: 1,   color: '#3178d2' },
+      { min: 1.5, color: '#15a3a3' },
+      { min: 2,   color: '#2fb54e' },
+      { min: 2.5, color: '#a3c520' },
+      { min: 3,   color: '#f2ce08' },
+      { min: 4,   color: '#f59a0b' },
+      { min: 5,   color: '#ea4b28' },
+      { min: 6,   color: '#b31212' },
+      { min: 8,   color: '#4a0a1e' },
+      { min: 10,  color: '#9b3fd9' },
   ];
 
   const fillColorExpression = ['step', ['get', 'contour_mean'], SWELL_BANDS[0].color];
@@ -130,34 +129,28 @@ export function createMapEngine(opts) {
       fillColorExpression.push(band.min, band.color);
   }
 
-  // A band's label in the viewer's units: "< 2", "2 – 3", "33+".
-  function bandLabel(i) {
-      const floor = b => (Units.metric ? b.min : b.ft);
-      const lo = floor(SWELL_BANDS[i]);
-      const next = SWELL_BANDS[i + 1];
-      if (i === 0) return `< ${floor(next)}`;
-      return next ? `${lo} – ${floor(next)}` : `${lo}+`;
-  }
-
-  // Legend rows, highest band on top. The swatches butt up against
-  // each other so the bands read as one continuous scale rather
-  // than separate keys. Rebuilt when the viewer switches units.
+  // Match HEATMAP_ANCHORS in gfs_to_contours.py: each band midpoint,
+  // with the open-ended last band anchored at 12 m.
+  const scaleMax = 12;
+  const percent = meters => `${meters / scaleMax * 100}%`;
   const legendBands = document.getElementById('legendBands');
   function renderLegend() {
+      const smooth = wantsHeatmap();
+      const stops = SWELL_BANDS.map(({ min, color }, i) => {
+          const next = SWELL_BANDS[i + 1];
+          if (smooth) return `${color} ${percent(next ? (min + next.min) / 2 : scaleMax)}`;
+          return `${color} ${percent(min)} ${percent(next?.min ?? scaleMax)}`;
+      });
+      legendBands.style.backgroundImage = `linear-gradient(to right, ${stops.join(', ')})`;
       legendBands.replaceChildren();
-      for (let i = SWELL_BANDS.length - 1; i >= 0; i--) {
-          const row = document.createElement('div');
-          row.className = 'legend-band';
-          const swatch = document.createElement('i');
-          swatch.style.backgroundColor = SWELL_BANDS[i].color;
-          const label = document.createElement('span');
-          label.className = 'mono';
-          label.textContent = bandLabel(i);
-          row.append(swatch, label);
-          legendBands.appendChild(row);
+      for (const meters of [0, 3, 6, 9, scaleMax]) {
+          const tick = document.createElement('span');
+          tick.style.left = percent(meters);
+          tick.textContent = String(Units.metric ? meters : Math.round(meters / 0.3048));
+          if (meters === scaleMax) tick.textContent += '+';
+          legendBands.appendChild(tick);
       }
   }
-  renderLegend();
   window.addEventListener('units:change', () => {
       renderLegend();
       const readout = document.getElementById('legendReadout');
@@ -924,6 +917,7 @@ export function createMapEngine(opts) {
           }, 'contour-fills'); // below the (empty) contour fallback
       }
       heatmapReady = true;
+      renderLegend();
       if (wantsHeatmap()) {
           const contourSource = map.getSource('contours');
           if (contourSource) contourSource.setData(EMPTY_FC);
@@ -1215,9 +1209,7 @@ export function createMapEngine(opts) {
   map.on('mousemove', (e) => {
       if (!legendReadout || !wantsHeatmap()) return;
       const best = nearestSwellPoint(e.lngLat); // ~2 deg search radius
-      legendReadout.textContent = best
-          ? `${Units.heightM(best.properties.h)} at cursor`
-          : '';
+      legendReadout.textContent = best ? Units.heightM(best.properties.h) : '';
   });
 
   map.on('mousemove', 'contour-fills', (e) => {
@@ -1226,8 +1218,8 @@ export function createMapEngine(opts) {
       const p = e.features[0].properties;
       const band = v => Units.heightM(v, { digits: Units.metric ? 1 : 0 });
       legendReadout.textContent = p.contour_max >= 20
-          ? `≥ ${band(p.contour_min)} at cursor`
-          : `${band(p.contour_min).replace(/ \S+$/, '')} – ${band(p.contour_max)} at cursor`;
+          ? `≥ ${band(p.contour_min)}`
+          : `${band(p.contour_min).replace(/ \S+$/, '')} – ${band(p.contour_max)}`;
   });
   map.on('mouseleave', 'contour-fills', () => {
       if (legendReadout && !wantsHeatmap()) legendReadout.textContent = '';
@@ -1338,6 +1330,7 @@ export function createMapEngine(opts) {
 
   const shadingButtons = document.querySelectorAll('[data-shading]');
   function syncShadingButtons() {
+      renderLegend();
       shadingButtons.forEach(btn => btn.setAttribute('aria-checked', String(btn.dataset.shading === swellRenderMode)));
   }
   syncShadingButtons();
