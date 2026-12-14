@@ -60,3 +60,20 @@ The app reads `/var/lib/open-swells/forecast` without any configuration.
 Set `OPENSWELLS_DATA_DIR` or `OPENSWELLS_CONFIG_DIR` to move a whole tree
 (for example to a bigger disk); single-path overrides such as `DB_PATH`,
 `FORECAST_DIR` and `FIREBASE_CREDENTIALS` still work but are rarely needed.
+
+### License
+
+Copyright 2023-2026 Evan Coons
+
+OpenSwells is licensed under the [Apache License 2.0](LICENSE). You can use,
+modify, host and redistribute it, including commercially, as long as you
+keep the copyright notice and the [NOTICE](NOTICE) file with the code. If
+you build on it, we'd appreciate a visible "Based on OpenSwells" link.
+
+The license doesn't cover the "OpenSwells" or "Open Swells" names, logos or
+domains. Forks and other public instances must use their own name and
+branding; see [TRADEMARKS.md](TRADEMARKS.md).
+
+Third-party assets keep their own licenses, including the bundled fonts
+([`app/server/fonts/LICENSE.txt`](app/server/fonts/LICENSE.txt)) and
+external datasets such as FES2022, which are not redistributed here.
