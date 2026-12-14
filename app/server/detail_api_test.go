@@ -48,7 +48,7 @@ func TestSpotDetailHandlerReturnsSpotJSON(t *testing.T) {
 	t.Cleanup(func() { spotStore = prevStore })
 
 	r := gin.New()
-	r.GET("/api/detail/spot/:slug", spotDetailHandler(t.TempDir(), NewSurfZoneStore(nil, nil), "https://openswells.com"))
+	r.GET("/api/detail/spot/:slug", publicCORS(), spotDetailHandler(t.TempDir(), NewSurfZoneStore(nil, nil), "https://openswells.com"))
 
 	req := httptest.NewRequest(http.MethodGet, "/api/detail/spot/ocean-beach", nil)
 	w := httptest.NewRecorder()
@@ -56,6 +56,9 @@ func TestSpotDetailHandlerReturnsSpotJSON(t *testing.T) {
 
 	if w.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200 (body: %s)", w.Code, w.Body.String())
+	}
+	if got := w.Header().Get("Access-Control-Allow-Origin"); got != "*" {
+		t.Errorf("CORS header = %q, want *", got)
 	}
 	var resp SpotDetailResponse
 	if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {

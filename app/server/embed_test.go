@@ -154,7 +154,7 @@ func TestDevelopersPageAndShareControls(t *testing.T) {
 		t.Fatalf("developers status = %d", rec.Code)
 	}
 	devBody := rec.Body.String()
-	for _, want := range []string{"/embed/spot/", "/api/spots/:slug", "https://openswells.com/developers", `href="#widgets"`, `id="api"`} {
+	for _, want := range []string{"/embed/spot/", "/api/v1/spots/:slug/report", "/api/v1/spots/:slug/forecast", "/api/v1/forecast?lat=", "/api/v1/buoys/:stationId/report", "/api/v1/buoys/:stationId/forecast", "https://openswells.com/developers", `href="#widgets"`, `id="api"`} {
 		if !strings.Contains(devBody, want) {
 			t.Errorf("developers page missing %q", want)
 		}
