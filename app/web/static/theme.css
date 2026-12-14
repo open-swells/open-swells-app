@@ -546,7 +546,7 @@ body.embedded .page-close-button { display: inline-flex; }
    10px values, a full-contrast header, and a solid backdrop. */
 .strip-panel-tooltip {
     position: absolute; z-index: 5; display: none; min-width: 168px;
-    padding: 9px 10px; border: 1px solid #365d7c; border-left: 2px solid var(--swell); border-radius: var(--radius);
+    padding: 9px 10px; border: 0; border-radius: var(--radius);
     background: rgba(20, 21, 26, .98);
     box-shadow: var(--shadow-pop);
     color: var(--text); font-family: var(--font-mono);

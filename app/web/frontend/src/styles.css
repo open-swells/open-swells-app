@@ -176,7 +176,7 @@ label.legend-row:hover { color: #fff; }
 .swell-tip-popup .maplibregl-popup-tip { display: none; }
 .swell-tip-popup .maplibregl-popup-content {
   min-width: 150px; padding: 9px 10px !important;
-  border: 1px solid #365d7c !important; border-left: 2px solid var(--swell) !important;
+  border: 0 !important;
   background: rgba(20, 21, 26, .98) !important; box-shadow: var(--shadow-pop) !important;
   color: var(--text); font-family: var(--font-mono); font-size: 10px; line-height: 1.45;
 }
@@ -638,8 +638,7 @@ input[type="range"] { accent-color: #2563eb; }
   min-width: 168px;
   padding: 9px 10px;
   background: rgba(20, 21, 26, .98);
-  border: 1px solid var(--line-strong);
-  border-left: 2px solid var(--swell);
+  border: 0;
   border-radius: var(--radius-control);
   color: var(--text);
   font-family: var(--font-mono);
