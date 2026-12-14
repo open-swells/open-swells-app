@@ -433,12 +433,12 @@ export function MapView(props: { active: boolean; onEngineReady?: (engine: MapEn
         <div id="legendPanel" class="legend map-surface">
           <div class="legend-head">
             <span class="legend-title">Swell height</span>
+            <span id="legendReadout" class="legend-readout mono" title="Swell height at cursor" />
             <span class="legend-unit mono" data-u="hu">
               {appStore.unitSystem() === 'metric' ? 'm' : 'ft'}
             </span>
           </div>
           <div id="legendBands" class="legend-scale" />
-          <div id="legendReadout" class="legend-readout mono" />
           <div class="legend-section">
             <div class="legend-row">
               <span id="shadingLabel">Shading</span>
