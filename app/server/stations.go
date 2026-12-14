@@ -66,9 +66,10 @@ type stationRecord struct {
 type StationStore struct {
 	db *sql.DB
 
-	mu     sync.RWMutex
-	byID   map[string]stationRecord // every known station, active or not
-	active []BuoyLocation           // active only, sorted by station id
+	mu      sync.RWMutex
+	byID    map[string]stationRecord // every known station, active or not
+	active  []BuoyLocation           // active only, sorted by station id
+	version uint64                   // incremented each time loadFromDB refreshes the maps
 }
 
 func NewStationStore(db *sql.DB) *StationStore {
@@ -111,6 +112,7 @@ func (s *StationStore) loadFromDB() (int, error) {
 	s.mu.Lock()
 	s.byID = byID
 	s.active = active
+	s.version++
 	s.mu.Unlock()
 	return len(byID), nil
 }
@@ -131,6 +133,17 @@ func (s *StationStore) ActiveCount() int {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return len(s.active)
+}
+
+// ActiveSnapshot returns the sorted active stations and a version counter
+// that advances on each refresh from the database.
+func (s *StationStore) ActiveSnapshot() ([]BuoyLocation, uint64) {
+	if s == nil {
+		return nil, 0
+	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.active, s.version
 }
 
 func (s *StationStore) Location(id string) (BuoyLocation, bool) {
