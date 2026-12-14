@@ -540,11 +540,13 @@ input[type="range"] { accent-color: #2563eb; }
   background: #1d4ed8; color: #fff; font: 600 9px/1 var(--font-mono);
 }
 .mobile-filter-trigger.has-filters .mobile-filter-count { display: grid; }
-/* A small dropdown anchored to the trigger's right edge, so it opens
-   inward and never widens the page. */
+/* A small dropdown that drops straight down from the trigger, aligned to
+   its left edge. The trigger is the leftmost control in the toolbar's
+   right group, so the menu opens rightward over the other controls and
+   stays on screen (right-aligning it pushed it off the left edge). */
 .mobile-filter-menu {
-  position: absolute; top: calc(100% + 6px); right: 0; z-index: 35;
-  width: 208px; padding: 8px;
+  position: absolute; top: calc(100% + 6px); left: 0; z-index: 35;
+  width: 208px; max-width: calc(100vw - 32px); padding: 8px;
   background: #17181b; border: 1px solid var(--edge); border-radius: var(--radius-float);
   box-shadow: 0 18px 40px rgba(0, 0, 0, .45);
 }
