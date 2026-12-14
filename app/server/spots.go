@@ -697,14 +697,32 @@ func buildSpotForecast(start time.Time, samples []spotSample) (ForecastData, []h
 	return ForecastData{Forecast: rows, Date: start.Format("2006010215")}, hours
 }
 
+// gridSampleMeta describes the grid cell and cadence behind a coordinate
+// forecast sampled from the map bundles.
+type gridSampleMeta struct {
+	ForecastStart  string
+	CellLat        float64
+	CellLon        float64
+	CadenceHours   int
+	NWPSCalibrated bool
+	NWPSCellLat    float64
+	NWPSCellLon    float64
+}
+
 // gridSpotForecast is the coarse fallback: the nearest point of every
 // 3-hourly ~1.67 deg swell grid.
 // Only the leading gap-free run of hours is used: rows after a missing
 // file would land on the wrong timeline slot.
 func gridSpotForecast(staticDir string, lat, lon float64) (ForecastData, []hourSwells) {
-	start, err := time.Parse("20060102_15Z", windForecastStart(staticDir))
+	forecast, hours, _ := gridSpotForecastWithMeta(staticDir, lat, lon)
+	return forecast, hours
+}
+
+func gridSpotForecastWithMeta(staticDir string, lat, lon float64) (ForecastData, []hourSwells, gridSampleMeta) {
+	rawStart := windForecastStart(staticDir)
+	start, err := time.Parse("20060102_15Z", rawStart)
 	if err != nil {
-		return ForecastData{}, nil
+		return ForecastData{}, nil, gridSampleMeta{}
 	}
 
 	nwpsDomains := nwpsPointDomains(staticDir)
@@ -721,7 +739,7 @@ func gridSpotForecast(staticDir string, lat, lon float64) (ForecastData, []hourS
 		}
 		if !ok {
 			if len(samples) == 0 {
-				return ForecastData{}, nil // no wave grid near this spot at all
+				return ForecastData{}, nil, gridSampleMeta{} // no wave grid near this spot at all
 			}
 			// A later frame can occasionally omit a coastal cell. Keep the
 			// valid leading run instead of discarding the entire forecast.
@@ -733,7 +751,27 @@ func gridSpotForecast(staticDir string, lat, lon float64) (ForecastData, []hourS
 			nwps: nwpsSample(staticDir, nwpsDomains, hour, lat, lon),
 		})
 	}
-	return buildSpotForecast(start, samples)
+	if len(samples) == 0 {
+		return ForecastData{}, nil, gridSampleMeta{}
+	}
+	meta := gridSampleMeta{
+		ForecastStart: rawStart,
+		CellLat:       samples[0].p.Lat,
+		CellLon:       samples[0].p.Lon,
+	}
+	if len(samples) >= 2 {
+		meta.CadenceHours = samples[1].hour - samples[0].hour
+	}
+	for _, s := range samples {
+		if s.nwps != nil {
+			meta.NWPSCalibrated = true
+			meta.NWPSCellLat = s.nwps.Lat
+			meta.NWPSCellLon = s.nwps.Lon
+			break
+		}
+	}
+	forecast, hours := buildSpotForecast(start, samples)
+	return forecast, hours, meta
 }
 
 // spotWind is the spot's wind series: hourly from its own full-resolution

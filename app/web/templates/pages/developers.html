@@ -207,6 +207,119 @@
                 font-family: var(--font-mono); font-size: 10px; font-weight: 600;
                 background: rgba(111, 207, 151, .12); color: #6fcf97;
             }
+            /* ---- Public API reference ----
+               Tables sit on flat panels (like the widget builder) so each
+               reference block reads as one surface; rows hairline-separated. */
+            .api-block {
+                margin-top: 14px; overflow-x: auto;
+                background: var(--panel); border-radius: var(--radius-float);
+            }
+            .api-block table { margin-top: 0; }
+            .api-block th, .api-block td { padding: 10px 14px; }
+            .api-block thead th { background: rgba(255, 255, 255, .02); }
+            .api-block tbody tr:last-child > * { border-bottom: 0; }
+            /* Endpoint paths are the scannable column: plain mono, no chip. */
+            .endpoints td:first-child { width: 1%; }
+            .endpoints td:first-child code {
+                background: transparent; padding: 0; color: #fff; font-size: 12px;
+            }
+            .endpoints tbody tr { transition: background 120ms ease; }
+            .endpoints tbody tr:hover { background: var(--hover-tint); }
+            /* A stronger hairline between resource families (spots, coordinates, buoys...). */
+            .endpoints tr:has(+ tr.group-start) > td { border-bottom-color: var(--line-strong); }
+            .method {
+                min-width: 32px; margin-right: 4px; text-align: center; vertical-align: 1px;
+            }
+            /* Comparison: a property column plus two equal columns. */
+            .compare-table { table-layout: fixed; min-width: 600px; }
+            .compare-table .col-prop { width: 22%; }
+            .compare-table thead th { vertical-align: bottom; }
+            .compare-table thead code {
+                display: inline-block; text-transform: none; letter-spacing: 0;
+                background: transparent; padding: 0; color: #fff; font-size: 11px; font-weight: 500;
+            }
+            .compare-table .th-sub {
+                display: block; margin-top: 2px; text-transform: none; letter-spacing: 0;
+                font-family: var(--font-sans); font-size: 11px; font-weight: 400; color: var(--text-3);
+            }
+            .compare-table tbody th {
+                font-family: var(--font-sans); font-size: 12px; font-weight: 500;
+                text-transform: none; letter-spacing: 0; color: var(--text-1);
+                border-bottom-color: var(--line);
+            }
+            /* Example requests: a code panel with a header strip and copy. */
+            .code-block {
+                margin-top: 14px; overflow: hidden;
+                background: var(--panel); border-radius: var(--radius-float);
+            }
+            .code-head {
+                display: flex; align-items: center; justify-content: space-between; gap: 8px;
+                height: 38px; padding: 0 8px 0 14px; border-bottom: 1px solid var(--line);
+            }
+            .code-lang {
+                font-family: var(--font-mono); font-size: 10px; font-weight: 600;
+                text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-3);
+            }
+            .code-copy { height: 26px; padding: 0 10px; font-size: 12px; }
+            .code-copy.copied { color: var(--positive); }
+            .code-block pre { margin: 0; padding: 14px; background: transparent; border-radius: 0; line-height: 1.75; }
+            .tok-cmd { color: var(--accent-soft); }
+            .tok-flag, .tok-op { color: var(--text-3); }
+            .tok-str { color: var(--swell-3); }
+            /* Legacy routes: a quiet collapsible row, everything in it muted. */
+            .legacy-api {
+                margin-top: 24px; overflow: hidden;
+                background: var(--panel); border-radius: var(--radius-float);
+            }
+            .legacy-api summary {
+                cursor: pointer; list-style: none;
+                display: flex; align-items: center; justify-content: space-between; gap: 8px;
+                min-height: 42px; padding: 10px 14px; line-height: 1.4;
+                font-size: 13px; font-weight: 500; color: var(--text-2);
+                user-select: none; transition: background 120ms ease, color 120ms ease;
+            }
+            .legacy-api summary::-webkit-details-marker { display: none; }
+            .legacy-api summary:hover { color: #fff; background: var(--hover-tint); }
+            .legacy-api summary:focus-visible { outline: 1px solid var(--accent-bright); outline-offset: -1px; }
+            .legacy-api summary::after {
+                content: ""; width: 12px; height: 12px; flex: none;
+                background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a6aab2' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat;
+                transition: transform 140ms ease;
+            }
+            .legacy-api[open] summary::after { transform: rotate(180deg); }
+            .legacy-api[open] summary { color: #fff; border-bottom: 1px solid var(--line); }
+            .legacy-body { padding: 4px 14px 6px; }
+            .legacy-api p { margin-top: 8px; font-size: 12px; }
+            .legacy-api table { margin-top: 8px; }
+            .legacy-api th, .legacy-api td { padding-left: 0; }
+            .legacy-api tbody tr:last-child td { border-bottom: 0; }
+            .legacy-api .method { background: var(--track); color: var(--text-2); }
+            .legacy-api .endpoints td:first-child code { color: var(--text-1); }
+            .legacy-api .endpoints tbody tr:hover { background: transparent; }
+            @media (max-width: 760px) {
+                /* Endpoint rows stack inside their panel. */
+                .api-block .endpoints tr { padding: 10px 14px; }
+                .api-block .endpoints td { padding: 0; }
+                .endpoints td + td code { word-break: normal; }
+                .api-block .endpoints tbody tr:last-child { border-bottom: 0; }
+                .endpoints tr:has(+ tr.group-start) { border-bottom-color: var(--line-strong); }
+                .endpoints td:first-child { width: auto; }
+                .legacy-api .endpoints tr { padding: 10px 0; }
+                /* Comparison stacks into one card per property, cells labelled. */
+                .compare-table { min-width: 0; table-layout: auto; }
+                .compare-table thead { display: none; }
+                .compare-table tr { display: block; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+                .compare-table tbody tr:last-child { border-bottom: 0; }
+                .compare-table th, .compare-table td { display: block; padding: 0; border: 0; }
+                .compare-table tbody th { margin-bottom: 6px; color: #fff; }
+                .compare-table td + td { margin-top: 8px; }
+                .compare-table td::before {
+                    content: attr(data-label); display: block; margin-bottom: 2px;
+                    font-family: var(--font-mono); font-size: 10px; font-weight: 600;
+                    text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-3);
+                }
+                .code-block pre { padding: 12px 14px; }
+            }
         </style>
         {{template "pwameta"}}
     </head>
@@ -302,53 +415,170 @@
             </section>
 
             <section class="dev-section" id="api">
-            <h2 class="section-title">Public API</h2>
+            <h2 class="section-title">Public API (v1)</h2>
             <p class="section-lede">
-                All read-only endpoints below are publicly accessible with <code>Access-Control-Allow-Origin: *</code>
-                and no authentication. Forecasts update every 6 hours from NOAA's GFS-Wave and NWPS models.
+                All read-only <code>/api/v1</code> endpoints are publicly accessible with <code>Access-Control-Allow-Origin: *</code>
+                and no authentication. Current conditions (<code>/report</code>) and multi-day outlooks (<code>/forecast</code>) are
+                decoupled for both spots and buoys. Forecasts update every 6 hours from NOAA's GFS-Wave and NWPS models.
             </p>
-            <table class="endpoints">
+            <div class="api-block"><table class="endpoints">
                 <thead>
                     <tr><th>Endpoint</th><th>Description</th></tr>
                 </thead>
                 <tbody>
                     <tr>
-                        <td><span class="method">GET</span> <code>/api/spots</code></td>
+                        <td><span class="method">GET</span> <code>/api/v1/spots</code></td>
                         <td>Directory of all {{formatcount .SpotCount}} surf spots with <code>id</code>, <code>name</code>, <code>region</code>, <code>lat</code>, and <code>lon</code>.</td>
                     </tr>
                     <tr>
-                        <td><span class="method">GET</span> <code>/api/spots/:slug</code></td>
-                        <td>Current conditions (surf height, rating, primary swell, wind) and 7-day daily summary for one spot, plus canonical &amp; embed URLs.</td>
+                        <td><span class="method">GET</span> <code>/api/v1/spots/:slug/report</code></td>
+                        <td>Current conditions report for a spot: breaking surf height, rating/score, primary swell, and wind. Accepts optional <code>?model=noaa|sfno</code>.</td>
                     </tr>
                     <tr>
-                        <td><span class="method">GET</span> <code>/api/buoys</code></td>
+                        <td><span class="method">GET</span> <code>/api/v1/spots/:slug/forecast</code></td>
+                        <td>Full multi-day spot forecast: hourly combined wave height, breaking surf, swell partitions (primary–tertiary + local wind sea), wind, daylight, daily summary, tides, NWS surf zone, and sampled grid metadata. Accepts optional <code>?model=noaa|sfno</code> and <code>?hours=&lt;n&gt;</code>.</td>
+                    </tr>
+                    <tr class="group-start">
+                        <td><span class="method">GET</span> <code>/api/v1/forecast?lat=&amp;lon=</code></td>
+                        <td>Coordinate marine forecast for any ocean point: hourly combined wave height, estimated breaking surf, swell partitions (primary–tertiary + NWPS wind sea where covered), wind, daylight, and sampled grid metadata. Accepts optional <code>model</code> (<code>noaa</code>, <code>sfno</code>) and <code>hours</code>.</td>
+                    </tr>
+                    <tr class="group-start">
+                        <td><span class="method">GET</span> <code>/api/v1/buoys</code></td>
                         <td>List of active NDBC wave &amp; wind buoy stations.</td>
                     </tr>
                     <tr>
-                        <td><span class="method">GET</span> <code>/api/realtime/:stationId</code></td>
-                        <td>Latest NDBC spectral wave observations (<code>.spec</code>) for a buoy station.</td>
+                        <td><span class="method">GET</span> <code>/api/v1/buoys/:stationId/report</code></td>
+                        <td>Latest NDBC buoy observations as structured JSON (significant wave height, swell &amp; wind-sea partitions, steepness, wind speed/gust/direction, air &amp; water temperature).</td>
                     </tr>
                     <tr>
-                        <td><span class="method">GET</span> <code>/api/realtime/wind/:stationId</code></td>
-                        <td>Latest NDBC meteorological/wind observations (<code>.txt</code>) for a buoy station.</td>
+                        <td><span class="method">GET</span> <code>/api/v1/buoys/:stationId/forecast</code></td>
+                        <td>Multi-day wave and wind forecast for a buoy (hourly combined wave height, swell partitions, model wind, and daily summary from NOAA GFS-Wave bulletins or alternate model grids). Accepts optional <code>?model=noaa|sfno</code> and <code>?hours=&lt;n&gt;</code>.</td>
                     </tr>
-                    <tr>
-                        <td><span class="method">GET</span> <code>/api/wind/:stationId</code></td>
-                        <td>Model wind forecast time series for a buoy or surf spot ID.</td>
-                    </tr>
-                    <tr>
-                        <td><span class="method">GET</span> <code>/api/beaches</code></td>
+                    <tr class="group-start">
+                        <td><span class="method">GET</span> <code>/api/v1/beaches</code></td>
                         <td>List of NWS coastal surf forecast zones.</td>
                     </tr>
                     <tr>
-                        <td><span class="method">GET</span> <code>/api/beach/:zoneId</code></td>
+                        <td><span class="method">GET</span> <code>/api/v1/beaches/:zoneId</code></td>
                         <td>Latest NWS surf zone forecast (rip risk, surf height, water temp, tides, remarks).</td>
                     </tr>
+                    <tr class="group-start">
+                        <td><span class="method">GET</span> <code>/api/v1/models</code></td>
+                        <td>List of available wave forecast models (<code>noaa</code>, <code>sfno</code>) with current run timestamps.</td>
+                    </tr>
                 </tbody>
-            </table>
+            </table></div>
 
-            <h3>Example request</h3>
-            <pre>curl -s {{.SiteURL}}/api/spots/{{.ExampleSpotID}} | jq .</pre>
+            <h3>Coordinate vs. spot forecast granularity</h3>
+            <p>
+                Both <code>/api/v1/forecast?lat=&amp;lon=</code> and <code>/api/v1/spots/:slug/forecast</code> include a <code>grid</code> object reporting the exact sampled cell, distance in km, native cadence, and whether NWPS nearshore calibration was applied.
+            </p>
+            <div class="api-block"><table class="compare-table">
+                <colgroup><col class="col-prop"><col><col></colgroup>
+                <thead>
+                    <tr><th>Property</th><th><code>/api/v1/forecast?lat=&amp;lon=</code> <span class="th-sub">(arbitrary coordinates)</span></th><th><code>/api/v1/spots/:slug/forecast</code> <span class="th-sub">(cataloged spots)</span></th></tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <th scope="row">Spatial grid</th>
+                        <td data-label="Coordinates">~1.67° (~185 km) global GFS-Wave swell bundle (1.0° for SFNO); nearest wet cell within ~3° (returns <code>404</code> inland).</td>
+                        <td data-label="Spots">Full 1/6° (~18 km) GFS-Wave coastal cell pre-sampled per spot, with spot facing &amp; swell-window sheltering.</td>
+                    </tr>
+                    <tr>
+                        <th scope="row">Nearshore calibration</th>
+                        <td data-label="Coordinates">NOAA NWPS (~2–4 km) applied automatically inside US/PR/HI coastal domains out to 144h (fading smoothly back to global partitions over 24h).</td>
+                        <td data-label="Spots">Same NOAA NWPS (~2–4 km) calibration out to 144h.</td>
+                    </tr>
+                    <tr>
+                        <th scope="row">Temporal cadence</th>
+                        <td data-label="Coordinates">Native 3-hourly (GFS-Wave, 16 days / 384h) or 6-hourly (SFNO, 7 days), linearly interpolated to 1h steps.</td>
+                        <td data-label="Spots">Native 1-hourly to f120, 3-hourly to f384, interpolated to 1h steps.</td>
+                    </tr>
+                    <tr>
+                        <th scope="row">Wave trains</th>
+                        <td data-label="Coordinates">Up to 3 swell partitions (<code>swells[]</code>); local <code>wind_sea</code> partition synthesized where NWPS reports residual wind waves.</td>
+                        <td data-label="Spots">Up to 3 swell partitions plus dedicated global + NWPS local wind-sea partition.</td>
+                    </tr>
+                    <tr>
+                        <th scope="row">Breaking surf &amp; rating</th>
+                        <td data-label="Coordinates">Open-water estimate (no beach facing or land-blocking swell window).</td>
+                        <td data-label="Spots">Calibrated to the spot's coastline facing and swell window.</td>
+                    </tr>
+                </tbody>
+            </table></div>
+
+            <h3>Example requests</h3>
+            <div class="code-block">
+                <div class="code-head">
+                    <span class="code-lang">Shell</span>
+                    <button type="button" class="button code-copy" data-copy-code>Copy</button>
+                </div>
+                <pre data-code><span class="tok-cmd">curl</span> <span class="tok-flag">-s</span> <span class="tok-str">"{{.SiteURL}}/api/v1/spots/{{.ExampleSpotID}}/report"</span> <span class="tok-op">|</span> <span class="tok-cmd">jq</span> .
+<span class="tok-cmd">curl</span> <span class="tok-flag">-s</span> <span class="tok-str">"{{.SiteURL}}/api/v1/spots/{{.ExampleSpotID}}/forecast?hours=24"</span> <span class="tok-op">|</span> <span class="tok-cmd">jq</span> .
+<span class="tok-cmd">curl</span> <span class="tok-flag">-s</span> <span class="tok-str">"{{.SiteURL}}/api/v1/forecast?lat=37.76&amp;lon=-122.51&amp;hours=24"</span> <span class="tok-op">|</span> <span class="tok-cmd">jq</span> .
+<span class="tok-cmd">curl</span> <span class="tok-flag">-s</span> <span class="tok-str">"{{.SiteURL}}/api/v1/buoys/46221/report"</span> <span class="tok-op">|</span> <span class="tok-cmd">jq</span> .</pre>
+            </div>
+
+            <details class="legacy-api">
+                <summary><span class="legacy-title">Legacy unversioned endpoints (backwards compatibility)</span></summary>
+                <div class="legacy-body">
+                <p>
+                    Existing unversioned <code>/api/*</code> routes continue to work unchanged for backwards compatibility,
+                    but new integrations should use <code>/api/v1</code> above.
+                </p>
+                <div class="table-wrap"><table class="endpoints">
+                    <thead>
+                        <tr><th>Legacy endpoint</th><th>Description / v1 equivalent</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><span class="method">GET</span> <code>/api/spots</code></td>
+                            <td>Spot directory. Use <code>/api/v1/spots</code>.</td>
+                        </tr>
+                        <tr>
+                            <td><span class="method">GET</span> <code>/api/spots/:slug</code></td>
+                            <td>Combined current snapshot + 7-day summary for one spot. Use <code>/api/v1/spots/:slug/report</code> or <code>/api/v1/spots/:slug/forecast</code>.</td>
+                        </tr>
+                        <tr>
+                            <td><span class="method">GET</span> <code>/api/detail/spot/:slug</code></td>
+                            <td>Full spot payload used by the web app modal. Use <code>/api/v1/spots/:slug/forecast</code>.</td>
+                        </tr>
+                        <tr>
+                            <td><span class="method">GET</span> <code>/api/forecast?lat=&amp;lon=</code></td>
+                            <td>Coordinate marine forecast. Use <code>/api/v1/forecast?lat=&amp;lon=</code>.</td>
+                        </tr>
+                        <tr>
+                            <td><span class="method">GET</span> <code>/api/buoys</code></td>
+                            <td>Active NDBC buoy list. Use <code>/api/v1/buoys</code>.</td>
+                        </tr>
+                        <tr>
+                            <td><span class="method">GET</span> <code>/api/realtime/:stationId</code></td>
+                            <td>Raw NDBC spectral wave text (<code>.spec</code>). Use <code>/api/v1/buoys/:stationId/report</code>.</td>
+                        </tr>
+                        <tr>
+                            <td><span class="method">GET</span> <code>/api/realtime/wind/:stationId</code></td>
+                            <td>Raw NDBC meteorological/wind text (<code>.txt</code>). Use <code>/api/v1/buoys/:stationId/report</code>.</td>
+                        </tr>
+                        <tr>
+                            <td><span class="method">GET</span> <code>/api/wind/:stationId</code></td>
+                            <td>Model wind forecast time series for a buoy or spot. Wind is now included in <code>/api/v1/buoys/:stationId/forecast</code> and <code>/api/v1/spots/:slug/forecast</code>.</td>
+                        </tr>
+                        <tr>
+                            <td><span class="method">GET</span> <code>/api/beaches</code></td>
+                            <td>NWS coastal surf zone list. Use <code>/api/v1/beaches</code>.</td>
+                        </tr>
+                        <tr>
+                            <td><span class="method">GET</span> <code>/api/beach/:zoneId</code></td>
+                            <td>NWS surf zone forecast. Use <code>/api/v1/beaches/:zoneId</code>.</td>
+                        </tr>
+                        <tr>
+                            <td><span class="method">GET</span> <code>/api/models</code></td>
+                            <td>Available wave models. Use <code>/api/v1/models</code>.</td>
+                        </tr>
+                    </tbody>
+                </table></div>
+                </div>
+            </details>
 
             <h3>Fair use &amp; attribution</h3>
             <p>
@@ -387,6 +617,24 @@
                 window.addEventListener('resize', sync);
                 sync();
             }
+        })();
+        (function () {
+            // Copy buttons on the API example blocks.
+            document.querySelectorAll('[data-copy-code]').forEach(btn => {
+                const pre = btn.closest('.code-block').querySelector('[data-code]');
+                btn.addEventListener('click', () => {
+                    const done = () => {
+                        btn.textContent = 'Copied';
+                        btn.classList.add('copied');
+                        clearTimeout(btn._t);
+                        btn._t = setTimeout(() => { btn.textContent = 'Copy'; btn.classList.remove('copied'); }, 2000);
+                    };
+                    const text = pre.textContent;
+                    if (navigator.clipboard && navigator.clipboard.writeText) {
+                        navigator.clipboard.writeText(text).then(done, () => {});
+                    }
+                });
+            });
         })();
         (function () {
             const root = document.querySelector('[data-widget-builder]');
