@@ -219,10 +219,58 @@ func readSpotForecasts(path string) (*spotForecastSet, error) {
 	}
 	defer zr.Close()
 	var set spotForecastSet
-	if err := json.NewDecoder(zr).Decode(&set); err != nil {
+	if err := decodeSpotForecasts(json.NewDecoder(zr), &set); err != nil {
 		return nil, fmt.Errorf("decoding %s: %w", path, err)
 	}
 	return &set, nil
+}
+
+// Decode one spot at a time so the decoder's buffer grows only to the
+// largest series record, even when the uncompressed run is tens of MiB.
+func decodeSpotForecasts(dec *json.Decoder, set *spotForecastSet) error {
+	return readForecastObject(dec, func(key string) error {
+		switch key {
+		case "forecast_start":
+			return dec.Decode(&set.ForecastStart)
+		case "hours":
+			return dec.Decode(&set.Hours)
+		case "spots":
+			set.Spots = make(map[string]*spotSeries)
+			return readForecastObject(dec, func(id string) error {
+				var series *spotSeries
+				if err := dec.Decode(&series); err != nil {
+					return fmt.Errorf("spot %q: %w", id, err)
+				}
+				set.Spots[id] = series
+				return nil
+			})
+		default:
+			var ignored json.RawMessage
+			return dec.Decode(&ignored)
+		}
+	})
+}
+
+func readForecastObject(dec *json.Decoder, readValue func(string) error) error {
+	tok, err := dec.Token()
+	if err != nil {
+		return err
+	}
+	if tok != json.Delim('{') {
+		return errors.New("expected forecast object")
+	}
+	for dec.More() {
+		key, err := dec.Token()
+		if err != nil {
+			return err
+		}
+		// Token enforces string keys inside JSON objects.
+		if err := readValue(key.(string)); err != nil {
+			return err
+		}
+	}
+	_, err = dec.Token() // matching closing brace
+	return err
 }
 
 // spotSeriesFor returns the spot's series from the current run's file,
