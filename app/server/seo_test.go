@@ -66,7 +66,13 @@ func TestSEOIndexAndRobots(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(staticDir, "metadata.json"), []byte(metadata), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	index, err := NewSEOIndex("https://openswells.com", store, NewRegionTree(store.All()), staticDir)
+	stations := &StationStore{
+		active: []BuoyLocation{
+			{StationID: "46026", Name: "San Francisco, CA", Latitude: 37.75, Longitude: -122.84},
+			{StationID: "46221", Name: "Santa Monica Bay, CA", Latitude: 33.86, Longitude: -118.64},
+		},
+	}
+	index, err := NewSEOIndex("https://openswells.com", store, NewRegionTree(store.All()), stations, staticDir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +90,7 @@ func TestSEOIndexAndRobots(t *testing.T) {
 	router.GET("/robots.txt", index.handleRobots)
 	router.GET("/sitemap.xml", index.handleSitemapIndex)
 	router.GET("/sitemaps/:name", index.handleSitemap)
-	for _, path := range []string{"/robots.txt", "/sitemap.xml", "/sitemaps/pages.xml", "/sitemaps/regions.xml", "/sitemaps/spots-1.xml"} {
+	for _, path := range []string{"/robots.txt", "/sitemap.xml", "/sitemaps/pages.xml", "/sitemaps/regions.xml", "/sitemaps/spots-1.xml", "/sitemaps/buoys.xml"} {
 		response := httptest.NewRecorder()
 		router.ServeHTTP(response, httptest.NewRequest(http.MethodGet, path, nil))
 		if response.Code != http.StatusOK {
@@ -96,8 +102,8 @@ func TestSEOIndexAndRobots(t *testing.T) {
 	if err := xml.Unmarshal(xmlDocs["sitemap.xml"], &sitemapRoot); err != nil {
 		t.Fatal(err)
 	}
-	if len(sitemapRoot.Sitemaps) != 5 {
-		t.Errorf("sitemap index has %d children, want 5", len(sitemapRoot.Sitemaps))
+	if len(sitemapRoot.Sitemaps) != 6 {
+		t.Errorf("sitemap index has %d children, want 6", len(sitemapRoot.Sitemaps))
 	}
 	// Every page shows the current forecast: lastmod is the run's publish time.
 	const wantLastMod = "2026-11-16T21:35:13Z"
@@ -153,8 +159,65 @@ func TestSEOIndexAndRobots(t *testing.T) {
 	if spotCount != store.Count() {
 		t.Errorf("sitemaps contain %d spots, want %d", spotCount, store.Count())
 	}
-	if len(xmlDocs) != 6 { // root, pages, regions, and three spot documents
-		t.Errorf("generated %d sitemap documents, want 6", len(xmlDocs))
+	var buoySet sitemapURLSet
+	if err := xml.Unmarshal(xmlDocs["buoys.xml"], &buoySet); err != nil {
+		t.Fatal(err)
+	}
+	if len(buoySet.URLs) != 2 || buoySet.URLs[0].Loc != "https://openswells.com/forecast/46026" || buoySet.URLs[1].Loc != "https://openswells.com/forecast/46221" || buoySet.URLs[0].LastMod != wantLastMod {
+		t.Errorf("buoys.xml = %+v", buoySet.URLs)
+	}
+	if len(xmlDocs) != 7 { // root, pages, regions, three spot documents, and buoys
+		t.Errorf("generated %d sitemap documents, want 7", len(xmlDocs))
+	}
+}
+
+func TestBuoySEOMetadataAndRenderedTemplate(t *testing.T) {
+	loc := BuoyLocation{StationID: "46221", Name: "Santa Monica Bay, CA", Latitude: 33.86, Longitude: -118.64}
+	active := buoySEOPage("https://openswells.com", "46221", loc.Name, loc, true, false)
+	if active.Title != "Santa Monica Bay, CA (Buoy 46221) Wave & Wind Forecast | OpenSwells" {
+		t.Errorf("active title = %q", active.Title)
+	}
+	if active.Canonical != "https://openswells.com/forecast/46221" {
+		t.Errorf("active canonical = %q", active.Canonical)
+	}
+	if active.NoIndex {
+		t.Error("active buoy should be indexable")
+	}
+
+	fallback := buoySEOPage("https://openswells.com", "46221", "Buoy 46221", BuoyLocation{}, false, true)
+	if fallback.Title != "Buoy 46221 Wave & Wind Forecast | OpenSwells" {
+		t.Errorf("fallback title = %q", fallback.Title)
+	}
+	if !fallback.NoIndex {
+		t.Error("offline buoy should be noindex")
+	}
+
+	tmpl := loadTemplates(filepath.Join("..", "web", "templates"))
+	var buf bytes.Buffer
+	err := tmpl.ExecuteTemplate(&buf, "buoy.html", BuoyPageData{
+		SEO:              active,
+		BuoyName:         loc.Name,
+		SwellReport:      SwellReport{StationId: "46221"},
+		HasForecastError: true,
+		ShareURL:         active.Canonical,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	html := buf.String()
+	for _, want := range []string{
+		"<title>Santa Monica Bay, CA (Buoy 46221) Wave &amp; Wind Forecast | OpenSwells</title>",
+		`<link rel="canonical" href="https://openswells.com/forecast/46221">`,
+		`<meta property="og:title" content="Santa Monica Bay, CA (Buoy 46221) Wave &amp; Wind Forecast">`,
+		`<script type="application/ld+json">`,
+		`"latitude":33.86`,
+	} {
+		if !strings.Contains(html, want) {
+			t.Errorf("buoy.html missing %q", want)
+		}
+	}
+	if strings.Contains(html, "noindex") {
+		t.Error("active buoy.html unexpectedly contains noindex")
 	}
 }
 

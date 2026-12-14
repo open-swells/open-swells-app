@@ -104,6 +104,7 @@ type LandingPageData struct {
 }
 
 type BuoyPageData struct {
+	SEO              SEOPage
 	ForecastData     ForecastData
 	SwellReport      SwellReport
 	WindReport       WindReport
@@ -1476,7 +1477,7 @@ func run() {
 	if landStore, err = LoadLandStore(landPath); err != nil {
 		log.Printf("warning: share cards will have no land: %v", err)
 	}
-	seoIndex, err := NewSEOIndex(siteURL, spotStore, regionTree, forecastDir)
+	seoIndex, err := NewSEOIndex(siteURL, spotStore, regionTree, stationStore, forecastDir)
 	if err != nil {
 		log.Fatalf("failed to build SEO index: %v", err)
 	}
@@ -1751,18 +1752,22 @@ func run() {
 			forecastdata = ForecastData{}
 		}
 
+		buoyName := stationStore.DisplayName(stationId)
+		location, hasLoc := stationStore.Location(stationId)
+		_, offline := stationStore.OfflineSince(stationId)
 		returndata := BuoyPageData{
+			SEO:              buoySEOPage(siteURL, stationId, buoyName, location, hasLoc, offline),
 			ForecastData:     forecastdata,
 			SwellReport:      swellreport,
 			WindReport:       windreport,
-			BuoyName:         stationStore.DisplayName(stationId),
+			BuoyName:         buoyName,
 			HasSwellError:    swellErr != nil,
 			HasWindError:     windErr != nil,
 			HasForecastError: forecastErr != nil,
 			ForecastSummary:  generateForecastSummary(forecastdata, time.UTC),
 			ShareURL:         siteURL + "/forecast/" + url.PathEscape(stationId),
 		}
-		if location, ok := stationStore.Location(stationId); ok {
+		if hasLoc {
 			returndata.Latitude = location.Latitude
 			returndata.Longitude = location.Longitude
 		}
