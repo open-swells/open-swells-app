@@ -24,7 +24,7 @@ export function SignInButton({ label = 'Sign in with Google' }: { label?: string
           Alert.alert('Sign-in failed', error instanceof Error ? error.message : String(error));
         }
       }}
-      style={({ pressed }) => [styles.button, pressed && { backgroundColor: colors.hover }]}
+      style={({ pressed }) => [styles.button, pressed && { backgroundColor: colors.btnHover }]}
       accessibilityRole="button">
       {signingIn ? <ActivityIndicator color={colors.text} /> : <GoogleMark />}
       <Text style={styles.text}>{label}</Text>
@@ -40,12 +40,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 10,
     paddingHorizontal: 16,
-    backgroundColor: colors.raised,
-    borderWidth: 1,
-    borderColor: colors.lineStrong,
-    borderRadius: radius,
+    backgroundColor: colors.btn,
+    borderRadius: radius.control,
   },
-  text: { color: colors.text, fontSize: 14, fontWeight: '500' },
+  text: { color: colors.btnText, fontSize: 14, fontWeight: '500' },
   mark: { width: 20, height: 20, borderRadius: 10, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
   markText: { color: '#4285F4', fontWeight: '700', fontSize: 13, marginTop: -1 },
 });

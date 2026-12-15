@@ -79,7 +79,8 @@ export function DayStrip({ days, units, max = 16 }: { days: Day[]; units: Units;
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.days}>
       {upcoming.map((d, i) => (
         <View key={d.date} style={[styles.dayCard, i === 0 && styles.dayToday]}>
-          <Text style={styles.dayLabel}>{d.label.split(' ')[0]}</Text>
+          {i === 0 ? <View style={styles.dayRule} /> : null}
+          <Text style={[styles.dayLabel, i === 0 && { color: colors.accentSoft }]}>{d.label.split(' ')[0]}</Text>
           <Text style={styles.daySurf}>{units.surf(d.surf)}</Text>
           {d.condition ? (
             <View style={[styles.dayCond, { backgroundColor: conditionColor(d.condition) }]} />
@@ -133,7 +134,7 @@ export function OutlookBars({ hours, height = 44 }: { hours: OutlookHour[]; heig
 }
 
 const styles = StyleSheet.create({
-  badge: { borderWidth: 1, paddingHorizontal: 5, minHeight: 19, justifyContent: 'center', borderRadius: 1 },
+  badge: { borderWidth: 1, paddingHorizontal: 5, minHeight: 19, justifyContent: 'center' },
   badgeText: { fontSize: 10, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.4 },
   rating: {
     fontFamily: fonts.mono,
@@ -154,12 +155,13 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     paddingHorizontal: 4,
     alignItems: 'center',
-    borderWidth: 1,
-    borderColor: colors.line,
     backgroundColor: colors.raised,
-    borderRadius: radius,
+    borderRadius: radius.inner,
+    overflow: 'hidden',
   },
-  dayToday: { borderColor: colors.accentBright },
+  // The web's selected day card: a blue fill under an accent rule.
+  dayToday: { backgroundColor: '#14283a' },
+  dayRule: { position: 'absolute', top: 0, left: 0, right: 0, height: 2, backgroundColor: colors.accentBright },
   dayLabel: { fontSize: 10, color: colors.text2, fontWeight: '600' },
   daySurf: { marginTop: 3, fontSize: 11, color: '#fff', fontFamily: fonts.mono },
   dayCond: { marginTop: 5, height: 3, alignSelf: 'stretch', borderRadius: 1 },

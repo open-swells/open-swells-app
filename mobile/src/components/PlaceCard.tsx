@@ -5,7 +5,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 import { api, type BeachDetail, type BuoySummary, type SpotSummary } from '@/lib/api';
 import { useFavorites } from '@/lib/favorites';
 import { ago, useNow } from '@/lib/format';
-import { colors, fonts, radius } from '@/lib/theme';
+import { colors, floatShadow, fonts, radius } from '@/lib/theme';
 import { useUnits, type Units } from '@/lib/units';
 
 import { Icon } from './Icon';
@@ -103,18 +103,18 @@ export function PlaceCard({
       <View style={styles.actions}>
         <Pressable
           onPress={() => openForecast(place)}
-          style={({ pressed }) => [styles.primary, pressed && { backgroundColor: '#243d30' }]}>
-          <Text style={styles.primaryText}>{place.kind === 'beach' ? 'Full forecast' : 'View forecast'}</Text>
-          <Icon name="openForecast" size={13} color="#b5f0cc" />
+          style={({ pressed }) => [styles.open, pressed && { backgroundColor: colors.btnHover }]}>
+          <Text style={styles.openText}>{place.kind === 'beach' ? 'Full forecast' : 'View forecast'}</Text>
+          <Icon name="openForecast" size={13} color={colors.btnIcon} />
         </Pressable>
         {favoriteKind ? (
           <Pressable
             onPress={() => favorites.toggle(favoriteKind, place.id)}
-            style={({ pressed }) => [styles.star, saved && styles.starOn, pressed && { opacity: 0.7 }]}
+            style={({ pressed }) => [styles.star, pressed && { backgroundColor: colors.btnHover }]}
             accessibilityRole="button"
             accessibilityState={{ selected: saved }}
             accessibilityLabel={saved ? 'Remove from favorites' : 'Add to favorites'}>
-            <Icon name={saved ? 'starFill' : 'star'} size={18} color={saved ? colors.positive : colors.text} />
+            <Icon name={saved ? 'starFill' : 'star'} size={18} color={saved ? colors.positive : colors.btnIcon} />
           </Pressable>
         ) : null}
       </View>
@@ -191,14 +191,10 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: colors.panel,
     borderWidth: 1,
-    borderColor: colors.lineStrong,
-    borderRadius: radius,
+    borderColor: colors.edge,
+    borderRadius: radius.float,
     padding: 12,
-    shadowColor: '#000',
-    shadowOpacity: 0.35,
-    shadowRadius: 15,
-    shadowOffset: { width: 0, height: 12 },
-    elevation: 8,
+    ...floatShadow,
   },
   head: { flexDirection: 'row', gap: 8 },
   name: { color: '#fff', fontSize: 17, fontWeight: '600', lineHeight: 20 },
@@ -223,28 +219,23 @@ const styles = StyleSheet.create({
   periodName: { color: colors.text2, fontSize: 10, fontWeight: '600', fontFamily: fonts.mono, textTransform: 'uppercase' },
   surfText: { color: colors.text1, fontSize: 12, lineHeight: 17 },
   actions: { flexDirection: 'row', gap: 8, marginTop: 12 },
-  primary: {
+  open: {
     flex: 1,
     minHeight: 44,
     flexDirection: 'row',
     gap: 6,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: '#47725a',
-    backgroundColor: '#192a22',
-    borderRadius: radius,
+    backgroundColor: colors.btn,
+    borderRadius: radius.control,
   },
-  primaryText: { color: '#b5f0cc', fontSize: 15, fontWeight: '500' },
+  openText: { color: '#fff', fontSize: 15, fontWeight: '500' },
   star: {
     width: 44,
     minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: colors.lineStrong,
-    backgroundColor: colors.raised,
-    borderRadius: radius,
+    backgroundColor: colors.btn,
+    borderRadius: radius.control,
   },
-  starOn: { borderColor: '#47725a', backgroundColor: '#192a22' },
 });
