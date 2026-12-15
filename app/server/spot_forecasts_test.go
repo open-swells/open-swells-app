@@ -6,6 +6,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -480,5 +481,23 @@ func TestSpotForecastIgnoresBackfillWithoutCurrentRun(t *testing.T) {
 	// (none in this dir).
 	if wind := spotWind(dir, Spot{ID: "a"}); len(wind) != 0 {
 		t.Fatalf("wind = %+v, want the grid fallback", wind)
+	}
+}
+
+func TestStreamForecastRecords(t *testing.T) {
+	const input = `{"spots":{"a":{"hs":[1,null]},"b":{"hs":[2,3]}},"fields":["hs"],"other":{"x":[1]},"hours":[0,3],"forecast_start":"run"}`
+	var set spotForecastSet
+	if err := decodeSpotForecasts(json.NewDecoder(strings.NewReader(input)), &set); err != nil {
+		t.Fatal(err)
+	}
+	if set.ForecastStart != "run" || len(set.Hours) != 2 || set.Hours[1] != 3 || len(set.Spots) != 2 ||
+		!math.IsNaN(set.Spots["a"].HS.at(1)) || set.Spots["b"].HS.at(1) != 3 {
+		t.Fatalf("unexpected forecast: %+v", set)
+	}
+	for _, input := range []string{`[]`, `{"spots":[]}`, `{"spots":{"a":{"hs":["bad"]}}}`, `{"spots":{"a":{}}`, `{"spots":{"a":`} {
+		var bad spotForecastSet
+		if err := decodeSpotForecasts(json.NewDecoder(strings.NewReader(input)), &bad); err == nil {
+			t.Errorf("accepted invalid forecast %s", input)
+		}
 	}
 }

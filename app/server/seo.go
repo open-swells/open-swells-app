@@ -117,6 +117,57 @@ func spotSEOPage(siteURL string, store *SpotStore, spot Spot, cams []SpotCam) SE
 	}
 }
 
+// buoySEOPage is a buoy page's search and link-preview metadata.
+// Offline stations that linger for existing favorites are marked noindex.
+func buoySEOPage(siteURL, stationID, buoyName string, loc BuoyLocation, hasLoc, offline bool) SEOPage {
+	canonical := siteURL + "/forecast/" + url.PathEscape(stationID)
+	name := strings.TrimSpace(buoyName)
+	if name == "" {
+		name = "Buoy " + stationID
+	}
+	var heading, description string
+	if strings.Contains(strings.ToUpper(name), strings.ToUpper(stationID)) {
+		heading = name + " Wave & Wind Forecast"
+		description = fmt.Sprintf("Live NDBC %s wave height, swell period, direction, wind, and water temperature observations plus 16-day marine forecast.", name)
+	} else {
+		heading = fmt.Sprintf("%s (Buoy %s) Wave & Wind Forecast", name, stationID)
+		description = fmt.Sprintf("Live NDBC buoy %s (%s) wave height, swell period, direction, wind, and water temperature observations plus 16-day marine forecast.", stationID, name)
+	}
+	placeID := canonical + "#place"
+	place := map[string]interface{}{
+		"@type": "Place", "@id": placeID, "name": name,
+	}
+	if hasLoc {
+		place["geo"] = map[string]interface{}{
+			"@type": "GeoCoordinates", "latitude": loc.Latitude, "longitude": loc.Longitude,
+		}
+	}
+	crumbs := []interface{}{
+		map[string]interface{}{"@type": "ListItem", "position": 1, "name": "Map", "item": siteURL + "/map?buoy=" + url.QueryEscape(stationID)},
+		map[string]interface{}{"@type": "ListItem", "position": 2, "name": name, "item": canonical},
+	}
+	structuredData := map[string]interface{}{
+		"@context": "https://schema.org",
+		"@graph": []interface{}{
+			map[string]interface{}{
+				"@type": "WebPage", "@id": canonical + "#webpage", "url": canonical,
+				"name": heading, "description": description,
+				"mainEntity": map[string]interface{}{"@id": placeID},
+				"breadcrumb": map[string]interface{}{"@id": canonical + "#breadcrumb"},
+			},
+			place,
+			map[string]interface{}{
+				"@type": "BreadcrumbList", "@id": canonical + "#breadcrumb",
+				"itemListElement": crumbs,
+			},
+		},
+	}
+	return SEOPage{
+		Title: heading + " | OpenSwells", Description: description, Canonical: canonical,
+		OpenGraphTitle: heading, NoIndex: offline, StructuredData: structuredData,
+	}
+}
+
 type sitemapLocation struct {
 	Loc     string `xml:"loc"`
 	LastMod string `xml:"lastmod,omitempty"`
@@ -143,12 +194,15 @@ type SEOIndex struct {
 	robots    []byte
 	siteURL   string
 	staticDir string
-	names     []string            // child sitemaps, in index order
-	locs      map[string][]string // child sitemap -> page URLs
+	stations  *StationStore
+	names     []string            // static child sitemaps, in index order
+	locs      map[string][]string // static child sitemap -> page URLs
 
-	mu       sync.Mutex
-	builtFor string // the lastmod the documents were built with
-	docs     map[string][]byte
+	mu              sync.Mutex
+	builtFor        string // the lastmod the documents were built with
+	builtStationVer uint64 // station store version the documents were built with
+	builtStationCnt int    // active station count the documents were built with
+	docs            map[string][]byte
 }
 
 func xmlDocument(v interface{}) ([]byte, error) {
@@ -159,11 +213,11 @@ func xmlDocument(v interface{}) ([]byte, error) {
 	return append([]byte(xml.Header), body...), nil
 }
 
-func NewSEOIndex(siteURL string, store *SpotStore, regions *RegionTree, staticDir string) (*SEOIndex, error) {
+func NewSEOIndex(siteURL string, store *SpotStore, regions *RegionTree, stations *StationStore, staticDir string) (*SEOIndex, error) {
 	if store == nil {
 		return nil, fmt.Errorf("spot store is required")
 	}
-	index := &SEOIndex{siteURL: siteURL, staticDir: staticDir, locs: map[string][]string{}}
+	index := &SEOIndex{siteURL: siteURL, staticDir: staticDir, stations: stations, locs: map[string][]string{}}
 	index.robots = []byte("User-agent: OAI-SearchBot\nAllow: /\nDisallow: /api/\n\nUser-agent: *\nAllow: /\nDisallow: /api/\nSitemap: " + siteURL + "/sitemap.xml\n")
 
 	add := func(name string, locs []string) {
@@ -206,19 +260,34 @@ func (s *SEOIndex) lastMod() string {
 	return ""
 }
 
-// documents are the sitemap documents for the current run.
+// documents are the sitemap documents for the current run and active buoy list.
 func (s *SEOIndex) documents() (map[string][]byte, error) {
 	lastMod := s.lastMod()
+	activeBuoys, stationVer := s.stations.ActiveSnapshot()
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.docs != nil && s.builtFor == lastMod {
+	if s.docs != nil && s.builtFor == lastMod && s.builtStationVer == stationVer && s.builtStationCnt == len(activeBuoys) {
 		return s.docs, nil
 	}
-	docs := make(map[string][]byte, len(s.names)+1)
-	children := make([]sitemapLocation, 0, len(s.names))
-	for _, name := range s.names {
-		urls := make([]sitemapLocation, 0, len(s.locs[name]))
-		for _, loc := range s.locs[name] {
+	names := make([]string, 0, len(s.names)+1)
+	names = append(names, s.names...)
+	var buoyLocs []string
+	if len(activeBuoys) > 0 {
+		buoyLocs = make([]string, 0, len(activeBuoys))
+		for _, b := range activeBuoys {
+			buoyLocs = append(buoyLocs, s.siteURL+"/forecast/"+url.PathEscape(b.StationID))
+		}
+		names = append(names, "buoys.xml")
+	}
+	docs := make(map[string][]byte, len(names)+1)
+	children := make([]sitemapLocation, 0, len(names))
+	for _, name := range names {
+		src := s.locs[name]
+		if name == "buoys.xml" {
+			src = buoyLocs
+		}
+		urls := make([]sitemapLocation, 0, len(src))
+		for _, loc := range src {
 			urls = append(urls, sitemapLocation{Loc: loc, LastMod: lastMod})
 		}
 		doc, err := xmlDocument(sitemapURLSet{XMLNS: sitemapXMLNS, URLs: urls})
@@ -233,7 +302,7 @@ func (s *SEOIndex) documents() (map[string][]byte, error) {
 		return nil, err
 	}
 	docs["sitemap.xml"] = root
-	s.docs, s.builtFor = docs, lastMod
+	s.docs, s.builtFor, s.builtStationVer, s.builtStationCnt = docs, lastMod, stationVer, len(activeBuoys)
 	return docs, nil
 }
 

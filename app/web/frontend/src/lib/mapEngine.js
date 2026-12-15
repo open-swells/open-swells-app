@@ -1,3 +1,4 @@
+import { cachePending, FrameRequests, prefetchIndices } from "./mapPrefetch";
 import { createForecastBundles } from "./forecastBundle";
 import { initialMapView, mapSearch, parseMapUrl, storeView } from "./mapState";
 
@@ -23,6 +24,8 @@ export function createMapEngine(opts) {
     }
     if (shouldPause && isPlaying) {
       stopPlayback();
+    } else if (!isPlaying && !firstFrame) {
+      prefetchFrames(currentIndex, 'idle');
     }
   }
 
@@ -105,21 +108,20 @@ export function createMapEngine(opts) {
   // heatmap ramp in gfs_to_contours.py. Storm-scale ramp
   // (weather-map convention): calm blues through green/yellow into
   // red, near-black maroon, then purple for XXL swell (10 m+, the
-  // big-wave days). `ft` is the band floor as feet surfers read
-  // it, rounded, for the imperial legend.
+  // big-wave days).
   const SWELL_BANDS = [
-      { min: 0,   ft: 0,  color: '#a5d5f0' },
-      { min: 0.5, ft: 2,  color: '#64a8e8' },
-      { min: 1,   ft: 3,  color: '#3178d2' },
-      { min: 1.5, ft: 5,  color: '#15a3a3' },
-      { min: 2,   ft: 7,  color: '#2fb54e' },
-      { min: 2.5, ft: 8,  color: '#a3c520' },
-      { min: 3,   ft: 10, color: '#f2ce08' },
-      { min: 4,   ft: 13, color: '#f59a0b' },
-      { min: 5,   ft: 16, color: '#ea4b28' },
-      { min: 6,   ft: 20, color: '#b31212' },
-      { min: 8,   ft: 26, color: '#4a0a1e' },
-      { min: 10,  ft: 33, color: '#9b3fd9' },
+      { min: 0,   color: '#a5d5f0' },
+      { min: 0.5, color: '#64a8e8' },
+      { min: 1,   color: '#3178d2' },
+      { min: 1.5, color: '#15a3a3' },
+      { min: 2,   color: '#2fb54e' },
+      { min: 2.5, color: '#a3c520' },
+      { min: 3,   color: '#f2ce08' },
+      { min: 4,   color: '#f59a0b' },
+      { min: 5,   color: '#ea4b28' },
+      { min: 6,   color: '#b31212' },
+      { min: 8,   color: '#4a0a1e' },
+      { min: 10,  color: '#9b3fd9' },
   ];
 
   const fillColorExpression = ['step', ['get', 'contour_mean'], SWELL_BANDS[0].color];
@@ -127,34 +129,28 @@ export function createMapEngine(opts) {
       fillColorExpression.push(band.min, band.color);
   }
 
-  // A band's label in the viewer's units: "< 2", "2 – 3", "33+".
-  function bandLabel(i) {
-      const floor = b => (Units.metric ? b.min : b.ft);
-      const lo = floor(SWELL_BANDS[i]);
-      const next = SWELL_BANDS[i + 1];
-      if (i === 0) return `< ${floor(next)}`;
-      return next ? `${lo} – ${floor(next)}` : `${lo}+`;
-  }
-
-  // Legend rows, highest band on top. The swatches butt up against
-  // each other so the bands read as one continuous scale rather
-  // than separate keys. Rebuilt when the viewer switches units.
+  // Match HEATMAP_ANCHORS in gfs_to_contours.py: each band midpoint,
+  // with the open-ended last band anchored at 12 m.
+  const scaleMax = 12;
+  const percent = meters => `${meters / scaleMax * 100}%`;
   const legendBands = document.getElementById('legendBands');
   function renderLegend() {
+      const smooth = wantsHeatmap();
+      const stops = SWELL_BANDS.map(({ min, color }, i) => {
+          const next = SWELL_BANDS[i + 1];
+          if (smooth) return `${color} ${percent(next ? (min + next.min) / 2 : scaleMax)}`;
+          return `${color} ${percent(min)} ${percent(next?.min ?? scaleMax)}`;
+      });
+      legendBands.style.backgroundImage = `linear-gradient(to right, ${stops.join(', ')})`;
       legendBands.replaceChildren();
-      for (let i = SWELL_BANDS.length - 1; i >= 0; i--) {
-          const row = document.createElement('div');
-          row.className = 'legend-band';
-          const swatch = document.createElement('i');
-          swatch.style.backgroundColor = SWELL_BANDS[i].color;
-          const label = document.createElement('span');
-          label.className = 'mono';
-          label.textContent = bandLabel(i);
-          row.append(swatch, label);
-          legendBands.appendChild(row);
+      for (const meters of [0, 3, 6, 9, scaleMax]) {
+          const tick = document.createElement('span');
+          tick.style.left = percent(meters);
+          tick.textContent = String(Units.metric ? meters : Math.round(meters / 0.3048));
+          if (meters === scaleMax) tick.textContent += '+';
+          legendBands.appendChild(tick);
       }
   }
-  renderLegend();
   window.addEventListener('units:change', () => {
       renderLegend();
       const readout = document.getElementById('legendReadout');
@@ -823,27 +819,9 @@ export function createMapEngine(opts) {
   // longitude roll (rollHeatmapBlob keys off the *global* bounds
   // and would wrongly split these regional PNGs).
   const nwpsImageCache = new Map(); // url -> Promise<objectURL|null>
-  function loadNwpsFrame(url) {
-      if (nwpsImageCache.has(url)) {
-          const cached = nwpsImageCache.get(url);
-          nwpsImageCache.delete(url);
-          nwpsImageCache.set(url, cached); // refresh LRU position
-          return cached;
-      }
-      const promise = fetch(url)
-          .then(r => {
-              if (!r.ok) throw new Error(`${r.status} for ${url}`);
-              return r.blob();
-          })
-          .then(blob => URL.createObjectURL(blob))
-          .catch(() => null); // hour not covered: global shows through
-      nwpsImageCache.set(url, promise);
-      if (nwpsImageCache.size > FRAME_CACHE_MAX * Math.max(1, nwpsLayers.length)) {
-          const oldest = nwpsImageCache.keys().next().value;
-          nwpsImageCache.get(oldest).then(u => u && URL.revokeObjectURL(u));
-          nwpsImageCache.delete(oldest);
-      }
-      return promise;
+  function loadNwpsFrame(url, signal) {
+      return loadFrameBlob(url, signal, nwpsImageCache,
+          FRAME_CACHE_MAX * Math.max(1, nwpsLayers.length), blob => URL.createObjectURL(blob));
   }
 
   function maybeAddNwpsLayers() {
@@ -886,7 +864,7 @@ export function createMapEngine(opts) {
       for (const layer of nwpsLayers) {
           if (!map.getSource(layer.id)) continue;
           if (wantHeatmap && layer.hours.has(hours)) {
-              const url = await loadNwpsFrame(nwpsFrameUrl(layer, hours));
+              const url = await loadNwpsFrame(nwpsFrameUrl(layer, hours), requests.signal(hours));
               if (token !== updateToken) return;
               if (url) {
                   map.getSource(layer.id).updateImage({ url });
@@ -939,6 +917,7 @@ export function createMapEngine(opts) {
           }, 'contour-fills'); // below the (empty) contour fallback
       }
       heatmapReady = true;
+      renderLegend();
       if (wantsHeatmap()) {
           const contourSource = map.getSource('contours');
           if (contourSource) contourSource.setData(EMPTY_FC);
@@ -946,34 +925,38 @@ export function createMapEngine(opts) {
       updateMap(currentIndex);
   }
 
-  // Holds the prefetch window (PREFETCH_AHEAD + PREFETCH_BEHIND)
-  // plus some recently viewed hours, so stepping back and forth
-  // doesn't refetch. Entries are compressed blobs, decoded only
-  // when shown (see the note at PREFETCH_AHEAD).
+  // Keep compressed blobs for playback and reverse scrubbing.
   const FRAME_CACHE_MAX = 48;
+  const imageCache = new Map();
 
-  // Heatmap frames are fetched as blobs into an LRU of object URLs.
-  const imageCache = new Map(); // url -> Promise<objectURL|null>
+  function loadImageFrame(url, signal) {
+      return loadFrameBlob(url, signal, imageCache, FRAME_CACHE_MAX, rollHeatmapBlob);
+  }
 
-  function loadImageFrame(url) {
-      if (imageCache.has(url)) {
-          const cached = imageCache.get(url);
-          imageCache.delete(url);
-          imageCache.set(url, cached);
+  function loadFrameBlob(url, signal, cache, max, makeUrl) {
+      if (cache.has(url)) {
+          const cached = cache.get(url);
+          cache.delete(url);
+          cache.set(url, cached);
           return cached;
       }
-      const promise = fetch(url)
+      const promise = fetch(url, { signal })
           .then(r => {
               if (!r.ok) throw new Error(`${r.status} for ${url}`);
               return r.blob();
           })
-          .then(blob => rollHeatmapBlob(blob))
-          .catch(() => null); // missing hour: fall back to contours
-      imageCache.set(url, promise);
-      if (imageCache.size > FRAME_CACHE_MAX) {
-          const oldest = imageCache.keys().next().value;
-          imageCache.get(oldest).then(u => u && URL.revokeObjectURL(u));
-          imageCache.delete(oldest);
+          .then(makeUrl)
+          .then(objectUrl => {
+              if (!signal?.aborted) return objectUrl;
+              URL.revokeObjectURL(objectUrl);
+              return null;
+          })
+          .catch(() => null);
+      cachePending(cache, url, promise, signal);
+      if (cache.size > max) {
+          const oldest = cache.keys().next().value;
+          cache.get(oldest).then(u => u && URL.revokeObjectURL(u));
+          cache.delete(oldest);
       }
       return promise;
   }
@@ -989,10 +972,10 @@ export function createMapEngine(opts) {
   const DECODE_AHEAD = 1;
   const decodedFrames = new Map(); // frame url -> Promise<ImageBitmap|null>
 
-  function decodeFrame(frameUrl) {
+  function decodeFrame(frameUrl, signal) {
       let promise = decodedFrames.get(frameUrl);
       if (!promise) {
-          promise = loadImageFrame(frameUrl)
+          promise = loadImageFrame(frameUrl, signal)
               .then(objectUrl => (objectUrl ? fetch(objectUrl).then(r => r.blob()) : null))
               .then(blob => (blob && typeof createImageBitmap === 'function' ? createImageBitmap(blob) : null))
               .catch(() => null);
@@ -1023,10 +1006,12 @@ export function createMapEngine(opts) {
       }
       const keep = new Set();
       for (let d = 1; d <= Math.min(DECODE_AHEAD, forecastHours.length - 1); d++) {
-          keep.add(hourToHeatmapFilename(forecastHours[(index + d) % forecastHours.length]));
+          const hour = forecastHours[(index + d) % forecastHours.length];
+          const url = hourToHeatmapFilename(hour);
+          keep.add(url);
+          decodeFrame(url, requests.signal(hour));
       }
       trimDecodedFrames(keep);
-      for (const frameUrl of keep) decodeFrame(frameUrl);
   }
 
   // Copies bitmap into the source's texture in place. Relies on
@@ -1224,9 +1209,7 @@ export function createMapEngine(opts) {
   map.on('mousemove', (e) => {
       if (!legendReadout || !wantsHeatmap()) return;
       const best = nearestSwellPoint(e.lngLat); // ~2 deg search radius
-      legendReadout.textContent = best
-          ? `${Units.heightM(best.properties.h)} at cursor`
-          : '';
+      legendReadout.textContent = best ? Units.heightM(best.properties.h) : '';
   });
 
   map.on('mousemove', 'contour-fills', (e) => {
@@ -1235,8 +1218,8 @@ export function createMapEngine(opts) {
       const p = e.features[0].properties;
       const band = v => Units.heightM(v, { digits: Units.metric ? 1 : 0 });
       legendReadout.textContent = p.contour_max >= 20
-          ? `≥ ${band(p.contour_min)} at cursor`
-          : `${band(p.contour_min).replace(/ \S+$/, '')} – ${band(p.contour_max)} at cursor`;
+          ? `≥ ${band(p.contour_min)}`
+          : `${band(p.contour_min).replace(/ \S+$/, '')} – ${band(p.contour_max)}`;
   });
   map.on('mouseleave', 'contour-fills', () => {
       if (legendReadout && !wantsHeatmap()) legendReadout.textContent = '';
@@ -1347,6 +1330,7 @@ export function createMapEngine(opts) {
 
   const shadingButtons = document.querySelectorAll('[data-shading]');
   function syncShadingButtons() {
+      renderLegend();
       shadingButtons.forEach(btn => btn.setAttribute('aria-checked', String(btn.dataset.shading === swellRenderMode)));
   }
   syncShadingButtons();
@@ -1536,8 +1520,9 @@ export function createMapEngine(opts) {
       else url.searchParams.delete('model');
       history.replaceState(null, '', url.toString());
 
+      metadataLoaded = false;
       stopPlayback();
-      prefetchQueue = [];
+      resetPrefetch();
       trimDecodedFrames();
       hideHeatmapLayers();
       hideAllNwpsLayers();
@@ -1621,9 +1606,11 @@ export function createMapEngine(opts) {
   }
   buildTimelineTicks();
 
-  // Parsed frames are cached (LRU) and the next few hours prefetched,
-  // so scrubbing and playback don't wait on the network per frame.
-  const frameCache = new Map(); // key -> Promise<frame>
+  // Parsed contour geometry can take several MiB per hour. Keep it
+  // separate from hover grids, with a smaller cap on touch devices.
+  const contourCache = new Map();
+  const contourLimit = window.matchMedia('(pointer: coarse)').matches ? 4 : 8;
+  const frameCache = new Map();
 
   // An absent frame (null) or a failure resolves to fallback, so a
   // missing hour clears the layer instead of breaking playback. A
@@ -1631,10 +1618,9 @@ export function createMapEngine(opts) {
   // the frame is tried again, without playback and prefetch retrying
   // it on every tick.
   const FAILED_FRAME_RETRY_MS = 15000;
-  // Arrow grids get their own cache, so the hover readout's and
-  // contours' entries can't evict the prefetch window.
+  // Hover readouts should not evict the arrow prefetch window.
   const arrowGridCache = new Map();
-  function cachedFrame(key, load, fallback = EMPTY_FC, cache = frameCache, max = FRAME_CACHE_MAX) {
+  function cachedFrame(key, load, fallback = EMPTY_FC, cache = frameCache, max = FRAME_CACHE_MAX, signal) {
       if (cache.has(key)) {
           const cached = cache.get(key);
           cache.delete(key);
@@ -1644,12 +1630,13 @@ export function createMapEngine(opts) {
       const promise = Promise.resolve()
           .then(load)
           .then(frame => frame || fallback, () => {
+              if (signal?.aborted) return fallback;
               setTimeout(() => {
                   if (cache.get(key) === promise) cache.delete(key);
               }, FAILED_FRAME_RETRY_MS);
               return fallback;
           });
-      cache.set(key, promise);
+      cachePending(cache, key, promise, signal);
       if (cache.size > max) {
           cache.delete(cache.keys().next().value);
       }
@@ -1660,72 +1647,78 @@ export function createMapEngine(opts) {
   // int16 grid is what's prefetched and cached; point features are
   // built from it on demand (a few ms) and only the last few kept.
   const arrowFeatureCache = new Map();
-  function loadArrowGrid(hour) {
+  function loadArrowGrid(hour, signal) {
       return cachedFrame(modelCacheKey(`arrowgrid#${hour}`), async () => {
           const bundle = await openBundle('swell');
-          return bundle ? forecastBundles.grid(bundle, hour, ['h1', 'p1', 'd1']) : null;
-      }, null, arrowGridCache, FRAME_CACHE_MAX);
+          return bundle ? forecastBundles.grid(bundle, hour, ['h1', 'p1', 'd1'], signal) : null;
+      }, null, arrowGridCache, FRAME_CACHE_MAX, signal);
   }
 
-  function loadArrows(hour) {
+  function loadArrows(hour, signal) {
       return cachedFrame(modelCacheKey(`arrows#${hour}`), async () => {
-          const grid = await loadArrowGrid(hour);
+          const grid = await loadArrowGrid(hour, signal);
           if (!grid) return null;
           return forecastBundles.gridFeatures(grid, { h1: 'h', p1: 'p', d1: 'd' });
-      }, EMPTY_FC, arrowFeatureCache, 8);
+      }, EMPTY_FC, arrowFeatureCache, 8, signal);
   }
 
-  function loadContours(hour) {
+  function loadContours(hour, signal) {
       return cachedFrame(modelCacheKey(`contours#${hour}`), async () => {
           const bundle = await openBundle('contours');
-          return bundle ? forecastBundles.documentAt(bundle, hour) : null;
-      });
+          return bundle ? forecastBundles.documentAt(bundle, hour, signal) : null;
+      }, EMPTY_FC, contourCache, contourLimit, signal);
   }
 
-  // Prefetch a window around the playhead, nearest frames first:
-  // PREFETCH_AHEAD hours ahead (wrapping, like playback) and
-  // PREFETCH_BEHIND behind. Prefetched heatmap frames stay as the
-  // published WebP blobs (~0.3 MB each), not decoded images: the
-  // window is ~9 MB and the full cache (FRAME_CACHE_MAX) ~15 MB,
-  // where the whole run would be ~60 MB. Only the two image sources
-  // on the map hold decoded frames (2160x2042 RGBA, ~17 MB each,
-  // plus their GPU textures), whatever the window size. Each
-  // updateMap re-centers what's still queued; cached frames
-  // resolve immediately.
-  const PREFETCH_AHEAD = 24;
-  const PREFETCH_BEHIND = 6;
-  // Parsed contour GeoJSON is large: contour mode keeps it short.
-  const PREFETCH_AHEAD_CONTOURS = 6;
+  const requests = new FrameRequests();
   const PREFETCH_CONCURRENCY = 4;
   let prefetchQueue = [];
   let prefetchActive = 0;
+  let idleTimer;
+  let firstFrame = true;
+  let destroyed = false;
+
+  function resetPrefetch() {
+      updateToken++;
+      clearTimeout(idleTimer);
+      prefetchQueue = [];
+      requests.retain([]);
+      firstFrame = true;
+  }
 
   function prefetchHour(hour, withHeatmap) {
-      const loads = [loadArrowGrid(hour)];
+      const signal = requests.signal(hour);
+      const loads = [loadArrowGrid(hour, signal)];
       if (withHeatmap) {
-          loads.push(loadImageFrame(hourToHeatmapFilename(hour)));
+          loads.push(loadImageFrame(hourToHeatmapFilename(hour), signal));
           for (const layer of nwpsLayers) {
-              if (layer.hours.has(hour)) loads.push(loadNwpsFrame(nwpsFrameUrl(layer, hour)));
+              if (layer.hours.has(hour)) loads.push(loadNwpsFrame(nwpsFrameUrl(layer, hour), signal));
           }
       } else {
-          loads.push(loadContours(hour));
+          loads.push(loadContours(hour, signal));
       }
       return Promise.all(loads);
   }
 
-  function prefetchFrames(index) {
-      const n = forecastHours.length;
+  function planPrefetch(index, activity) {
+      clearTimeout(idleTimer);
+      prefetchQueue = [];
       const withHeatmap = wantsHeatmap();
-      const ahead = Math.min(withHeatmap ? PREFETCH_AHEAD : PREFETCH_AHEAD_CONTOURS, n - 1);
-      const behind = withHeatmap ? Math.min(PREFETCH_BEHIND, index) : 0;
-      const queue = [];
-      // Mostly ahead: one hour behind for every four ahead.
-      for (let d = 1; d <= ahead || Math.ceil(d / 4) <= behind; d++) {
-          if (d <= ahead) queue.push((index + d) % n);
-          if (d % 4 === 0 && d / 4 <= behind) queue.push(index - d / 4);
-      }
-      prefetchQueue = [...new Set(queue)].map(i => ({ hour: forecastHours[i], withHeatmap }));
+      const indices = mapActive && !modalPaused
+          ? prefetchIndices(index, forecastHours.length, activity,
+              navigator.connection?.saveData, withHeatmap, contourLimit)
+          : [];
+      const hours = indices.map(i => forecastHours[i]);
+      requests.retain([forecastHours[index], ...hours]);
+      return hours.map(hour => ({ hour, withHeatmap }));
+  }
+
+  function prefetchFrames(index, activity) {
+      if (destroyed || !metadataLoaded || !modelHasData) return;
+      prefetchQueue = planPrefetch(index, activity);
       pumpPrefetch();
+      if (activity === 'initial' || activity === 'scrub') {
+          idleTimer = setTimeout(() => prefetchFrames(index, 'idle'), 1500);
+      }
   }
 
   function pumpPrefetch() {
@@ -1741,13 +1734,13 @@ export function createMapEngine(opts) {
 
   let currentArrows = EMPTY_FC; // drives the hover readout
   let updateToken = 0;
-  async function updateMap(index) {
+  async function updateMap(index, scrub = false) {
       // Frame URLs carry the run (runUrl), so wait until it's known.
       // A frame-0 request made before then follows the timeline to
       // wherever fetchMetadata opened it (the present).
       const early = !metadataLoaded;
       await metadataReady;
-      if (!modelHasData) return;
+      if (destroyed || !modelHasData) return;
       if (early && index === 0) index = currentIndex;
       index = Math.min(index, forecastHours.length - 1);
       currentIndex = index;
@@ -1756,20 +1749,29 @@ export function createMapEngine(opts) {
       if (!isPlaying) scheduleUrlSync();
 
       const token = ++updateToken;
+      const activity = () => {
+          if (isPlaying) return 'play';
+          if (scrub) return 'scrub';
+          return firstFrame ? 'initial' : 'idle';
+      };
+      // Stop obsolete work immediately. Start new speculative requests
+      // only once the current frame has loaded.
+      planPrefetch(index, activity());
+      const signal = requests.signal(hours);
       const wantHeatmap = wantsHeatmap();
       let heatShown = null;
       const heatFrame = hourToHeatmapFilename(hours);
       let [heatUrl, heatBitmap, arrows, arrowGrid] = await Promise.all([
-          wantHeatmap ? loadImageFrame(heatFrame) : null,
+          wantHeatmap ? loadImageFrame(heatFrame, signal) : null,
           // Already decoded during playback; decoded here otherwise.
           wantHeatmap ? takeDecodedFrame(heatFrame) : null,
-          loadArrows(hours),
-          loadArrowGrid(hours),
+          loadArrows(hours, signal),
+          loadArrowGrid(hours, signal),
       ]);
       // Contours are the fallback when an hour has no heatmap.
       let contours = null;
-      if (!wantHeatmap || !heatUrl) {
-          contours = await loadContours(hours);
+      if (token === updateToken && (!wantHeatmap || !heatUrl)) {
+          contours = await loadContours(hours, signal);
       }
       if (token !== updateToken || !swellLayersReady || !heatUrl) {
           if (heatBitmap) heatBitmap.close();
@@ -1800,7 +1802,8 @@ export function createMapEngine(opts) {
           await updateNwpsFrames(hours, token, wantHeatmap);
           if (token !== updateToken) return;
       }
-      prefetchFrames(index);
+      prefetchFrames(index, activity());
+      firstFrame = false;
       decodeAhead(index);
       await heatShown;
   }
@@ -1842,6 +1845,7 @@ export function createMapEngine(opts) {
       if (!isPlaying) return;
       playbackToken++;
       isPlaying = false;
+      prefetchFrames(currentIndex, 'idle');
       trimDecodedFrames();
       syncPlayButton();
       viewTouched = true;
@@ -1906,15 +1910,13 @@ export function createMapEngine(opts) {
   const PAUSE_ICON = '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6V4zm8 0h4v16h-4V4z"/></svg>';
 
   playButton.addEventListener('click', () => {
-      isPlaying = !isPlaying;
+      if (destroyed || !metadataLoaded || !modelHasData) return;
+      if (isPlaying) return stopPlayback();
+      isPlaying = true;
       syncPlayButton();
-
-      if (isPlaying) {
-          runPlayback();
-      } else {
-          playbackToken++;
-          trimDecodedFrames();
-      }
+      prefetchFrames(currentIndex, 'play');
+      decodeAhead(currentIndex);
+      runPlayback();
   });
 
   // Space plays and pauses from anywhere that isn't a control of
@@ -1941,8 +1943,8 @@ export function createMapEngine(opts) {
   timeSlider.addEventListener('input', (event) => {
       const index = parseInt(event.target.value, 10);
       viewTouched = true;
-      updateMap(index);
       stopPlayback();
+      updateMap(index, true);
   });
 
   // Timeline scrubbing. The playhead is placed by forecast hour,
@@ -1977,7 +1979,7 @@ export function createMapEngine(opts) {
       timeSlider.value = index;
       currentIndex = index;
       updateTimeDisplay(forecastHours[index]); // move the playhead now
-      updateMap(index);
+      updateMap(index, true);
   }
 
   timelineTrack.addEventListener('pointerdown', (event) => {
@@ -2537,9 +2539,15 @@ export function createMapEngine(opts) {
     focusMatch,
     shareUrl,
     destroy() {
-      clearTimeout(urlSyncTimer);
       favObserver.disconnect();
+      destroyed = true;
       stopPlayback();
+      clearTimeout(urlSyncTimer);
+      resetPrefetch();
+      for (const cache of [imageCache, nwpsImageCache]) {
+        for (const promise of cache.values()) promise.then(url => url && URL.revokeObjectURL(url));
+        cache.clear();
+      }
       map.remove();
     },
   };

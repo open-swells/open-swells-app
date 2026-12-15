@@ -104,6 +104,7 @@ type LandingPageData struct {
 }
 
 type BuoyPageData struct {
+	SEO              SEOPage
 	ForecastData     ForecastData
 	SwellReport      SwellReport
 	WindReport       WindReport
@@ -1492,7 +1493,7 @@ func run() {
 	if landStore, err = LoadLandStore(landPath); err != nil {
 		log.Printf("warning: share cards will have no land: %v", err)
 	}
-	seoIndex, err := NewSEOIndex(siteURL, spotStore, regionTree, forecastDir)
+	seoIndex, err := NewSEOIndex(siteURL, spotStore, regionTree, stationStore, forecastDir)
 	if err != nil {
 		log.Fatalf("failed to build SEO index: %v", err)
 	}
@@ -1622,12 +1623,27 @@ func run() {
 	router.GET("/api/beach/:zoneId", publicCORS(), surfZoneStore.handleZone)
 	router.GET("/api/spots", publicCORS(), spotStore.handleList)
 	router.GET("/api/spots/:slug", publicCORS(), expensiveConcurrency, spotAPISnapshotHandler(forecastDir, siteURL))
-	router.GET("/api/detail/spot/:slug", expensiveConcurrency, spotDetailHandler(forecastDir, surfZoneStore, siteURL))
+	router.GET("/api/forecast", publicCORS(), expensiveLimiter.middleware(clientIPKey), expensiveConcurrency, coordinateForecastHandler(forecastDir, siteURL))
+	router.GET("/api/detail/spot/:slug", publicCORS(), expensiveConcurrency, spotDetailHandler(forecastDir, surfZoneStore, siteURL))
 	router.GET("/api/spots/:slug/cams", spotCamsHandler())
 	router.GET("/api/detail/buoy/:stationId", expensiveLimiter.middleware(clientIPKey), expensiveConcurrency, buoyDetailHandler(cache, siteURL))
 	// JSON for the mobile app's map cards (see mobile_api.go).
 	router.GET("/api/spot-report/:spotID", expensiveConcurrency, spotSummaryHandler(forecastDir))
 	router.GET("/api/buoy-report/:stationId", expensiveLimiter.middleware(clientIPKey), expensiveConcurrency, buoySummaryHandler())
+
+	// Public v1 API: clean, versioned endpoints with reports and forecasts
+	// decoupled for spots and buoys. Legacy /api/* routes above remain intact.
+	v1 := router.Group("/api/v1", publicCORS())
+	v1.GET("/models", modelsHandler(forecastDir))
+	v1.GET("/forecast", expensiveLimiter.middleware(clientIPKey), expensiveConcurrency, coordinateForecastHandler(forecastDir, siteURL))
+	v1.GET("/spots", spotStore.handleList)
+	v1.GET("/spots/:slug/report", expensiveConcurrency, v1SpotReportHandler(forecastDir, siteURL))
+	v1.GET("/spots/:slug/forecast", expensiveLimiter.middleware(clientIPKey), expensiveConcurrency, v1SpotForecastHandler(forecastDir, surfZoneStore, siteURL))
+	v1.GET("/buoys", stationStore.handleList)
+	v1.GET("/buoys/:stationId/report", expensiveLimiter.middleware(clientIPKey), expensiveConcurrency, v1BuoyReportHandler(siteURL))
+	v1.GET("/buoys/:stationId/forecast", expensiveLimiter.middleware(clientIPKey), expensiveConcurrency, v1BuoyForecastHandler(cache, forecastDir, siteURL))
+	v1.GET("/beaches", surfZoneStore.handleList)
+	v1.GET("/beaches/:zoneId", surfZoneStore.handleZone)
 	router.GET("/embed/spot/:slug", expensiveConcurrency, embedSpotHandler(tmpl, forecastDir, siteURL))
 	router.GET(developersPagePath, developersPageHandler(tmpl, siteURL))
 	router.GET("/surf-spots/:slug", expensiveConcurrency, spotPageHandler(tmpl, forecastDir, surfZoneStore, siteURL))
@@ -1755,18 +1771,22 @@ func run() {
 			forecastdata = ForecastData{}
 		}
 
+		buoyName := stationStore.DisplayName(stationId)
+		location, hasLoc := stationStore.Location(stationId)
+		_, offline := stationStore.OfflineSince(stationId)
 		returndata := BuoyPageData{
+			SEO:              buoySEOPage(siteURL, stationId, buoyName, location, hasLoc, offline),
 			ForecastData:     forecastdata,
 			SwellReport:      swellreport,
 			WindReport:       windreport,
-			BuoyName:         stationStore.DisplayName(stationId),
+			BuoyName:         buoyName,
 			HasSwellError:    swellErr != nil,
 			HasWindError:     windErr != nil,
 			HasForecastError: forecastErr != nil,
 			ForecastSummary:  generateForecastSummary(forecastdata, time.UTC),
 			ShareURL:         siteURL + "/forecast/" + url.PathEscape(stationId),
 		}
-		if location, ok := stationStore.Location(stationId); ok {
+		if hasLoc {
 			returndata.Latitude = location.Latitude
 			returndata.Longitude = location.Longitude
 		}
