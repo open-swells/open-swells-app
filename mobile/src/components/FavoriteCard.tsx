@@ -62,7 +62,7 @@ export function FavoriteCard({ item, status }: { item: SpotSummary | BuoySummary
     <Pressable
       accessible={false}
       onPress={() => openForecast({ kind: item.kind, id: item.id, name: item.name })}
-      style={({ pressed }) => [styles.card, pressed && { borderColor: colors.lineStrong }]}>
+      style={({ pressed }) => [styles.card, pressed && { backgroundColor: colors.raised }]}>
       <View style={styles.head}>
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={styles.name} numberOfLines={2}>
@@ -82,14 +82,14 @@ export function FavoriteCard({ item, status }: { item: SpotSummary | BuoySummary
           <Pressable
             onPress={showOnMap}
             hitSlop={3}
-            style={styles.action}
+            style={({ pressed }) => [styles.action, pressed && styles.actionPressed]}
             accessibilityLabel={`Show ${item.name} on map`}>
-            <Icon name="map" size={16} color={colors.text1} />
+            <Icon name="map" size={16} color={colors.btnIcon} />
           </Pressable>
           <Pressable
             onPress={() => favorites.toggle(item.kind, item.id, { confirmRemove: item.name })}
             hitSlop={3}
-            style={[styles.action, styles.actionOn]}
+            style={({ pressed }) => [styles.action, pressed && styles.actionPressed]}
             accessibilityLabel={`Remove ${item.name} from favorites`}>
             <Icon name="starFill" size={16} color={colors.positive} />
           </Pressable>
@@ -176,9 +176,7 @@ const styles = StyleSheet.create({
   card: {
     padding: 14,
     backgroundColor: colors.panel,
-    borderWidth: 1,
-    borderColor: colors.line,
-    borderRadius: radius,
+    borderRadius: radius.float,
   },
   head: { flexDirection: 'row', gap: 10 },
   name: { color: '#fff', fontSize: 16, fontWeight: '600', lineHeight: 21 },
@@ -191,10 +189,8 @@ const styles = StyleSheet.create({
     height: 44,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.raised,
-    borderWidth: 1,
-    borderColor: colors.lineStrong,
-    borderRadius: radius,
+    backgroundColor: colors.btn,
+    borderRadius: radius.control,
   },
   link: {
     flexDirection: 'row',
@@ -207,7 +203,7 @@ const styles = StyleSheet.create({
     marginBottom: -10,
   },
   linkText: { fontSize: 14, fontWeight: '500', color: colors.accentSoft },
-  actionOn: { borderColor: '#47725a', backgroundColor: '#192a22' },
+  actionPressed: { backgroundColor: colors.btnHover },
   report: { flexDirection: 'row', gap: 18, marginTop: 14, alignItems: 'flex-start' },
   stats: { flex: 1, gap: 8 },
   outlook: { marginTop: 14, gap: 6 },

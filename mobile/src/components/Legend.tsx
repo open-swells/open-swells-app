@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ago, useNow } from '@/lib/format';
-import { colors, fonts, mapColors, radius, SWELL_BANDS } from '@/lib/theme';
+import { colors, floatShadow, fonts, mapColors, radius, SWELL_BANDS } from '@/lib/theme';
 import { useUnits } from '@/lib/units';
 
 const layers = [
@@ -68,16 +68,18 @@ const styles = StyleSheet.create({
     width: 244,
     maxWidth: '100%',
     padding: 14,
-    backgroundColor: colors.panel,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: colors.lineStrong,
-    borderRadius: radius,
+    borderColor: colors.edge,
+    borderRadius: radius.float,
+    ...floatShadow,
   },
   head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 10 },
   title: { fontSize: 14, fontWeight: '600', color: colors.text },
   scale: {
     height: 12,
     marginBottom: 5,
+    borderRadius: radius.inner,
     experimental_backgroundImage: `linear-gradient(to right, ${stops.join(', ')})`,
   },
   label: { fontSize: 11, color: colors.text2, fontFamily: fonts.mono },

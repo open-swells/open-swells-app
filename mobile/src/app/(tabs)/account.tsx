@@ -8,7 +8,7 @@ import { SignInButton } from '@/components/SignInButton';
 import { signInConfigured, useAuth } from '@/lib/auth';
 import { API_URL } from '@/lib/config';
 import { useFavorites } from '@/lib/favorites';
-import { colors, fonts, radius } from '@/lib/theme';
+import { colors, radius } from '@/lib/theme';
 import { useUnits, type UnitSystem } from '@/lib/units';
 
 export default function AccountScreen() {
@@ -150,9 +150,8 @@ const styles = StyleSheet.create({
   section: {
     padding: 14,
     backgroundColor: colors.panel,
-    borderWidth: 1,
-    borderColor: colors.line,
-    borderRadius: radius,
+    borderRadius: radius.float,
+    overflow: 'hidden',
   },
   sectionTitle: { color: '#fff', fontSize: 15, fontWeight: '600' },
   profile: { flexDirection: 'row', alignItems: 'center', gap: 12 },
@@ -175,14 +174,13 @@ const styles = StyleSheet.create({
   unitsRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   segmented: {
     flexDirection: 'row',
-    borderWidth: 1,
-    borderColor: colors.lineStrong,
-    borderRadius: radius,
+    backgroundColor: colors.track,
+    borderRadius: radius.control,
     padding: 2,
     gap: 2,
   },
-  segment: { paddingHorizontal: 10, height: 42, justifyContent: 'center', borderRadius: 1 },
-  segmentOn: { backgroundColor: colors.accent },
-  segmentText: { color: colors.text2, fontSize: 12, fontFamily: fonts.mono },
+  segment: { paddingHorizontal: 10, height: 42, justifyContent: 'center', borderRadius: radius.inner },
+  segmentOn: { backgroundColor: colors.segActive },
+  segmentText: { color: colors.text2, fontSize: 13, fontWeight: '500' },
   footer: { color: colors.text3, fontSize: 11, lineHeight: 17, textAlign: 'center', marginTop: 24 },
 });

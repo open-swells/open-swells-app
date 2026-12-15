@@ -21,6 +21,9 @@ import { colors, radius } from '@/lib/theme';
 type Filter = FavoriteFilter;
 type Summary = FavoritesSummaryPayload;
 
+// The chosen filter takes its kind's hue, as on the web.
+const FILTER_COLORS: Record<Filter, string> = { all: '#fff', spot: '#ffc38f', buoy: colors.accentSoft };
+
 // The summary is rate limited (SUMMARY_RATE_LIMIT_RPM): refetch on focus
 // only when the set changed or the data is getting old.
 const STALE_MS = 3 * 60 * 1000;
@@ -113,9 +116,9 @@ export default function FavoritesScreen() {
         {user || local ? (
           <Pressable
             onPress={() => setAdding(true)}
-            style={({ pressed }) => [styles.add, pressed && { backgroundColor: colors.hover }]}
+            style={({ pressed }) => [styles.add, pressed && { backgroundColor: colors.btnHover }]}
             accessibilityLabel="Add a location">
-            <Icon name="add" size={16} color={colors.text} />
+            <Icon name="add" size={16} color={colors.btnIcon} />
             <Text style={styles.addText}>Add</Text>
           </Pressable>
         ) : null}
@@ -138,9 +141,9 @@ export default function FavoritesScreen() {
                 <Icon name="star" size={30} color={colors.kindBeach} />
                 <Text style={styles.emptyTitle}>Save your first spot</Text>
                 <Text style={styles.emptyText}>Star a spot or buoy on the map to find its forecast here.</Text>
-                <Pressable style={styles.find} onPress={() => setAdding(true)}>
+                <Pressable style={({ pressed }) => [styles.find, pressed && { backgroundColor: colors.btnPrimaryHover }]} onPress={() => setAdding(true)}>
                   <Icon name="search" size={16} color="#fff" />
-                  <Text style={styles.addText}>Find a location</Text>
+                  <Text style={[styles.addText, { color: '#fff' }]}>Find a location</Text>
                 </Pressable>
               </View>
             )
@@ -148,7 +151,7 @@ export default function FavoritesScreen() {
           initialNumToRender={4}
           maxToRenderPerBatch={4}
           windowSize={3}
-          ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
+          ItemSeparatorComponent={() => <View style={{ height: 8 }} />}
           renderItem={({ item }) => <DeviceFavorite place={item} />}
         />
       ) : !user ? (
@@ -169,7 +172,7 @@ export default function FavoritesScreen() {
           keyExtractor={(r) => `${r.kind}:${r.id}`}
           renderItem={({ item }) => <FavoriteCard item={item} />}
           contentContainerStyle={styles.list}
-          ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
+          ItemSeparatorComponent={() => <View style={{ height: 8 }} />}
           refreshControl={
             <RefreshControl refreshing={loading && !!summary} onRefresh={() => load(true)} tintColor={colors.text2} />
           }
@@ -189,7 +192,7 @@ export default function FavoritesScreen() {
                       onPress={() => setFilter(key)}
                       style={[styles.chip, filter === key && styles.chipOn]}
                       accessibilityState={{ selected: filter === key }}>
-                      <Text style={[styles.chipText, filter === key && { color: '#fff' }]}>{label}</Text>
+                      <Text style={[styles.chipText, filter === key && { color: FILTER_COLORS[key] }]}>{label}</Text>
                     </Pressable>
                   ))}
                 </View>
@@ -246,30 +249,34 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     paddingHorizontal: 12,
-    backgroundColor: colors.raised,
-    borderWidth: 1,
-    borderColor: colors.lineStrong,
-    borderRadius: radius,
+    backgroundColor: colors.btn,
+    borderRadius: radius.control,
   },
-  addText: { color: colors.text, fontSize: 13, fontWeight: '500' },
+  addText: { color: colors.btnText, fontSize: 13, fontWeight: '500' },
   list: { padding: 12, paddingBottom: 32 },
-  filters: { flexDirection: 'row', gap: 6, marginBottom: 12 },
-  chip: {
-    minHeight: 42,
-    paddingHorizontal: 11,
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: colors.line,
-    backgroundColor: colors.panel,
-    borderRadius: radius,
+  filters: {
+    flexDirection: 'row',
+    gap: 2,
+    padding: 2,
+    marginBottom: 12,
+    backgroundColor: colors.track,
+    borderRadius: radius.control,
   },
-  chipOn: { borderColor: colors.accentBright, backgroundColor: colors.raised },
+  chip: {
+    flex: 1,
+    minHeight: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radius.inner,
+  },
+  chipOn: { backgroundColor: colors.segActive },
   chipText: { color: colors.text2, fontSize: 12, fontWeight: '500' },
   error: {
     color: '#fff',
     backgroundColor: '#3a2024',
     borderWidth: 1,
     borderColor: colors.negative,
+    borderRadius: radius.control,
     padding: 10,
     fontSize: 12,
     marginBottom: 12,
@@ -279,19 +286,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 8,
     alignItems: 'center',
-    backgroundColor: colors.accent,
+    backgroundColor: colors.btnPrimary,
     paddingHorizontal: 16,
     minHeight: 44,
-    borderRadius: radius,
+    borderRadius: radius.control,
   },
   signedOut: { alignItems: 'center', paddingHorizontal: 28, paddingTop: 72 },
   empty: {
     alignItems: 'center',
     paddingVertical: 56,
     paddingHorizontal: 20,
-    borderWidth: 1,
-    borderColor: colors.line,
     backgroundColor: colors.panel,
+    borderRadius: radius.float,
   },
   emptyTitle: { color: '#fff', fontSize: 18, fontWeight: '600', marginTop: 12 },
   emptyText: { color: colors.text2, fontSize: 14, lineHeight: 21, textAlign: 'center', marginTop: 6 },

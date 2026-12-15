@@ -3,7 +3,7 @@ import { PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { clockFormatter, dayFormatter, tickFormatter, useNow } from '@/lib/format';
 import { nearestHourIndex, type ForecastRun } from '@/lib/forecastRun';
-import { colors, fonts, radius } from '@/lib/theme';
+import { colors, floatShadow, fonts, radius } from '@/lib/theme';
 
 import { Icon } from './Icon';
 
@@ -102,14 +102,14 @@ export function Timeline({ run, index, onIndex, playing, onTogglePlay }: Props) 
       <View style={styles.controls}>
         <Pressable
           onPress={onTogglePlay}
-          style={styles.play}
+          style={({ pressed }) => [styles.play, pressed && { backgroundColor: colors.btnPrimaryHover }]}
           accessibilityRole="button"
           accessibilityLabel={playing ? 'Pause forecast' : 'Play forecast'}
           disabled={!run}>
           <Icon name={playing ? 'pause' : 'play'} size={17} color="#fff" />
         </Pressable>
         <Pressable
-          style={styles.step}
+          style={({ pressed }) => [styles.step, pressed && { backgroundColor: colors.hoverTint }]}
           accessibilityLabel="Previous forecast time"
           accessibilityRole="button"
           disabled={!run || index === 0}
@@ -123,7 +123,7 @@ export function Timeline({ run, index, onIndex, playing, onTogglePlay }: Props) 
           <Text style={styles.clock}>{valid ? clockFormatter.format(valid) : '—'}</Text>
         </View>
         <Pressable
-          style={styles.step}
+          style={({ pressed }) => [styles.step, pressed && { backgroundColor: colors.hoverTint }]}
           accessibilityLabel="Next forecast time"
           accessibilityRole="button"
           disabled={!run || hour === lastHour}
@@ -131,7 +131,7 @@ export function Timeline({ run, index, onIndex, playing, onTogglePlay }: Props) 
           <Icon name="chevronRight" size={15} color={hour === lastHour ? colors.lineStrong : colors.text} />
         </Pressable>
         <Pressable
-          style={styles.reset}
+          style={({ pressed }) => [styles.reset, pressed && { backgroundColor: colors.segActive }]}
           disabled={!run}
           accessibilityRole="button"
           accessibilityLabel="Return to current time"
@@ -185,8 +185,9 @@ const styles = StyleSheet.create({
     padding: 8,
     backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: colors.surfaceBorder,
-    borderRadius: radius,
+    borderColor: colors.edge,
+    borderRadius: radius.float,
+    ...floatShadow,
   },
   controls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   play: {
@@ -194,19 +195,19 @@ const styles = StyleSheet.create({
     height: 44,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: radius,
-    backgroundColor: colors.accent,
+    borderRadius: radius.control,
+    backgroundColor: colors.btnPrimary,
   },
-  step: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  step: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: radius.control },
   reset: {
     minWidth: 52,
     height: 44,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: radius,
-    backgroundColor: colors.hover,
+    borderRadius: radius.control,
+    backgroundColor: colors.hoverTint,
   },
-  resetText: { color: colors.accentSoft, fontWeight: '600', fontSize: 14 },
+  resetText: { color: colors.btnText, fontWeight: '500', fontSize: 14 },
   time: { flex: 1, alignItems: 'center' },
   day: { color: '#fff', fontSize: 14, fontWeight: '600' },
   clock: { color: colors.text2, fontSize: 12, fontFamily: fonts.mono, marginTop: 2 },

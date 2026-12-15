@@ -227,7 +227,7 @@ export default function ForecastScreen() {
         <View style={styles.loading}>
           <ActivityIndicator color={colors.text2} />
           <Text style={styles.loadingText}>Loading forecast…</Text>
-          <Pressable style={styles.button} onPress={() => router.back()}>
+          <Pressable style={({ pressed }) => [styles.button, pressed && { backgroundColor: colors.btnHover }]} onPress={() => router.back()}>
             <Text style={styles.buttonText}>Cancel</Text>
           </Pressable>
         </View>
@@ -237,11 +237,11 @@ export default function ForecastScreen() {
           <Text style={styles.failTitle}>{params.name ?? 'Forecast'}</Text>
           <Text style={styles.loadingText}>{failed}</Text>
           <View style={styles.failActions}>
-            <Pressable style={styles.button} onPress={() => webview.current?.reload()}>
-              <Icon name="refresh" size={14} color={colors.text} />
+            <Pressable style={({ pressed }) => [styles.button, pressed && { backgroundColor: colors.btnHover }]} onPress={() => webview.current?.reload()}>
+              <Icon name="refresh" size={14} color={colors.btnIcon} />
               <Text style={styles.buttonText}>Retry</Text>
             </Pressable>
-            <Pressable style={styles.button} onPress={() => router.back()}>
+            <Pressable style={({ pressed }) => [styles.button, pressed && { backgroundColor: colors.btnHover }]} onPress={() => router.back()}>
               <Text style={styles.buttonText}>Close</Text>
             </Pressable>
           </View>
@@ -271,10 +271,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     paddingHorizontal: 14,
-    backgroundColor: colors.raised,
-    borderWidth: 1,
-    borderColor: colors.lineStrong,
-    borderRadius: radius,
+    backgroundColor: colors.btn,
+    borderRadius: radius.control,
   },
-  buttonText: { color: colors.text, fontSize: 13 },
+  buttonText: { color: colors.btnText, fontSize: 13, fontWeight: '500' },
 });

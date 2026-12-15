@@ -147,10 +147,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
     paddingHorizontal: 12,
-    backgroundColor: colors.panel,
+    backgroundColor: colors.btn,
     borderWidth: 1,
     borderColor: colors.accentBright,
-    borderRadius: radius,
+    borderRadius: radius.control,
   },
   // 16px keeps iOS from zooming, as on the web.
   textInput: { flex: 1, color: '#fff', fontSize: 16, paddingVertical: 0 },
@@ -159,9 +159,8 @@ const styles = StyleSheet.create({
   list: { marginTop: 8, marginHorizontal: 12 },
   listContent: {
     backgroundColor: colors.panel,
-    borderWidth: 1,
-    borderColor: colors.line,
-    borderRadius: radius,
+    borderRadius: radius.float,
+    overflow: 'hidden',
   },
   row: {
     flexDirection: 'row',

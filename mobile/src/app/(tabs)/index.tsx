@@ -15,7 +15,7 @@ import { useFavorites } from '@/lib/favorites';
 import { heatmapFrameURL, nearestHourIndex, nwpsFrameURL, useForecastRun } from '@/lib/forecastRun';
 import { frameCacheFor } from '@/lib/frameCache';
 import { useNow } from '@/lib/format';
-import { colors, radius } from '@/lib/theme';
+import { colors, floatShadow, radius } from '@/lib/theme';
 
 // The map tab: the web map's swell heatmap with its 16-day timeline, surf
 // spots, buoys and NWS beach forecasts. Tapping a place opens a card; its
@@ -221,7 +221,7 @@ export default function MapScreen() {
       <SafeAreaView style={StyleSheet.absoluteFill} edges={['top', 'bottom']} pointerEvents="box-none">
         <View style={styles.top} pointerEvents="box-none">
           <Pressable
-            style={({ pressed }) => [styles.search, pressed && { borderColor: colors.accentBright }]}
+            style={({ pressed }) => [styles.search, pressed && { backgroundColor: colors.surfaceHover }]}
             onPress={() => {
               setLegendOpen(false);
               setSearchOpen(true);
@@ -233,7 +233,7 @@ export default function MapScreen() {
             </Text>
           </Pressable>
           <Pressable
-            style={({ pressed }) => [styles.iconButton, (pressed || legendOpen) && { backgroundColor: colors.hover }]}
+            style={({ pressed }) => [styles.iconButton, (pressed || legendOpen) && { backgroundColor: colors.surfaceHover }]}
             onPress={() => {
               setSelected(null);
               setLegendOpen((v) => !v);
@@ -310,8 +310,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: colors.surfaceBorder,
-    borderRadius: radius,
+    borderColor: colors.edge,
+    borderRadius: radius.float,
+    ...floatShadow,
   },
   searchText: { flexShrink: 1, color: colors.text2, fontSize: 15 },
   layersText: { color: colors.text, fontSize: 14, fontWeight: '500' },
@@ -324,8 +325,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: colors.surfaceBorder,
-    borderRadius: radius,
+    borderColor: colors.edge,
+    borderRadius: radius.float,
+    ...floatShadow,
   },
   legend: { alignItems: 'flex-end', paddingHorizontal: 12, marginTop: 8 },
   status: {
@@ -335,7 +337,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#3a2024',
     borderWidth: 1,
     borderColor: colors.negative,
-    borderRadius: radius,
+    borderRadius: radius.float,
   },
   statusText: { color: '#fff', fontSize: 12 },
   // In flow (not absolute) so it sits inside the safe area, above the tabs.

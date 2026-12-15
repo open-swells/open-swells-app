@@ -10,8 +10,22 @@ export const colors = {
   line: '#2f3137',
   lineStrong: '#43454c',
   // Map chrome: near-opaque so it lifts off light and dark basemaps.
-  surface: 'rgba(22, 23, 27, 0.94)',
-  surfaceBorder: 'rgba(255, 255, 255, 0.11)',
+  surface: 'rgba(26, 26, 29, 0.94)',
+  surfaceHover: 'rgba(38, 38, 42, 0.96)',
+
+  // Controls are flat and defined by fill alone: no border, no bevel.
+  // `edge` is the one hairline, kept for floating chrome only.
+  btn: '#222225',
+  btnHover: '#2c2c30',
+  btnText: '#e3e3e5',
+  btnIcon: '#8e8e93',
+  btnPrimary: '#2557d6',
+  btnPrimaryHover: '#2f63e6',
+  edge: 'rgba(255, 255, 255, 0.05)',
+  // A switcher's track, and its chosen segment a step lighter.
+  track: 'rgba(255, 255, 255, 0.05)',
+  segActive: 'rgba(255, 255, 255, 0.09)',
+  hoverTint: 'rgba(255, 255, 255, 0.06)',
 
   text: '#edeef1',
   text1: '#d5d7dc',
@@ -45,8 +59,21 @@ export function conditionColor(condition?: string | null): string {
   return (condition && conditionColors[condition.toLowerCase()]) || colors.text2;
 }
 
-// The web UI is square-cut: one tiny radius everywhere.
-export const radius = 2;
+// Corner radii, as --radius-* on the web.
+export const radius = {
+  control: 4, // buttons, inputs, switcher tracks
+  inner: 3, // a segment or card inside a control or panel
+  float: 6, // panels and floating chrome
+} as const;
+
+// Lifts floating chrome off the map (.map-surface).
+export const floatShadow = {
+  shadowColor: '#000',
+  shadowOpacity: 0.35,
+  shadowRadius: 12,
+  shadowOffset: { width: 0, height: 8 },
+  elevation: 8,
+} as const;
 
 export const fonts = {
   // System fonts stand in for Inter / JetBrains Mono.
