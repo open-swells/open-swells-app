@@ -147,8 +147,11 @@
         th.num, td.num { text-align: right; font-family: var(--font-mono); font-size: 12px; white-space: nowrap; }
         td { padding: 8px 12px; border-bottom: 1px solid var(--line); color: var(--text-1); }
         tr:last-child td { border-bottom: 0; }
-        tr.highlight td { background: color-mix(in srgb, var(--accent) 14%, transparent); color: #fff; }
-        td.dim { color: var(--text-2); }
+        tr.highlight td, th.highlight, td.highlight { background: color-mix(in srgb, var(--accent) 14%, transparent); color: #fff; }
+        th.model-col { text-align: right; white-space: nowrap; vertical-align: bottom; }
+        th.model-col .th-sub { display: block; font-size: 11px; font-weight: 400; color: var(--text-3); margin-top: 1px; }
+        th.highlight .th-sub { color: var(--accent-soft); }
+        th.dim, td.dim { color: var(--text-2); }
 
         .note {
             margin: 18px 0; padding: 13px 16px;
@@ -159,6 +162,11 @@
 
         .paper-actions { margin-top: 32px; display: flex; flex-wrap: wrap; gap: 8px; }
         .paper-actions .cta-button, .paper-actions .ghost-button { height: 32px; padding: 0 12px; font-size: 13px; }
+
+        .references { margin-top: 12px; padding-left: 22px; font-size: 13.5px; line-height: 1.65; color: var(--text-2); }
+        .references li { margin: 8px 0; }
+        .references strong { color: var(--text-1); }
+        .references em { color: var(--text-1); font-style: italic; }
 
         .site-footer {
             border-top: 1px solid var(--line); background: var(--bg);
@@ -218,13 +226,13 @@
 
         <h2>1. Motivation</h2>
         <p>
-            Operational surf forecasts depend on third-generation spectral wave models like NOAA&rsquo;s WAVEWATCH III (GFS-Wave), which numerically integrate the 2D wave-action balance equation across frequency and direction bins on supercomputers. Meanwhile, learned atmospheric models such as FourCastNet and GraphCast have shown that neural surrogates can run global multi-day forecasts in seconds&mdash;but they predict wind, pressure, and temperature, not ocean waves.
+            Operational surf forecasts depend on third-generation spectral wave models like NOAA&rsquo;s <a href="https://polar.ncep.noaa.gov/waves/index.php">WAVEWATCH III (GFS-Wave)</a>, which numerically integrate the 2D wave-action balance equation across frequency and direction bins on supercomputers. Meanwhile, learned atmospheric models such as <a href="https://arxiv.org/abs/2202.11214">FourCastNet</a> and <a href="https://doi.org/10.1126/science.adi2336">GraphCast</a> have shown that neural surrogates can run global multi-day forecasts in seconds&mdash;but they predict wind, pressure, and temperature, not ocean waves.
         </p>
         <p>
             Our goal with OpenSwells SFNO is to test how far a compact, open-source neural wave model can go when we decouple surface wind forcing from wave propagation. Instead of learning the atmosphere and ocean jointly from scratch, we feed 10&nbsp;m surface winds (<code>u10</code>, <code>v10</code>) and sea-ice cover (<code>siconc</code>) into a wave-only propagator that steps the global sea state forward 6 hours at a time. At inference time, it runs directly on operational GFS forecast winds on CPU in a few seconds and outputs the exact same bundle and spot-forecast formats that the OpenSwells web app already renders.
         </p>
         <p>
-            Swell is a natural fit for Spherical Fourier Neural Operators (SFNO): long-period groundswell travels thousands of kilometers across entire ocean basins over 5&ndash;7 days, and spherical harmonic convolutions mix information globally in a single layer. The catch is coastlines. Sharp land&ndash;ocean step functions introduce Gibbs ringing in spectral space right where surf breaks live, so a big part of this work focuses on keeping nearshore predictions clean.
+            Swell is a natural fit for <a href="https://arxiv.org/abs/2306.03838">Spherical Fourier Neural Operators (SFNO)</a>, the spherical-harmonic architecture introduced in FourCastNet v2: long-period groundswell travels thousands of kilometers across entire ocean basins over 5&ndash;7 days, and spherical harmonic convolutions mix information globally in a single layer. The catch is coastlines. Sharp land&ndash;ocean step functions introduce Gibbs ringing in spectral space right where surf breaks live, so a big part of this work focuses on keeping nearshore predictions clean.
         </p>
 
         <h2>2. Model architecture</h2>
@@ -371,7 +379,7 @@
             </svg>
             </div>
             <figcaption>
-                <strong>Figure 1.</strong> One 6-hour autoregressive step of <code>SFNOWaveNet</code> (v2). Global isotropic spherical harmonic convolutions (<code>torch-harmonics</code> <code>RealSHT</code>/<code>InverseRealSHT</code>, always executed in float32 for numerical stability) run in parallel with periodic-longitude 3&times;3 local convolutions, followed by a zero-initialized coastal refinement head conditioned on bathymetry and shoreline geometry.
+                <strong>Figure 1.</strong> One 6-hour autoregressive step of <code>SFNOWaveNet</code> (v2). Global isotropic spherical harmonic convolutions (<a href="https://github.com/NVIDIA/torch-harmonics"><code>torch-harmonics</code></a> <code>RealSHT</code>/<code>InverseRealSHT</code>, always executed in float32 for numerical stability) run in parallel with periodic-longitude 3&times;3 local convolutions, followed by a zero-initialized coastal refinement head conditioned on bathymetry and shoreline geometry.
             </figcaption>
         </figure>
 
@@ -390,7 +398,7 @@
 
         <h2>3. Data and two-stage training</h2>
         <p>
-            We pulled 1&deg; 6-hourly wave, wind, and sea-ice fields from Google&rsquo;s public ARCO-ERA5 archive and split strictly by contiguous time to prevent autocorrelation leakage: <strong>2010&ndash;2022</strong> for training (18,966 steps), <strong>2023</strong> for validation, and full-year <strong>2024</strong> for held-out testing (359 7-day initializations).
+            We pulled 1&deg; 6-hourly wave, wind, and sea-ice fields from ECMWF&rsquo;s <a href="https://doi.org/10.1002/qj.3803">ERA5</a> global reanalysis via Google&rsquo;s public <a href="https://github.com/google-research/arco-era5">ARCO-ERA5</a> archive and split strictly by contiguous time to prevent autocorrelation leakage: <strong>2010&ndash;2022</strong> for training (18,966 steps), <strong>2023</strong> for validation, and full-year <strong>2024</strong> for held-out testing (359 7-day initializations).
         </p>
         <p>
             Training runs in two stages on a single Google Colab T4 GPU (23.1 compute units total for v2):
@@ -469,51 +477,55 @@
                 <table>
                     <thead>
                         <tr>
-                            <th>Model &amp; stage</th>
-                            <th class="num">24h Global Hs</th>
-                            <th class="num">24h Coastal Hs</th>
-                            <th class="num">168h Global Hs</th>
-                            <th class="num">168h Coastal Hs</th>
-                            <th class="num">168h Coastal Tp</th>
-                            <th class="num">168h Coastal Dp</th>
+                            <th>Metric</th>
+                            <th class="model-col dim">SFNO v1 &middot; Stage 1<span class="th-sub">2 yr, 8 ch</span></th>
+                            <th class="model-col">SFNO v1 &middot; Stage 2<span class="th-sub">2 yr, 8 ch</span></th>
+                            <th class="model-col dim">SFNO v2 &middot; Stage 1<span class="th-sub">13 yr, 20 ch</span></th>
+                            <th class="model-col highlight">SFNO v2 &middot; Stage 2<span class="th-sub">13 yr, 20 ch</span></th>
                         </tr>
                     </thead>
                     <tbody>
                         <tr>
-                            <td class="dim">SFNO v1 (2 yr, 8 ch) &middot; Stage 1</td>
-                            <td class="num">0.132 m</td>
-                            <td class="num">0.132 m</td>
-                            <td class="num">0.359 m</td>
-                            <td class="num">0.361 m</td>
-                            <td class="num">2.05 s</td>
-                            <td class="num">19.9&deg;</td>
+                            <td>24h Global Hs</td>
+                            <td class="num dim">0.132 m</td>
+                            <td class="num">0.122 m</td>
+                            <td class="num dim">0.138 m</td>
+                            <td class="num highlight"><strong>0.101 m</strong></td>
                         </tr>
                         <tr>
-                            <td>SFNO v1 (2 yr, 8 ch) &middot; Stage 2</td>
+                            <td>24h Coastal Hs</td>
+                            <td class="num dim">0.132 m</td>
                             <td class="num">0.122 m</td>
-                            <td class="num">0.122 m</td>
+                            <td class="num dim">0.152 m</td>
+                            <td class="num highlight"><strong>0.104 m</strong></td>
+                        </tr>
+                        <tr>
+                            <td>168h Global Hs</td>
+                            <td class="num dim">0.359 m</td>
                             <td class="num">0.188 m</td>
-                            <td class="num">0.201 m</td>
-                            <td class="num">1.33 s</td>
-                            <td class="num">11.2&deg;</td>
+                            <td class="num dim">0.762 m</td>
+                            <td class="num highlight">0.195 m</td>
                         </tr>
                         <tr>
-                            <td class="dim">SFNO v2 (13 yr, 20 ch) &middot; Stage 1</td>
-                            <td class="num">0.138 m</td>
-                            <td class="num">0.152 m</td>
-                            <td class="num">0.762 m</td>
-                            <td class="num">0.683 m</td>
-                            <td class="num">2.86 s</td>
-                            <td class="num">18.1&deg;</td>
+                            <td>168h Coastal Hs</td>
+                            <td class="num dim">0.361 m</td>
+                            <td class="num">0.201 m</td>
+                            <td class="num dim">0.683 m</td>
+                            <td class="num highlight"><strong>0.193 m</strong></td>
                         </tr>
-                        <tr class="highlight">
-                            <td><strong>SFNO v2 (13 yr, 20 ch) &middot; Stage 2</strong></td>
-                            <td class="num"><strong>0.101 m</strong></td>
-                            <td class="num"><strong>0.104 m</strong></td>
-                            <td class="num">0.195 m</td>
-                            <td class="num"><strong>0.193 m</strong></td>
-                            <td class="num">1.37 s</td>
-                            <td class="num"><strong>9.6&deg;</strong></td>
+                        <tr>
+                            <td>168h Coastal Tp</td>
+                            <td class="num dim">2.05 s</td>
+                            <td class="num">1.33 s</td>
+                            <td class="num dim">2.86 s</td>
+                            <td class="num highlight">1.37 s</td>
+                        </tr>
+                        <tr>
+                            <td>168h Coastal Dp</td>
+                            <td class="num dim">19.9&deg;</td>
+                            <td class="num">11.2&deg;</td>
+                            <td class="num dim">18.1&deg;</td>
+                            <td class="num highlight"><strong>9.6&deg;</strong></td>
                         </tr>
                     </tbody>
                 </table>
@@ -522,7 +534,7 @@
 
         <h2>5. Operational NDBC buoy benchmark</h2>
         <p>
-            Reanalysis scores are useful for iterating, but real forecasts never get ERA5 initial states or ERA5 winds. To test operational performance honestly, we initialized SFNO purely from NOAA GFS-Wave <code>f000</code> analyses (at <code>t&minus;6h</code> and <code>t=0</code>) and forced it with operational GFS 10&nbsp;m forecast winds out to 168&nbsp;h, then scored both SFNO and NOAA GFS-Wave (coarsened to the same 1&deg; grid) against <strong>40 nearshore NDBC wave buoys</strong> across four spring 2024 cycles (<code>2024-03-15</code>, <code>04-01</code>, <code>04-15</code>, <code>05-01</code> 00Z; 2,357 matched pairs).
+            Reanalysis scores are useful for iterating, but real forecasts never get ERA5 initial states or ERA5 winds. To test operational performance honestly, we initialized SFNO purely from <a href="https://registry.opendata.aws/noaa-gfs-bdp-pds/">NOAA GFS-Wave</a> <code>f000</code> analyses (at <code>t&minus;6h</code> and <code>t=0</code>) and forced it with operational GFS 10&nbsp;m forecast winds out to 168&nbsp;h, then scored both SFNO and NOAA GFS-Wave (coarsened to the same 1&deg; grid) against <strong>40 nearshore <a href="https://www.ndbc.noaa.gov/">NDBC wave buoys</a></strong> across four spring 2024 cycles (<code>2024-03-15</code>, <code>04-01</code>, <code>04-15</code>, <code>05-01</code> 00Z; 2,357 matched pairs).
         </p>
 
         <div class="table-block">
@@ -690,6 +702,34 @@
             <li><strong>Known limitations:</strong> At 1&deg; spacing (~110&nbsp;km), SFNO captures basin-scale storm generation and swell propagation well, but cannot resolve narrow island shadowing, headlands, or nearshore refraction; horizon is currently 7 days in 6-hour steps (interpolated to hourly on spot charts).</li>
             <li><strong>Next steps:</strong> Fine-tuning on operational GFS-Wave analyses to remove the small-sea initialization bias, scaling to 0.25&deg; resolution, adding global satellite altimetry and CDIP directional-spectrum verification, and training a nearshore downscaler conditioned on high-resolution beach exposure.</li>
         </ul>
+
+        <h2 id="references">7. References &amp; training sources</h2>
+        <ol class="references">
+            <li id="ref-fourcastnet">
+                <strong>FourCastNet:</strong> Pathak, J., Subramanian, S., Harrington, P., Raja, S., Chattopadhyay, A., Mardani, M., Kurth, T., Hall, D., Li, Z., Azizzadenesheli, K., Hassanzadeh, P., Kashinath, K., &amp; Anandkumar, A. (2022). <em>FourCastNet: A Global Data-driven High-resolution Weather Model using Adaptive Fourier Neural Operators.</em> <a href="https://arxiv.org/abs/2202.11214">arXiv:2202.11214</a>.
+            </li>
+            <li id="ref-sfno">
+                <strong>Spherical Fourier Neural Operators (FourCastNet v2 / SFNO):</strong> Bonev, B., Kurth, T., Hundt, C., Pathak, J., Baust, M., Kashinath, K., &amp; Anandkumar, A. (2023). <em>Spherical Fourier Neural Operators: Learning Stable Dynamics on the Sphere.</em> ICML 2023. <a href="https://arxiv.org/abs/2306.03838">arXiv:2306.03838</a>.
+            </li>
+            <li id="ref-torch-harmonics">
+                <strong>torch-harmonics:</strong> NVIDIA. <em>Differentiable signal processing on the sphere for PyTorch</em> (<code>RealSHT</code> and <code>InverseRealSHT</code> layers used in <code>SFNOWaveNet</code>). <a href="https://github.com/NVIDIA/torch-harmonics">github.com/NVIDIA/torch-harmonics</a>.
+            </li>
+            <li id="ref-graphcast">
+                <strong>GraphCast:</strong> Lam, R., Sanchez-Gonzalez, A., Willson, M., et al. (2023). <em>Learning skillful medium-range global weather forecasting.</em> Science, 382(6677), 1416&ndash;1421. <a href="https://doi.org/10.1126/science.adi2336">doi:10.1126/science.adi2336</a>.
+            </li>
+            <li id="ref-era5">
+                <strong>ERA5 Global Reanalysis (Training Data):</strong> Hersbach, H., Bell, B., Berrisford, P., et al. (2020). <em>The ERA5 global reanalysis.</em> Quarterly Journal of the Royal Meteorological Society, 146(730), 1999&ndash;2049. <a href="https://doi.org/10.1002/qj.3803">doi:10.1002/qj.3803</a>.
+            </li>
+            <li id="ref-arco-era5">
+                <strong>ARCO-ERA5 (Cloud-Optimized Training Archive):</strong> Google Research &amp; Google Cloud. <em>Analysis-Ready, Cloud-Optimized ERA5</em> (<code>gs://gcp-public-data-arco-era5</code>). <a href="https://github.com/google-research/arco-era5">github.com/google-research/arco-era5</a>.
+            </li>
+            <li id="ref-gfswave">
+                <strong>NOAA GFS-Wave / WAVEWATCH III (Operational Forcing &amp; Baseline):</strong> NOAA Environmental Modeling Center, <a href="https://polar.ncep.noaa.gov/waves/index.php">Operational Wave Models</a>, archived via the <a href="https://registry.opendata.aws/noaa-gfs-bdp-pds/">NOAA GFS Open Data Archive (NODD)</a>.
+            </li>
+            <li id="ref-ndbc">
+                <strong>NOAA NDBC (Buoy Verification):</strong> National Data Buoy Center, <em>Historical &amp; Real-Time Wave Buoy Observations.</em> <a href="https://www.ndbc.noaa.gov/">ndbc.noaa.gov</a>.
+            </li>
+        </ol>
 
         <div class="paper-actions">
             <a href="/map?model=sfno" class="cta-button">Try SFNO on the map &rarr;</a>

@@ -225,6 +225,12 @@ func TestTemplatesRenderModelDropdownAndResearchPage(t *testing.T) {
 		`href="/map?model=sfno"`,
 		`id="buoyChart"`,
 		`id="era5Chart"`,
+		`id="references"`,
+		`https://arxiv.org/abs/2202.11214`,
+		`https://arxiv.org/abs/2306.03838`,
+		`https://github.com/NVIDIA/torch-harmonics`,
+		`https://github.com/google-research/arco-era5`,
+		`https://doi.org/10.1002/qj.3803`,
 	} {
 		if !bytes.Contains(researchBuf.Bytes(), []byte(want)) {
 			t.Errorf("research.html missing %q", want)
