@@ -26,7 +26,7 @@ export function windText(units: Units, w?: Wind | null): string {
 
 export function KindBadge({ kind }: { kind: 'spot' | 'buoy' | 'beach' }) {
   const color = kind === 'buoy' ? colors.kindBuoy : kind === 'beach' ? colors.positive : colors.kindBeach;
-  const label = kind === 'buoy' ? 'Buoy' : kind === 'beach' ? 'NWS beach' : 'Beach';
+  const label = kind === 'buoy' ? 'Buoy' : kind === 'beach' ? 'NWS beach' : 'Surf spot';
   return (
     <View style={[styles.badge, { borderColor: color }]}>
       <Text style={[styles.badgeText, { color }]}>{label}</Text>
@@ -133,8 +133,8 @@ export function OutlookBars({ hours, height = 44 }: { hours: OutlookHour[]; heig
 }
 
 const styles = StyleSheet.create({
-  badge: { borderWidth: 1, paddingHorizontal: 5, height: 16, justifyContent: 'center', borderRadius: 1 },
-  badgeText: { fontSize: 9, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.4 },
+  badge: { borderWidth: 1, paddingHorizontal: 5, minHeight: 19, justifyContent: 'center', borderRadius: 1 },
+  badgeText: { fontSize: 10, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.4 },
   rating: {
     fontFamily: fonts.mono,
     fontSize: 12,
@@ -145,9 +145,9 @@ const styles = StyleSheet.create({
   heightLarge: { color: '#fff', fontSize: 30, fontWeight: '600', letterSpacing: -0.5, marginTop: 2 },
   heightSmall: { color: '#fff', fontSize: 22, fontWeight: '600', marginTop: 1 },
   caption: { color: colors.text3, fontSize: 10, marginTop: 1 },
-  stat: { flex: 1, minWidth: 0 },
+  stat: { minWidth: 0 },
   statLabel: { fontSize: 10, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.4, color: colors.text2 },
-  statValue: { marginTop: 3, color: colors.text, fontSize: 12, fontFamily: fonts.mono },
+  statValue: { marginTop: 3, color: colors.text, fontSize: 13, fontFamily: fonts.mono },
   days: { gap: 4, paddingVertical: 2 },
   dayCard: {
     width: 52,

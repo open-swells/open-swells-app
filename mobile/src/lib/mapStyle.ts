@@ -53,6 +53,18 @@ export function prepareStyle(base: StyleSpecification): PreparedStyle {
     if (layer.type === 'background') {
       return { ...layer, paint: { ...layer.paint, 'background-color': mapColors.land } };
     }
+    // Voyager's dark, white-outlined place names are designed for light land.
+    if (layer.type === 'symbol' && layer.id.startsWith('place_')) {
+      return {
+        ...layer,
+        paint: {
+          ...layer.paint,
+          'text-color': '#edeef1',
+          'text-halo-color': 'rgba(14,15,18,0.88)',
+          'text-halo-width': 1.25,
+        },
+      };
+    }
     if (layer.type === 'fill' && /landcover|landuse|park|aeroway|wood|grass/.test(layer.id)) {
       return { ...layer, layout: { ...layer.layout, visibility: 'none' } };
     }

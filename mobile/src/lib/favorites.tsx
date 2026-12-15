@@ -1,7 +1,8 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, use, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Alert } from 'react-native';
 
-import { useAuth } from './auth';
+import { signInConfigured, useAuth } from './auth';
 
 export type FavoriteKind = 'spot' | 'buoy';
 
@@ -21,6 +22,7 @@ type FavoritesContextValue = FavoritesState & {
 };
 
 const FavoritesContext = createContext<FavoritesContextValue | null>(null);
+const DEVICE_KEY = 'openswells.deviceFavorites';
 const EMPTY: FavoritesState = { spots: [], buoys: [], order: [] };
 
 // The two favorite kinds have separate routes on the server
@@ -58,12 +60,16 @@ export function FavoritesProvider({ children }: { children: ReactNode }) {
   if (uid !== loadedUid) {
     setLoadedUid(uid);
     setState(EMPTY);
-    setLoaded(uid === null);
+    setLoaded(uid === null && signInConfigured);
     setVersion((v) => v + 1);
   }
 
   async function fetchFavorites(): Promise<FavoritesState | null> {
     try {
+      if (!uid && !signInConfigured) {
+        const raw = await AsyncStorage.getItem(DEVICE_KEY);
+        return raw ? parseFavoritesPayload(JSON.parse(raw)) : EMPTY;
+      }
       const response = await authFetch('/api/favorites');
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const body = (await response.json()) as Partial<FavoritesState>;
@@ -75,7 +81,7 @@ export function FavoritesProvider({ children }: { children: ReactNode }) {
   }
 
   useEffect(() => {
-    if (!uid) return;
+    if (!uid && signInConfigured) return;
     let cancelled = false;
     const seq = mutationSeq.current;
     fetchFavorites().then((next) => {
@@ -90,7 +96,7 @@ export function FavoritesProvider({ children }: { children: ReactNode }) {
   }, [uid]);
 
   async function refresh() {
-    if (!uid) return;
+    if (!uid && signInConfigured) return;
     const next = await fetchFavorites();
     if (next) setState(next);
   }
@@ -100,7 +106,7 @@ export function FavoritesProvider({ children }: { children: ReactNode }) {
 
   async function toggle(kind: FavoriteKind, id: string, options: { confirmRemove?: string } = {}) {
     let current = stateRef.current;
-    if (!user) {
+    if (!user && signInConfigured) {
       try {
         const signedIn = await signIn();
         if (!signedIn) return null;
@@ -136,7 +142,8 @@ export function FavoritesProvider({ children }: { children: ReactNode }) {
     mutationSeq.current += 1;
     const previous = current;
     // Optimistic: the star flips at once and rolls back on failure.
-    setState((s) => ({
+    const s = current;
+    const next = {
       ...s,
       [key]: saved ? s[key].filter((x) => x !== id) : s[key].includes(id) ? s[key] : [...s[key], id],
       order: saved
@@ -144,8 +151,15 @@ export function FavoritesProvider({ children }: { children: ReactNode }) {
         : s.order.includes(itemOrderKey)
           ? s.order
           : [...s.order, itemOrderKey],
-    }));
+    };
+    stateRef.current = next;
+    setState(next);
     try {
+      if (!user && !signInConfigured) {
+        await AsyncStorage.setItem(DEVICE_KEY, JSON.stringify(next));
+        setVersion((v) => v + 1);
+        return !saved;
+      }
       const response = await authFetch(routeFor(kind, id), { method: saved ? 'DELETE' : 'POST' });
       const body = (await response.json().catch(() => ({}))) as Partial<FavoritesState> & { error?: string };
       if (!response.ok) {

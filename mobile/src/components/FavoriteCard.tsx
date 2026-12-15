@@ -1,7 +1,9 @@
-import { router } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import type { BuoySummary, SpotSummary } from '@/lib/api';
+import type { SearchResult } from '@/lib/directory';
+import { api, type BuoySummary, type SpotSummary } from '@/lib/api';
 import { useFavorites } from '@/lib/favorites';
 import { ago, useNow } from '@/lib/format';
 import { colors, fonts, radius } from '@/lib/theme';
@@ -11,10 +13,45 @@ import { Icon } from './Icon';
 import { openForecast } from './PlaceCard';
 import { DayStrip, KindBadge, OutlookBars, RatingHeadline, Stat, trainText, windText } from './report';
 
+// Device-only lists have no authenticated batch endpoint. Fetch only
+// mounted rows and keep navigation available even when a report fails.
+export function DeviceFavorite({ place }: { place: SearchResult }) {
+  const [report, setReport] = useState<SpotSummary | BuoySummary | null>(null);
+  const [failed, setFailed] = useState(false);
+  const { kind, id } = place;
+  useFocusEffect(
+    useCallback(() => {
+      let cancelled = false;
+      const request = kind === 'spot' ? api.spotReport(id) : api.buoyReport(id);
+      request
+        .then((data) => {
+          if (!cancelled) setReport(data);
+        })
+        .catch(() => {
+          if (!cancelled) setFailed(true);
+        });
+      return () => {
+        cancelled = true;
+      };
+    }, [kind, id]),
+  );
+
+  const placeholder: SpotSummary | BuoySummary =
+    place.kind === 'spot'
+      ? { ...place, region: place.detail, days: [], today: [], outlook: [] }
+      : { ...place, days: [] };
+  return (
+    <FavoriteCard
+      item={report ?? placeholder}
+      status={!report ? (failed ? 'Report unavailable' : 'Loading conditions…') : undefined}
+    />
+  );
+}
+
 // One favorite as the favorites page shows it: the "now" report, the
 // 16-day outlook, and the day cards. Tapping opens the full forecast.
 
-export function FavoriteCard({ item }: { item: SpotSummary | BuoySummary }) {
+export function FavoriteCard({ item, status }: { item: SpotSummary | BuoySummary; status?: string }) {
   const { units } = useUnits();
   const favorites = useFavorites();
 
@@ -23,6 +60,7 @@ export function FavoriteCard({ item }: { item: SpotSummary | BuoySummary }) {
 
   return (
     <Pressable
+      accessible={false}
       onPress={() => openForecast({ kind: item.kind, id: item.id, name: item.name })}
       style={({ pressed }) => [styles.card, pressed && { borderColor: colors.lineStrong }]}>
       <View style={styles.head}>
@@ -41,12 +79,16 @@ export function FavoriteCard({ item }: { item: SpotSummary | BuoySummary }) {
           </View>
         </View>
         <View style={styles.actions}>
-          <Pressable onPress={showOnMap} hitSlop={6} style={styles.action} accessibilityLabel={`Show ${item.name} on map`}>
+          <Pressable
+            onPress={showOnMap}
+            hitSlop={3}
+            style={styles.action}
+            accessibilityLabel={`Show ${item.name} on map`}>
             <Icon name="map" size={16} color={colors.text1} />
           </Pressable>
           <Pressable
             onPress={() => favorites.toggle(item.kind, item.id, { confirmRemove: item.name })}
-            hitSlop={6}
+            hitSlop={3}
             style={[styles.action, styles.actionOn]}
             accessibilityLabel={`Remove ${item.name} from favorites`}>
             <Icon name="starFill" size={16} color={colors.positive} />
@@ -54,10 +96,26 @@ export function FavoriteCard({ item }: { item: SpotSummary | BuoySummary }) {
         </View>
       </View>
 
-      {item.kind === 'spot' ? <SpotReport item={item} /> : <BuoyReport item={item} />}
-      <View style={{ marginTop: 12 }}>
-        <DayStrip days={item.days} units={units} />
-      </View>
+      {status ? (
+        <Text style={styles.muted}>{status}</Text>
+      ) : item.kind === 'spot' ? (
+        <SpotReport item={item} />
+      ) : (
+        <BuoyReport item={item} />
+      )}
+      {item.days?.length ? (
+        <View style={{ marginTop: 12 }}>
+          <DayStrip days={item.days} units={units} />
+        </View>
+      ) : null}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`View forecast for ${item.name}`}
+        onPress={() => openForecast(item)}
+        style={styles.link}>
+        <Text style={styles.linkText}>View forecast</Text>
+        <Icon name="chevronRight" size={13} color={colors.accentSoft} />
+      </Pressable>
     </Pressable>
   );
 }
@@ -69,9 +127,15 @@ function SpotReport({ item }: { item: SpotSummary }) {
   return (
     <>
       <View style={styles.report}>
-        <RatingHeadline condition={now.condition} height={units.surf(now.surf) || units.height(now.primary?.heightFt)} />
+        <RatingHeadline
+          condition={now.condition}
+          height={units.surf(now.surf) || units.height(now.primary?.heightFt)}
+        />
         <View style={styles.stats}>
-          <Stat label={now.primaryIsWindSea ? 'Wind sea' : now.swellFt != null ? 'Seas' : 'Swell'} value={trainText(units, now.primary)} />
+          <Stat
+            label={now.primaryIsWindSea ? 'Wind sea' : now.swellFt != null ? 'Seas' : 'Swell'}
+            value={trainText(units, now.primary)}
+          />
           <Stat label="Wind" value={windText(units, now.wind)} />
         </View>
       </View>
@@ -123,8 +187,8 @@ const styles = StyleSheet.create({
   offline: { color: colors.warn, fontSize: 9, fontFamily: fonts.mono, textTransform: 'uppercase' },
   actions: { flexDirection: 'row', gap: 8 },
   action: {
-    width: 36,
-    height: 36,
+    width: 44,
+    height: 44,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.raised,
@@ -132,6 +196,17 @@ const styles = StyleSheet.create({
     borderColor: colors.lineStrong,
     borderRadius: radius,
   },
+  link: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderTopColor: colors.line,
+    borderTopWidth: 1,
+    marginTop: 14,
+    minHeight: 44,
+    marginBottom: -10,
+  },
+  linkText: { fontSize: 14, fontWeight: '500', color: colors.accentSoft },
   actionOn: { borderColor: '#47725a', backgroundColor: '#192a22' },
   report: { flexDirection: 'row', gap: 18, marginTop: 14, alignItems: 'flex-start' },
   stats: { flex: 1, gap: 8 },

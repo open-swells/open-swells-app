@@ -20,6 +20,8 @@ const GLYPHS = {
   signOut: { ios: 'rectangle.portrait.and.arrow.right', android: 'logout' },
   refresh: { ios: 'arrow.clockwise', android: 'refresh' },
   add: { ios: 'plus', android: 'add' },
+  layers: { ios: 'square.3.layers.3d', android: 'layers' },
+  previous: { ios: 'chevron.left', android: 'chevron_left' },
   info: { ios: 'info.circle', android: 'info' },
   waves: { ios: 'water.waves', android: 'waves' },
   wind: { ios: 'wind', android: 'air' },

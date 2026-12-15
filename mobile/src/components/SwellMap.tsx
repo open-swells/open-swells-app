@@ -44,7 +44,7 @@ type Props = {
 };
 
 // As on the web map: the Southern California Bight at zoom 5.
-const INITIAL_VIEW = { center: [-121.157227, 33.800832] as LngLat, zoom: 4.2 };
+const INITIAL_VIEW = { center: [-121.157227, 33.800832] as LngLat, zoom: 5 };
 const HEATMAP_OPACITY = 0.85;
 const EMPTY: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
 
@@ -228,7 +228,7 @@ export function SwellMap(props: Props) {
               'text-size': 10,
               'text-allow-overlap': true,
             }}
-            paint={{ 'text-color': '#1b1c1f' }}
+            paint={{ 'text-color': '#1b1c1f', 'text-halo-color': mapColors.spot, 'text-halo-width': 1 }}
           />
         ) : null}
         {style.labelFont ? (
@@ -257,8 +257,8 @@ export function SwellMap(props: Props) {
           type="circle"
           paint={{
             'circle-color': mapColors.beach,
-            'circle-radius': 6,
-            'circle-stroke-width': 2,
+            'circle-radius': ['interpolate', ['linear'], ['zoom'], 3, 2, 5, 3.5, 9, 6],
+            'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 4, 1, 9, 2],
             'circle-stroke-color': 'rgba(255, 255, 255, 0.95)',
           }}
         />
@@ -271,8 +271,8 @@ export function SwellMap(props: Props) {
           type="circle"
           paint={{
             'circle-color': mapColors.buoy,
-            'circle-radius': 6,
-            'circle-stroke-width': 2,
+            'circle-radius': ['interpolate', ['linear'], ['zoom'], 3, 2, 5, 3.5, 9, 6],
+            'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 4, 1, 9, 2],
             'circle-stroke-color': 'rgba(255, 255, 255, 0.95)',
           }}
         />

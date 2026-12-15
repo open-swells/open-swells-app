@@ -56,6 +56,9 @@ function bootstrapScript(units: string): string {
     post({ type: 'units', value: (e.detail && e.detail.system) || '' });
   });
   document.addEventListener('DOMContentLoaded', function () {
+    // Older deployments only enable embedded mode inside an iframe.
+    document.documentElement.classList.add('embedded');
+    document.body.classList.add('embedded');
     // "Open full page" links target the top window: the app is already it.
     var style = document.createElement('style');
     style.textContent = 'a.popup-only { display: none !important; }';
@@ -72,8 +75,9 @@ function bootstrapScript(units: string): string {
     };
     button.addEventListener('click', function (event) {
       event.preventDefault();
+      event.stopImmediatePropagation();
       post({ type: 'toggleFavorite', kind: kind, id: id });
-    });
+    }, true);
     post({ type: 'page', kind: kind, id: id, title: document.title });
   });
 })();
@@ -220,9 +224,12 @@ export default function ForecastScreen() {
         webviewDebuggingEnabled={__DEV__}
       />
       {loading && !failed ? (
-        <View style={styles.loading} pointerEvents="none">
+        <View style={styles.loading}>
           <ActivityIndicator color={colors.text2} />
           <Text style={styles.loadingText}>Loading forecast…</Text>
+          <Pressable style={styles.button} onPress={() => router.back()}>
+            <Text style={styles.buttonText}>Cancel</Text>
+          </Pressable>
         </View>
       ) : null}
       {failed ? (
@@ -259,7 +266,7 @@ const styles = StyleSheet.create({
   failTitle: { color: '#fff', fontSize: 15, fontWeight: '600' },
   failActions: { flexDirection: 'row', gap: 8, marginTop: 8 },
   button: {
-    height: 38,
+    height: 44,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,

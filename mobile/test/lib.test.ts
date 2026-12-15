@@ -19,7 +19,7 @@ const { API_URL } = await import('../src/lib/config');
 const { prepareStyle, LAND_MASK_ID } = await import('../src/lib/mapStyle');
 const { toForecastRun, heatmapFrameURL, nwpsFrameURL, nearestHourIndex } = await import('../src/lib/forecastRun');
 const { makeUnits } = await import('../src/lib/units');
-const { searchDirectory } = await import('../src/lib/directory');
+const { savedLocations, searchDirectory } = await import('../src/lib/directory');
 const { cardinal, localDayKey } = await import('../src/lib/format');
 const { orderFavoriteRows } = await import('../src/lib/favoritesOrder');
 
@@ -195,4 +195,36 @@ describe('format', () => {
   test('day keys are local dates', () => {
     expect(localDayKey(new Date(2026, 0, 5, 23, 30).getTime())).toBe('2026-01-05');
   });
+});
+
+const { spotSummary, buoySummary } = await import('../src/lib/publicReports');
+const location = { id: 'test', name: 'Test', lat: 35, lon: -120 };
+
+describe('public report fallback', () => {
+  test('retains zero values and ignores missing wave fields', () => {
+    const result = spotSummary({ ...location, report: { surf: '2ft', wind_mph: '0', swell_ft: '2', swell_dir_deg: '0', swell_period_s: '--' } });
+    expect(result.now?.wind?.speedMph).toBe(0);
+    expect(result.now?.primary).toEqual({ heightFt: 2, degrees: 0, periodS: undefined });
+    expect(spotSummary(location).now).toBeUndefined();
+  });
+  test('converts buoy measurements and observation time', () => {
+    const observed = '2026-12-14T12:00:00Z';
+    const result = buoySummary({ ...location, waves: {
+      observed_at: observed, wave_height_ft: 4, swell: { height_ft: 3, period_s: 12, dir_deg: 270 },
+    } });
+    expect(result.now?.observedMs).toBe(Date.parse(observed));
+    expect(result.now?.swell).toEqual({ heightFt: 3, periodS: 12, degrees: 270 });
+    expect(result.days).toEqual([]);
+  });
+});
+
+test('saved search shortcuts follow custom order and skip missing locations', () => {
+  const directory = {
+    spotById: new Map([['test', location]]),
+    buoyById: new Map([['123', { stationId: '123', name: 'Buoy', latitude: 34, longitude: -120 }]]),
+  };
+  const items = savedLocations(directory, {
+    spots: ['test', 'gone'], buoys: ['123'], order: ['buoy:123', 'spot:gone', 'buoy:123'],
+  });
+  expect(items.map(item => item.id)).toEqual(['123', 'test']);
 });

@@ -1,8 +1,18 @@
 import { useState } from 'react';
-import { FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import {
+  FlatList,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { searchDirectory, useDirectory, type SearchResult } from '@/lib/directory';
+import { savedLocations, searchDirectory, useDirectory, type SearchResult } from '@/lib/directory';
 import { useFavorites } from '@/lib/favorites';
 import { colors, fonts, radius } from '@/lib/theme';
 
@@ -26,7 +36,12 @@ export function SearchOverlay({
   const directory = useDirectory();
   const favorites = useFavorites();
   const [query, setQuery] = useState('');
-  const results = searchDirectory(directory, query);
+  const browsing = query.trim().length < 2;
+  const results = browsing ? savedLocations(directory, favorites) : searchDirectory(directory, query);
+  const pick = (item: SearchResult) => {
+    setQuery('');
+    onPick(item);
+  };
 
   const close = () => {
     setQuery('');
@@ -42,8 +57,8 @@ export function SearchOverlay({
               <View style={styles.input}>
                 <Icon name="search" size={15} color={colors.text2} />
                 <TextInput
+                  accessibilityLabel={placeholder}
                   autoFocus
-                  value={query}
                   onChangeText={setQuery}
                   placeholder={placeholder}
                   placeholderTextColor={colors.text3}
@@ -51,6 +66,10 @@ export function SearchOverlay({
                   autoCorrect={false}
                   autoCapitalize="none"
                   returnKeyType="search"
+                  onSubmitEditing={({ nativeEvent }) => {
+                    const [first] = searchDirectory(directory, nativeEvent.text, 1);
+                    if (first) pick(first);
+                  }}
                   clearButtonMode="while-editing"
                 />
               </View>
@@ -64,23 +83,30 @@ export function SearchOverlay({
               keyboardShouldPersistTaps="handled"
               style={styles.list}
               contentContainerStyle={results.length ? styles.listContent : undefined}
+              ListHeaderComponent={
+                browsing && results.length ? <Text style={styles.heading}>Favorites</Text> : undefined
+              }
               ListEmptyComponent={
-                <Text style={styles.empty}>
-                  {!directory.loaded
-                    ? 'Loading locations…'
-                    : query.trim().length < 2
-                      ? `Type a spot, region or buoy ID (${directory.spots.length.toLocaleString()} spots, ${directory.buoys.length} buoys).`
-                      : 'No matches.'}
-                </Text>
+                directory.error ? (
+                  <Pressable onPress={directory.reload}>
+                    <Text style={styles.empty}>Locations unavailable. Tap to retry.</Text>
+                  </Pressable>
+                ) : (
+                  <Text style={styles.empty}>
+                    {!directory.loaded
+                      ? 'Loading locations…'
+                      : browsing
+                        ? 'Enter at least two characters of a spot name, region or buoy ID.'
+                        : 'No matches. Try a nearby region or buoy ID.'}
+                  </Text>
+                )
               }
               renderItem={({ item }) => {
                 const saved = favorites.isFavorite(item.kind, item.id);
                 return (
                   <Pressable
-                    onPress={() => {
-                      setQuery('');
-                      onPick(item);
-                    }}
+                    onPress={() => pick(item)}
+                    accessibilityRole="button"
                     style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.hover }]}>
                     <View style={{ flex: 1, minWidth: 0 }}>
                       <Text style={styles.name} numberOfLines={1}>
@@ -94,7 +120,11 @@ export function SearchOverlay({
                       </View>
                     </View>
                     {saved ? (
-                      <Icon name="starFill" size={14} color={item.kind === 'buoy' ? colors.kindBuoy : colors.kindBeach} />
+                      <Icon
+                        name="starFill"
+                        size={14}
+                        color={item.kind === 'buoy' ? colors.kindBuoy : colors.kindBeach}
+                      />
                     ) : null}
                   </Pressable>
                 );
@@ -108,11 +138,11 @@ export function SearchOverlay({
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.78)' },
+  backdrop: { flex: 1, backgroundColor: colors.bg },
   inputRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingTop: 10 },
   input: {
     flex: 1,
-    height: 42,
+    height: 46,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
@@ -138,12 +168,20 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     paddingHorizontal: 12,
-    paddingVertical: 10,
+    paddingVertical: 13,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.line,
   },
   name: { color: '#fff', fontSize: 14, fontWeight: '500' },
   meta: { flexDirection: 'row', alignItems: 'center', gap: 7, marginTop: 4 },
   detail: { flex: 1, color: colors.text2, fontSize: 11, fontFamily: fonts.mono },
-  empty: { color: colors.text2, fontSize: 12, textAlign: 'center', paddingTop: 24, paddingHorizontal: 16 },
+  heading: { padding: 12, fontSize: 12, fontWeight: '600', color: colors.text2, backgroundColor: colors.raised },
+  empty: {
+    color: colors.text2,
+    fontSize: 14,
+    lineHeight: 21,
+    textAlign: 'center',
+    paddingTop: 24,
+    paddingHorizontal: 16,
+  },
 });
