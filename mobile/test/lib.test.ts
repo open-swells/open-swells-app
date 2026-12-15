@@ -15,7 +15,7 @@ mock.module('react-native', () => ({
 }));
 mock.module('expo-constants', () => ({ default: { expoConfig: { hostUri: '192.168.1.20:8082' } } }));
 
-const { API_URL } = await import('../src/lib/config');
+const { API_URL, GOOGLE_IOS_CLIENT_ID, GOOGLE_WEB_CLIENT_ID } = await import('../src/lib/config');
 const { prepareStyle, LAND_MASK_ID } = await import('../src/lib/mapStyle');
 const { toForecastRun, heatmapFrameURL, nwpsFrameURL, nearestHourIndex } = await import('../src/lib/forecastRun');
 const { makeUnits } = await import('../src/lib/units');
@@ -24,6 +24,12 @@ const { cardinal, localDayKey } = await import('../src/lib/format');
 const { orderFavoriteRows } = await import('../src/lib/favoritesOrder');
 
 describe('config', () => {
+  test('iOS has public Google IDs even when Expo omits manifest extras', async () => {
+    const { default: defaults } = await import('../google-ios.json');
+    expect(GOOGLE_IOS_CLIENT_ID).toBe(process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID?.trim() || defaults.iosClientId);
+    expect(GOOGLE_WEB_CLIENT_ID).toBe(process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID?.trim() || defaults.webClientId);
+  });
+
   test('development uses the Metro host for the Go server', () => {
     expect(API_URL).toBe('http://192.168.1.20:8081');
   });

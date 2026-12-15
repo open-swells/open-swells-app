@@ -30,6 +30,7 @@ export default function FavoritesScreen() {
   const favorites = useFavorites();
   const directory = useDirectory();
   const local = !user && !signInConfigured;
+  const [individualReports, setIndividualReports] = useState(false);
   const [summary, setSummary] = useState<Summary | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -66,6 +67,12 @@ export default function FavoritesScreen() {
     setError(null);
     try {
       const response = await authFetch(`/api/favorites/summary?tz=${encodeURIComponent(viewerTimeZone())}`);
+      // The website supports synced IDs even on servers without the mobile batch route.
+      if (response.status === 404) {
+        setIndividualReports(true);
+        return;
+      }
+      setIndividualReports(false);
       if (response.status === 429) throw new Error('Refreshing too often — try again in a minute.');
       if (!response.ok) throw new Error(`Could not load your forecasts (HTTP ${response.status}).`);
       setSummary((await response.json()) as Summary);
@@ -114,7 +121,7 @@ export default function FavoritesScreen() {
         ) : null}
       </View>
 
-      {local ? (
+      {local || (user && individualReports) ? (
         <FlatList
           contentContainerStyle={styles.list}
           data={savedLocations(directory, favorites)}

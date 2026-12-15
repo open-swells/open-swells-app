@@ -1,9 +1,14 @@
 import type { ConfigContext, ExpoConfig } from 'expo/config';
+import googleIOS from './google-ios.json';
 
-// Native configuration. Personal signing and project identifiers come from
-// mobile/.env.local (git-ignored, see .env.example) so nothing personal or
-// work-specific is hardcoded in the repository.
-const iosClientId = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID?.trim() || '';
+// Public OAuth client IDs for the website's Firebase project. Only the
+// registered iOS bundle can use this callback. Signing stays local.
+const iosBundleIdentifier = process.env.IOS_BUNDLE_IDENTIFIER?.trim() || googleIOS.bundleIdentifier;
+const defaultBundle = iosBundleIdentifier === googleIOS.bundleIdentifier;
+const iosClientId = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID?.trim() ||
+  (defaultBundle ? googleIOS.iosClientId : '');
+const webClientId = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID?.trim() ||
+  (defaultBundle ? googleIOS.webClientId : '');
 // The iOS URL scheme Google Sign-In redirects to is the reversed iOS client
 // ID: 1234-abc.apps.googleusercontent.com -> com.googleusercontent.apps.1234-abc
 const iosUrlScheme = iosClientId
@@ -11,7 +16,6 @@ const iosUrlScheme = iosClientId
   : undefined;
 
 const appleTeamId = process.env.APPLE_TEAM_ID?.trim() || undefined;
-const iosBundleIdentifier = process.env.IOS_BUNDLE_IDENTIFIER?.trim() || 'com.openswells.app';
 const expoOwner = process.env.EXPO_OWNER?.trim() || undefined;
 const easProjectId = process.env.EAS_PROJECT_ID?.trim() || undefined;
 const blockedTeamIds = (process.env.BLOCKED_APPLE_TEAM_IDS ?? '')
@@ -85,7 +89,11 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       ? [['@react-native-google-signin/google-signin', { iosUrlScheme }] as [string, object]]
       : []),
   ],
-  ...(easProjectId ? { extra: { ...config.extra, eas: { projectId: easProjectId } } } : {}),
+  extra: {
+    ...config.extra,
+    googleSignInIOS: { iosClientId, webClientId },
+    ...(easProjectId ? { eas: { projectId: easProjectId } } : {}),
+  },
   experiments: {
     reactCompiler: true,
   },

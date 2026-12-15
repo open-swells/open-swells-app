@@ -142,10 +142,16 @@ the same Wi-Fi work without setup. Set `EXPO_PUBLIC_API_URL` in
 
 ### Sign in with Google (optional for trying the map)
 
+The default iOS app (`com.openswells.app`) uses the website’s Google OAuth
+web client and a separate iOS client in Firebase project `open-swells-89714`.
+Both public client IDs are in `google-ios.json`. No OAuth secret or Firebase
+service account belongs in the app. The app uses the website’s favorites
+API and falls back to individual reports if the summary route returns 404.
+
 The map, search, and full forecast sheets work signed out. Builds without
 Google client IDs store favorites on the device. This list stays separate
 from account favorites and is not uploaded when sign-in is configured.
-To enable sign-in and synced favorites:
+For Android, custom bundle IDs, or your own server, check these settings:
 
 1. **Server**: run it with Firebase credentials (`/etc/open-swells/firebase.json`
    or `FIREBASE_CREDENTIALS`); without them the favorites routes return 503.

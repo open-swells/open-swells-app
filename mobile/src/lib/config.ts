@@ -1,6 +1,8 @@
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 
+import googleDefaults from '../../google-ios.json';
+
 // Port the Go server listens on by default (app/README.md).
 const DEV_SERVER_PORT = 8081;
 const PRODUCTION_URL = 'https://openswells.com';
@@ -25,8 +27,15 @@ export const API_URL = (
   PRODUCTION_URL
 ).replace(/\/+$/, '');
 
-export const GOOGLE_WEB_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID || '';
-export const GOOGLE_IOS_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID || '';
+// Release builds can omit Expo's manifest. Bundle the same public defaults
+// as the native callback, while honoring custom IDs and bundle overrides.
+const bundle = Constants.expoConfig?.ios?.bundleIdentifier;
+const defaults = Platform.OS === 'ios' && (!bundle || bundle === googleDefaults.bundleIdentifier)
+  ? googleDefaults : undefined;
+const googleIOS = Constants.expoConfig?.extra?.googleSignInIOS ?? defaults;
+export const GOOGLE_WEB_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID?.trim() ||
+  (Platform.OS === 'ios' ? googleIOS?.webClientId : '') || '';
+export const GOOGLE_IOS_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID?.trim() || googleIOS?.iosClientId || '';
 
 // The website's Firebase project (app/web/static/firebase-auth.js).
 export const FIREBASE_API_KEY =
