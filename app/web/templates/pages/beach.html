@@ -42,7 +42,7 @@
             }
         </style>
         <script>
-            if (window.self !== window.top) document.addEventListener('DOMContentLoaded', () => document.body.classList.add('embedded'));
+            if (window.self !== window.top || window.OpenSwellsApp) document.addEventListener('DOMContentLoaded', () => document.body.classList.add('embedded'));
             document.addEventListener('DOMContentLoaded', () => {
                 const formatter = new Intl.DateTimeFormat(undefined, {
                     month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short'

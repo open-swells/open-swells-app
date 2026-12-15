@@ -1,0 +1,45 @@
+# Checks for pull requests that touch the Expo mobile app. Runs unit tests,
+# TypeScript typecheck, ESLint, personal signing guard, and a Metro bundle
+# export for both iOS and Android so broken imports or syntax fail in CI.
+name: Mobile checks
+
+on:
+  pull_request:
+    paths:
+      - "mobile/**"
+      - ".github/workflows/mobile-checks.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Mobile tests, lint, and bundle
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - run: bun install --frozen-lockfile
+      - run: bun test
+      - run: bun run typecheck
+      - name: Lint
+        env:
+          EXPO_NO_TELEMETRY: "1"
+        run: bun run lint
+      - run: bun run signing:check
+      - name: Verify iOS & Android JS bundles
+        env:
+          EXPO_NO_TELEMETRY: "1"
+        run: bunx expo export --platform ios --platform android --output-dir /tmp/mobile-export

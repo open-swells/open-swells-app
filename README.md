@@ -6,6 +6,7 @@ holds both halves of the system:
 | Directory | What it is |
 | --- | --- |
 | [`app/`](app/README.md) | Go web app (server, templates, spot data) |
+| [`mobile/`](mobile/README.md) | iOS/Android app (Expo + MapLibre) on the same server |
 | [`pipeline/`](pipeline/README.md) | Python GFS-Wave/NWPS forecast pipeline |
 | [`research/`](research/README.md) | Experiments toward our own wave forecast model (not deployed) |
 | [`ops/`](ops/README.md) | Machine setup and layout migration scripts |
