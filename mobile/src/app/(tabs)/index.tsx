@@ -1,11 +1,11 @@
 import type { CameraRef, LngLat } from '@maplibre/maplibre-react-native';
-import { useLocalSearchParams } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/Icon';
-import { Legend } from '@/components/Legend';
+import { Legend, type Layers } from '@/components/Legend';
 import { PlaceCard } from '@/components/PlaceCard';
 import { SearchOverlay } from '@/components/SearchOverlay';
 import { SwellMap, type FavoriteMarker, type Place } from '@/components/SwellMap';
@@ -45,6 +45,16 @@ export default function MapScreen() {
   const [beachOutline, setBeachOutline] = useState<GeoJSON.Geometry | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [legendOpen, setLegendOpen] = useState(false);
+  const [layers, setLayers] = useState<Layers>({ spot: true, buoy: true, beach: true });
+  useFocusEffect(
+    useCallback(
+      () => () => {
+        setPlaying(false);
+        setLegendOpen(false);
+      },
+      [],
+    ),
+  );
   // Where the bottom controls start, so the map attribution clears them.
   const [screenHeight, setScreenHeight] = useState(0);
   const [bottomTop, setBottomTop] = useState(0);
@@ -134,13 +144,15 @@ export default function MapScreen() {
   }, [playing, run, cache]);
 
   function focus(place: Place, zoom = 10) {
+    setPlaying(false);
     setSelected(place);
     camera.current?.flyTo({ center: place.lngLat, zoom, duration: 900 });
   }
 
   // "Show on map" from the favorites tab: select the place while
   // rendering, then move the camera (an external system) in an effect.
-  const focusKey = params.focusKind && params.focusId ? `${params.focusKind}:${params.focusId}:${params.t ?? ''}` : null;
+  const focusKey =
+    params.focusKind && params.focusId ? `${params.focusKind}:${params.focusId}:${params.t ?? ''}` : null;
   const [focusHandled, setFocusHandled] = useState<string | null>(null);
   if (focusKey && focusKey !== focusHandled && directory.loaded) {
     setFocusHandled(focusKey);
@@ -150,9 +162,17 @@ export default function MapScreen() {
       if (s) place = { kind: 'spot', id: s.id, name: s.name, detail: s.region, lngLat: [s.lon, s.lat] };
     } else if (params.focusKind === 'buoy') {
       const b = directory.buoyById.get(params.focusId!);
-      if (b) place = { kind: 'buoy', id: b.stationId, name: b.name, detail: `Buoy ${b.stationId}`, lngLat: [b.longitude, b.latitude] };
+      if (b)
+        place = {
+          kind: 'buoy',
+          id: b.stationId,
+          name: b.name,
+          detail: `Buoy ${b.stationId}`,
+          lngLat: [b.longitude, b.latitude],
+        };
     }
     if (place) {
+      setPlaying(false);
       setSelected(place);
       setFlyTarget(place);
     }
@@ -183,15 +203,16 @@ export default function MapScreen() {
         run={run}
         heatmapUri={heatmapUri}
         nwps={nwps}
-        spots={directory.spots}
-        buoys={directory.buoys}
-        beaches={directory.beaches}
-        favorites={favoriteMarkers}
+        spots={layers.spot ? directory.spots : []}
+        buoys={layers.buoy ? directory.buoys : []}
+        beaches={layers.beach ? directory.beaches : []}
+        favorites={favoriteMarkers.filter((marker) => layers[marker.kind])}
         selected={selected}
         beachOutline={beachOutline}
         onSelect={(place) => {
+          if (place) setPlaying(false);
           setSelected(place);
-          if (place) setLegendOpen(false);
+          setLegendOpen(false);
         }}
         cameraRef={camera}
         bottomInset={bottomInset}
@@ -201,21 +222,32 @@ export default function MapScreen() {
         <View style={styles.top} pointerEvents="box-none">
           <Pressable
             style={({ pressed }) => [styles.search, pressed && { borderColor: colors.accentBright }]}
-            onPress={() => setSearchOpen(true)}
+            onPress={() => {
+              setLegendOpen(false);
+              setSearchOpen(true);
+            }}
             accessibilityRole="search">
             <Icon name="search" size={15} color={colors.text2} />
-            <Text style={styles.searchText}>Search spots and buoys</Text>
+            <Text style={styles.searchText} numberOfLines={1}>
+              Search spots or buoys
+            </Text>
           </Pressable>
           <Pressable
             style={({ pressed }) => [styles.iconButton, (pressed || legendOpen) && { backgroundColor: colors.hover }]}
-            onPress={() => setLegendOpen((v) => !v)}
-            accessibilityLabel="Swell height legend">
-            <Icon name="info" size={17} color={colors.text1} />
+            onPress={() => {
+              setSelected(null);
+              setLegendOpen((v) => !v);
+            }}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: legendOpen }}
+            accessibilityLabel="Layers and swell height">
+            <Icon name="layers" size={17} color={colors.text1} />
+            <Text style={styles.layersText}>Layers</Text>
           </Pressable>
         </View>
         {legendOpen ? (
-          <View style={styles.legend} pointerEvents="none">
-            <Legend />
+          <View style={styles.legend} pointerEvents="box-none">
+            <Legend visible={layers} onChange={setLayers} updated={run?.updated} />
           </View>
         ) : null}
         {status ? (
@@ -236,18 +268,21 @@ export default function MapScreen() {
             <PlaceCard
               key={`${selected.kind}:${selected.id}`}
               place={selected}
-              onClose={() => setSelected(null)} onBeachGeometry={setBeachOutline} />
-          ) : null}
-          <Timeline
-            run={run}
-            index={index}
-            onIndex={(i) => {
-              setPlaying(false);
-              setIndex(i);
-            }}
-            playing={playing}
-            onTogglePlay={() => setPlaying((p) => !p)}
-          />
+              onClose={() => setSelected(null)}
+              onBeachGeometry={setBeachOutline}
+            />
+          ) : (
+            <Timeline
+              run={run}
+              index={index}
+              onIndex={(i) => {
+                setPlaying(false);
+                setIndex(i);
+              }}
+              playing={playing}
+              onTogglePlay={() => setPlaying((p) => !p)}
+            />
+          )}
         </View>
       </SafeAreaView>
 
@@ -268,7 +303,7 @@ const styles = StyleSheet.create({
   top: { flexDirection: 'row', gap: 8, paddingHorizontal: 12, paddingTop: 8 },
   search: {
     flex: 1,
-    height: 40,
+    height: 46,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 9,
@@ -278,10 +313,13 @@ const styles = StyleSheet.create({
     borderColor: colors.surfaceBorder,
     borderRadius: radius,
   },
-  searchText: { color: colors.text3, fontSize: 14 },
+  searchText: { flexShrink: 1, color: colors.text2, fontSize: 15 },
+  layersText: { color: colors.text, fontSize: 14, fontWeight: '500' },
   iconButton: {
-    width: 40,
-    height: 40,
+    flexDirection: 'row',
+    gap: 6,
+    paddingHorizontal: 12,
+    height: 46,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.surface,

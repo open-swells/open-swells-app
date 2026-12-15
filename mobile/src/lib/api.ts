@@ -1,3 +1,4 @@
+import { buoySummary, spotSummary } from './publicReports';
 import { API_URL } from './config';
 import { viewerTimeZone } from './format';
 
@@ -130,14 +131,25 @@ export async function getJSON<T>(path: string, init?: RequestInit): Promise<T> {
   return response.json() as Promise<T>;
 }
 
+async function report<T, U>(path: string, fallback: string, convert: (data: U) => T): Promise<T> {
+  try {
+    return await getJSON<T>(path);
+  } catch (error) {
+    if (!(error instanceof ApiError) || error.status !== 404) throw error;
+    return convert(await getJSON<U>(fallback));
+  }
+}
+
 export const api = {
   spots: () => getJSON<SpotListItem[]>('/api/spots'),
   buoys: () => getJSON<BuoyListItem[]>('/api/buoys'),
   beaches: () => getJSON<BeachListItem[]>('/api/beaches'),
   beach: (zoneId: string) => getJSON<BeachDetail>(`/api/beach/${encodeURIComponent(zoneId)}`),
   spotReport: (id: string) =>
-    getJSON<SpotSummary>(`/api/spot-report/${encodeURIComponent(id)}?tz=${encodeURIComponent(viewerTimeZone())}`),
-  buoyReport: (id: string) => getJSON<BuoySummary>(`/api/buoy-report/${encodeURIComponent(id)}`),
+    report(`/api/spot-report/${encodeURIComponent(id)}?tz=${encodeURIComponent(viewerTimeZone())}`,
+      `/api/v1/spots/${encodeURIComponent(id)}/report`, spotSummary),
+  buoyReport: (id: string) =>
+    report(`/api/buoy-report/${encodeURIComponent(id)}`, `/api/v1/buoys/${encodeURIComponent(id)}/report`, buoySummary),
   metadata: () => getJSON<ForecastMetadata>('/static/metadata.json', { cache: 'no-store' } as RequestInit),
 };
 

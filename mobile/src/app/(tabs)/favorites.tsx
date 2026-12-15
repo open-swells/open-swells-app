@@ -3,17 +3,14 @@ import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { FavoriteCard } from '@/components/FavoriteCard';
+import { DeviceFavorite, FavoriteCard } from '@/components/FavoriteCard';
 import { Icon } from '@/components/Icon';
 import { SearchOverlay } from '@/components/SearchOverlay';
 import { SignInButton } from '@/components/SignInButton';
-import { useAuth } from '@/lib/auth';
+import { signInConfigured, useAuth } from '@/lib/auth';
+import { savedLocations, useDirectory } from '@/lib/directory';
 import { useFavorites } from '@/lib/favorites';
-import {
-  orderFavoriteRows,
-  type FavoriteFilter,
-  type FavoritesSummaryPayload,
-} from '@/lib/favoritesOrder';
+import { orderFavoriteRows, type FavoriteFilter, type FavoritesSummaryPayload } from '@/lib/favoritesOrder';
 import { viewerTimeZone } from '@/lib/format';
 import { colors, radius } from '@/lib/theme';
 
@@ -31,6 +28,9 @@ const STALE_MS = 3 * 60 * 1000;
 export default function FavoritesScreen() {
   const { user, ready, authFetch } = useAuth();
   const favorites = useFavorites();
+  const directory = useDirectory();
+  const local = !user && !signInConfigured;
+  const [individualReports, setIndividualReports] = useState(false);
   const [summary, setSummary] = useState<Summary | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -47,10 +47,7 @@ export default function FavoritesScreen() {
     if (!s) return true;
     const loadedSpots = new Set(s.spots.map((x) => x.id));
     const loadedBuoys = new Set(s.buoys.map((x) => x.id));
-    return (
-      favorites.spots.some((id) => !loadedSpots.has(id)) ||
-      favorites.buoys.some((id) => !loadedBuoys.has(id))
-    );
+    return favorites.spots.some((id) => !loadedSpots.has(id)) || favorites.buoys.some((id) => !loadedBuoys.has(id));
   };
 
   const load = async (force = false) => {
@@ -70,6 +67,12 @@ export default function FavoritesScreen() {
     setError(null);
     try {
       const response = await authFetch(`/api/favorites/summary?tz=${encodeURIComponent(viewerTimeZone())}`);
+      // The website supports synced IDs even on servers without the mobile batch route.
+      if (response.status === 404) {
+        setIndividualReports(true);
+        return;
+      }
+      setIndividualReports(false);
       if (response.status === 429) throw new Error('Refreshing too often — try again in a minute.');
       if (!response.ok) throw new Error(`Could not load your forecasts (HTTP ${response.status}).`);
       setSummary((await response.json()) as Summary);
@@ -100,10 +103,14 @@ export default function FavoritesScreen() {
         <View>
           <Text style={styles.title}>Favorites</Text>
           <Text style={styles.subtitle}>
-            {user ? `${count} saved ${count === 1 ? 'location' : 'locations'}` : 'Sign in to load saved locations'}
+            {user
+              ? `${count} saved ${count === 1 ? 'location' : 'locations'}`
+              : local
+                ? 'Saved on this device'
+                : 'Sync with openswells.com'}
           </Text>
         </View>
-        {user ? (
+        {user || local ? (
           <Pressable
             onPress={() => setAdding(true)}
             style={({ pressed }) => [styles.add, pressed && { backgroundColor: colors.hover }]}
@@ -114,7 +121,37 @@ export default function FavoritesScreen() {
         ) : null}
       </View>
 
-      {!user ? (
+      {local || (user && individualReports) ? (
+        <FlatList
+          contentContainerStyle={styles.list}
+          data={savedLocations(directory, favorites)}
+          keyExtractor={(item) => `${item.kind}:${item.id}`}
+          ListEmptyComponent={
+            !directory.loaded || !favorites.loaded ? (
+              <ActivityIndicator style={{ marginTop: 40 }} />
+            ) : directory.error ? (
+              <Pressable onPress={directory.reload}>
+                <Text style={styles.error}>Locations unavailable. Tap to retry.</Text>
+              </Pressable>
+            ) : (
+              <View style={styles.empty}>
+                <Icon name="star" size={30} color={colors.kindBeach} />
+                <Text style={styles.emptyTitle}>Save your first spot</Text>
+                <Text style={styles.emptyText}>Star a spot or buoy on the map to find its forecast here.</Text>
+                <Pressable style={styles.find} onPress={() => setAdding(true)}>
+                  <Icon name="search" size={16} color="#fff" />
+                  <Text style={styles.addText}>Find a location</Text>
+                </Pressable>
+              </View>
+            )
+          }
+          initialNumToRender={4}
+          maxToRenderPerBatch={4}
+          windowSize={3}
+          ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
+          renderItem={({ item }) => <DeviceFavorite place={item} />}
+        />
+      ) : !user ? (
         <View style={styles.signedOut}>
           <Icon name="star" size={28} color={colors.text3} />
           <Text style={styles.emptyTitle}>Save the spots you surf</Text>
@@ -143,7 +180,7 @@ export default function FavoritesScreen() {
                   {(
                     [
                       ['all', `All ${count}`],
-                      ['spot', `Beaches ${favorites.spots.length}`],
+                      ['spot', `Spots ${favorites.spots.length}`],
                       ['buoy', `Buoys ${favorites.buoys.length}`],
                     ] as [Filter, string][]
                   ).map(([key, label]) => (
@@ -177,10 +214,11 @@ export default function FavoritesScreen() {
 
       <SearchOverlay
         visible={adding}
-        placeholder="Add a beach or buoy"
+        placeholder="Add a spot or buoy"
         onClose={() => setAdding(false)}
         onPick={async (r) => {
           setAdding(false);
+          setFilter('all');
           if (!favorites.isFavorite(r.kind, r.id)) await favorites.toggle(r.kind, r.id);
         }}
       />
@@ -203,7 +241,7 @@ const styles = StyleSheet.create({
   title: { color: '#fff', fontSize: 22, fontWeight: '600' },
   subtitle: { color: colors.text2, fontSize: 12, marginTop: 2 },
   add: {
-    height: 36,
+    height: 44,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
@@ -217,7 +255,7 @@ const styles = StyleSheet.create({
   list: { padding: 12, paddingBottom: 32 },
   filters: { flexDirection: 'row', gap: 6, marginBottom: 12 },
   chip: {
-    height: 30,
+    minHeight: 42,
     paddingHorizontal: 11,
     justifyContent: 'center',
     borderWidth: 1,
@@ -236,6 +274,16 @@ const styles = StyleSheet.create({
     fontSize: 12,
     marginBottom: 12,
   },
+  find: {
+    marginTop: 20,
+    flexDirection: 'row',
+    gap: 8,
+    alignItems: 'center',
+    backgroundColor: colors.accent,
+    paddingHorizontal: 16,
+    minHeight: 44,
+    borderRadius: radius,
+  },
   signedOut: { alignItems: 'center', paddingHorizontal: 28, paddingTop: 72 },
   empty: {
     alignItems: 'center',
@@ -245,6 +293,6 @@ const styles = StyleSheet.create({
     borderColor: colors.line,
     backgroundColor: colors.panel,
   },
-  emptyTitle: { color: '#fff', fontSize: 15, fontWeight: '600', marginTop: 12 },
-  emptyText: { color: colors.text2, fontSize: 12, lineHeight: 18, textAlign: 'center', marginTop: 6 },
+  emptyTitle: { color: '#fff', fontSize: 18, fontWeight: '600', marginTop: 12 },
+  emptyText: { color: colors.text2, fontSize: 14, lineHeight: 21, textAlign: 'center', marginTop: 6 },
 });

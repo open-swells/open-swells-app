@@ -92,3 +92,20 @@ export function searchDirectory(directory: Directory, query: string, limit = 40)
   results.sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name));
   return results.slice(0, limit);
 }
+
+/** Resolve saved IDs against the current directory, preserving custom order. */
+export function savedLocations(directory: Pick<Directory, 'spotById' | 'buoyById'>, favorites: { spots: string[]; buoys: string[]; order: string[] }) {
+  const results = new Map<string, SearchResult>();
+  for (const id of favorites.spots) {
+    const spot = directory.spotById.get(id);
+    if (spot) results.set(`spot:${id}`, { ...spot, kind: 'spot', detail: spot.region ?? 'Surf spot' });
+  }
+  for (const id of favorites.buoys) {
+    const buoy = directory.buoyById.get(id);
+    if (buoy) results.set(`buoy:${id}`, {
+      kind: 'buoy', id, name: buoy.name, detail: `Buoy ${id}`, lat: buoy.latitude, lon: buoy.longitude,
+    });
+  }
+  const keys = new Set([...favorites.order, ...results.keys()]);
+  return Array.from(keys, key => results.get(key)).filter(item => item !== undefined);
+}

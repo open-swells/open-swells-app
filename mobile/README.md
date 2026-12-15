@@ -10,7 +10,10 @@ Google account, in three bottom tabs, talking to the Go server in
 | **Favorites** | Saved beaches and buoys in your custom order with the current report, 16-day outlook and day cards: the website's favorites page. Pull to refresh, add from search, remove with the star. |
 | **Account** | Sign in with Google (the only sign-in), units (ft/m), links. Favorites are the same account as openswells.com. |
 
-There is no home page; the app opens on the map.
+The app opens on the map. Layers shows the swell scale and controls for
+surf spots, buoys and beach zones. Step through forecast times with the
+arrows, drag the timeline or tap Now to return to current conditions.
+Search also lists saved locations before you type.
 
 ### Stack
 
@@ -31,7 +34,9 @@ test runner.
 - **Map cards and the favorites tab** use JSON endpoints added for the app
   (`app/server/mobile_api.go`): `/api/spot-report/:id`,
   `/api/buoy-report/:id` and `/api/favorites/summary` (including your custom
-  favorite order and optional `?model=`).
+  favorite order and optional `?model=`). If a report route returns 404,
+  the app uses the public v1 spot or buoy report for current conditions.
+  The full forecast is still available by tapping View forecast.
 - **Forecast pages** (`/surf-spots/:id`, `/forecast/:id`, `/beach/:zone`)
   open in a WebView, in the "embedded" mode the web map's modal uses. The
   app sets `window.OpenSwellsApp` before the page loads; the page then shows
@@ -137,8 +142,16 @@ the same Wi-Fi work without setup. Set `EXPO_PUBLIC_API_URL` in
 
 ### Sign in with Google (optional for trying the map)
 
-The map, search, and full forecast sheets work signed out. To enable sign-in
-and synced favorites:
+The default iOS app (`com.openswells.app`) uses the website’s Google OAuth
+web client and a separate iOS client in Firebase project `open-swells-89714`.
+Both public client IDs are in `google-ios.json`. No OAuth secret or Firebase
+service account belongs in the app. The app uses the website’s favorites
+API and falls back to individual reports if the summary route returns 404.
+
+The map, search, and full forecast sheets work signed out. Builds without
+Google client IDs store favorites on the device. This list stays separate
+from account favorites and is not uploaded when sign-in is configured.
+For Android, custom bundle IDs, or your own server, check these settings:
 
 1. **Server**: run it with Firebase credentials (`/etc/open-swells/firebase.json`
    or `FIREBASE_CREDENTIALS`); without them the favorites routes return 503.

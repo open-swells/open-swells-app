@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState, type ComponentRef } from 'react';
 import { PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { clockFormatter, dayFormatter, tickFormatter, useNow } from '@/lib/format';
-import type { ForecastRun } from '@/lib/forecastRun';
+import { nearestHourIndex, type ForecastRun } from '@/lib/forecastRun';
 import { colors, fonts, radius } from '@/lib/theme';
 
 import { Icon } from './Icon';
@@ -85,7 +85,10 @@ export function Timeline({ run, index, onIndex, playing, onTogglePlay }: Props) 
     for (let h = 24, day = 1; h < lastHour; h += 24, day++) {
       ticks.push({
         pct: h / lastHour,
-        label: day % labelEvery === 0 ? tickFormatter.format(new Date(run.start + h * 3600e3)) : null,
+        label:
+          day % labelEvery === 0 && (1 - h / lastHour) * width > 18
+            ? tickFormatter.format(new Date(run.start + h * 3600e3))
+            : null,
       });
     }
   }
@@ -96,19 +99,45 @@ export function Timeline({ run, index, onIndex, playing, onTogglePlay }: Props) 
 
   return (
     <View style={styles.bar}>
-      <Pressable
-        onPress={onTogglePlay}
-        style={({ pressed }) => [styles.play, pressed && { backgroundColor: colors.hover }]}
-        accessibilityRole="button"
-        accessibilityLabel={playing ? 'Pause forecast' : 'Play forecast'}
-        disabled={!run}>
-        <Icon name={playing ? 'pause' : 'play'} size={18} color="#fff" />
-      </Pressable>
-      <View style={styles.now}>
-        <Text style={styles.day} numberOfLines={1}>
-          {valid ? dayFormatter.format(valid) : '--'}
-        </Text>
-        <Text style={styles.clock}>{valid ? clockFormatter.format(valid) : '--:--'}</Text>
+      <View style={styles.controls}>
+        <Pressable
+          onPress={onTogglePlay}
+          style={styles.play}
+          accessibilityRole="button"
+          accessibilityLabel={playing ? 'Pause forecast' : 'Play forecast'}
+          disabled={!run}>
+          <Icon name={playing ? 'pause' : 'play'} size={17} color="#fff" />
+        </Pressable>
+        <Pressable
+          style={styles.step}
+          accessibilityLabel="Previous forecast time"
+          accessibilityRole="button"
+          disabled={!run || index === 0}
+          onPress={() => onIndex(index - 1)}>
+          <Icon name="previous" size={15} color={index ? colors.text : colors.lineStrong} />
+        </Pressable>
+        <View style={styles.time}>
+          <Text style={styles.day} numberOfLines={1}>
+            {valid ? dayFormatter.format(valid) : 'Forecast'}
+          </Text>
+          <Text style={styles.clock}>{valid ? clockFormatter.format(valid) : '—'}</Text>
+        </View>
+        <Pressable
+          style={styles.step}
+          accessibilityLabel="Next forecast time"
+          accessibilityRole="button"
+          disabled={!run || hour === lastHour}
+          onPress={() => onIndex(index + 1)}>
+          <Icon name="chevronRight" size={15} color={hour === lastHour ? colors.lineStrong : colors.text} />
+        </Pressable>
+        <Pressable
+          style={styles.reset}
+          disabled={!run}
+          accessibilityRole="button"
+          accessibilityLabel="Return to current time"
+          onPress={() => run && onIndex(nearestHourIndex(run, Date.now()))}>
+          <Text style={styles.resetText}>Now</Text>
+        </Pressable>
       </View>
       <View
         ref={trackRef}
@@ -138,7 +167,9 @@ export function Timeline({ run, index, onIndex, playing, onTogglePlay }: Props) 
             {t.label ? <Text style={styles.tickLabel}>{t.label}</Text> : null}
           </View>
         ))}
-        {run && nowPct > 0 ? <View style={[styles.nowMark, { left: `${nowPct * 100}%` }]} pointerEvents="none" /> : null}
+        {run && nowPct > 0 ? (
+          <View style={[styles.nowMark, { left: `${nowPct * 100}%` }]} pointerEvents="none" />
+        ) : null}
         <View style={[styles.playhead, { left: `${pct * 100}%` }]} pointerEvents="none">
           <View style={styles.playheadKnob} />
         </View>
@@ -151,27 +182,35 @@ const RAIL_BOTTOM = 16;
 
 const styles = StyleSheet.create({
   bar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingVertical: 5,
-    paddingLeft: 5,
-    paddingRight: 14,
+    padding: 8,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.surfaceBorder,
     borderRadius: radius,
   },
-  play: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: radius },
-  now: {
-    width: 86,
-    paddingRight: 10,
-    borderRightWidth: 1,
-    borderRightColor: colors.line,
+  controls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  play: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radius,
+    backgroundColor: colors.accent,
   },
-  day: { color: '#fff', fontSize: 12, fontWeight: '500' },
-  clock: { color: colors.text2, fontSize: 10, fontFamily: fonts.mono, marginTop: 1 },
-  track: { flex: 1, height: 44, justifyContent: 'flex-end' },
+  step: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  reset: {
+    minWidth: 52,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radius,
+    backgroundColor: colors.hover,
+  },
+  resetText: { color: colors.accentSoft, fontWeight: '600', fontSize: 14 },
+  time: { flex: 1, alignItems: 'center' },
+  day: { color: '#fff', fontSize: 14, fontWeight: '600' },
+  clock: { color: colors.text2, fontSize: 12, fontFamily: fonts.mono, marginTop: 2 },
+  track: { height: 44, marginHorizontal: 10, justifyContent: 'flex-end' },
   rail: { position: 'absolute', left: 0, right: 0, bottom: RAIL_BOTTOM, height: 1, backgroundColor: colors.line },
   progress: { position: 'absolute', left: 0, bottom: RAIL_BOTTOM, height: 1, backgroundColor: colors.accentBright },
   tickWrap: { position: 'absolute', bottom: 0, top: 0, width: 0, alignItems: 'center' },
@@ -182,7 +221,7 @@ const styles = StyleSheet.create({
     width: 60,
     textAlign: 'center',
     fontFamily: fonts.mono,
-    fontSize: 9,
+    fontSize: 10,
     color: colors.text3,
   },
   nowMark: {
@@ -194,7 +233,14 @@ const styles = StyleSheet.create({
     borderRadius: 3,
     backgroundColor: colors.accentSoft,
   },
-  playhead: { position: 'absolute', top: 4, bottom: RAIL_BOTTOM - 4, width: 1, marginLeft: -0.5, backgroundColor: '#fff' },
+  playhead: {
+    position: 'absolute',
+    top: 4,
+    bottom: RAIL_BOTTOM - 4,
+    width: 1,
+    marginLeft: -0.5,
+    backgroundColor: '#fff',
+  },
   playheadKnob: {
     position: 'absolute',
     top: -3,

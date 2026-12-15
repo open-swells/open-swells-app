@@ -1,49 +1,97 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { colors, fonts, radius, SWELL_BANDS } from '@/lib/theme';
+import { ago, useNow } from '@/lib/format';
+import { colors, fonts, mapColors, radius, SWELL_BANDS } from '@/lib/theme';
 import { useUnits } from '@/lib/units';
 
-// The web map's swell height legend: one continuous scale, highest on top.
-export function Legend() {
+const layers = [
+  ['spot', 'Surf spots'],
+  ['buoy', 'Buoys'],
+  ['beach', 'Beach zones'],
+] as const;
+
+export type Layers = Record<(typeof layers)[number][0], boolean>;
+
+// Match the web heatmap anchors at band midpoints, ending at 12 meters.
+const stops = SWELL_BANDS.map(({ min, color }, i) => {
+  const next = SWELL_BANDS[i + 1];
+  return `${color} ${next ? ((min + next.min) / 24) * 100 : 100}%`;
+});
+
+export function Legend({
+  visible,
+  onChange,
+  updated,
+}: {
+  visible: Layers;
+  onChange: (layers: Layers) => void;
+  updated?: number;
+}) {
   const { units } = useUnits();
-  const floor = (i: number) => (units.metric ? SWELL_BANDS[i].min : SWELL_BANDS[i].ft);
-  const label = (i: number) => {
-    if (i === 0) return `< ${floor(1)}`;
-    return i < SWELL_BANDS.length - 1 ? `${floor(i)} – ${floor(i + 1)}` : `${floor(i)}+`;
-  };
+  const now = useNow();
   return (
     <View style={styles.legend}>
       <View style={styles.head}>
         <Text style={styles.title}>Swell height</Text>
-        <Text style={styles.unit}>{units.h}</Text>
+        <Text style={styles.label}>{units.h}</Text>
       </View>
-      {SWELL_BANDS.map((_, j) => {
-        const i = SWELL_BANDS.length - 1 - j;
-        return (
-          <View key={i} style={styles.band}>
-            <View style={[styles.swatch, { backgroundColor: SWELL_BANDS[i].color }]} />
-            <Text style={styles.label}>{label(i)}</Text>
+      <View style={styles.scale} />
+      <View style={styles.head}>
+        {[0, 3, 6, 9, 12].map((m) => (
+          <Text key={m} style={styles.label}>
+            {units.metric ? m : Math.round(m / 0.3048)}
+            {m === 12 ? '+' : ''}
+          </Text>
+        ))}
+      </View>
+      {layers.map(([key, label]) => (
+        <Pressable
+          key={key}
+          style={styles.row}
+          accessibilityRole="switch"
+          accessibilityState={{ checked: visible[key] }}
+          onPress={() => onChange({ ...visible, [key]: !visible[key] })}>
+          <View style={[styles.dot, { backgroundColor: mapColors[key] }]} />
+          <Text style={styles.name}>{label}</Text>
+          <View style={[styles.toggle, visible[key] && styles.on]}>
+            <View style={styles.knob} />
           </View>
-        );
-      })}
+        </Pressable>
+      ))}
+      {updated ? <Text style={styles.label}>Updated {ago(updated, now)}</Text> : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   legend: {
-    width: 128,
-    paddingVertical: 9,
-    paddingHorizontal: 10,
-    backgroundColor: colors.surface,
+    width: 244,
+    maxWidth: '100%',
+    padding: 14,
+    backgroundColor: colors.panel,
     borderWidth: 1,
-    borderColor: colors.surfaceBorder,
+    borderColor: colors.lineStrong,
     borderRadius: radius,
   },
-  head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 8 },
-  title: { fontSize: 11, fontWeight: '500', color: colors.text1 },
-  unit: { fontSize: 10, color: colors.text3, fontFamily: fonts.mono },
-  band: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 12 },
-  swatch: { width: 14, height: '100%' },
-  label: { fontSize: 10, color: colors.text2, fontFamily: fonts.mono },
+  head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 10 },
+  title: { fontSize: 14, fontWeight: '600', color: colors.text },
+  scale: {
+    height: 12,
+    marginBottom: 5,
+    experimental_backgroundImage: `linear-gradient(to right, ${stops.join(', ')})`,
+  },
+  label: { fontSize: 11, color: colors.text2, fontFamily: fonts.mono },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    minHeight: 46,
+    borderTopWidth: 1,
+    borderColor: colors.line,
+  },
+  dot: { width: 11, height: 11, borderRadius: 6, borderWidth: 1.5, borderColor: '#fff' },
+  name: { flex: 1, fontSize: 14, color: colors.text1 },
+  toggle: { width: 34, padding: 3, borderRadius: 11, backgroundColor: colors.lineStrong },
+  on: { alignItems: 'flex-end', backgroundColor: colors.accentBright },
+  knob: { width: 14, height: 14, borderRadius: 7, backgroundColor: '#fff' },
 });
