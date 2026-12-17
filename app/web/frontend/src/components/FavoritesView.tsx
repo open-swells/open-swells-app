@@ -244,7 +244,7 @@ export function FavoritesView(props: { active: boolean }) {
         <header class="sticky top-0 z-30 h-16 border-b border-[#2f3137] bg-[#0e0f12]/95 backdrop-blur">
           <div class="relative max-w-[1440px] h-full mx-auto px-4 sm:px-6 flex items-center justify-between">
             <a href="/" class="flex items-center gap-2 text-sm font-semibold text-white">
-              <img class="brand-mark" src="/favicon.svg" alt="" width="18" height="18" style={{ flex: 'none', "border-radius": '4px' }} />
+              <img class="brand-mark" src="/favicon.svg" alt="" width="18" height="18" style={{ flex: 'none' }} />
               <span class="brand-word">OpenSwells</span>
             </a>
 
