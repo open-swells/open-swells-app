@@ -48,6 +48,13 @@ var EventsJS []byte
 //go:embed sw.js
 var ServiceWorkerJS []byte
 
+// FaviconSVG is the site icon: a crop of the swell-height contour map with a
+// stretch of coastline. It is served at /favicon.svg and /favicon.ico, and
+// rasterised for the install (PWA) and Apple touch icons.
+//
+//go:embed favicon.svg
+var FaviconSVG []byte
+
 // PWAJS registers the service worker and shows the install prompt.
 //
 //go:embed pwa.js

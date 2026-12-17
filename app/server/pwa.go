@@ -9,12 +9,15 @@ import (
 	"image/color"
 	"image/png"
 	"io/fs"
-	"math"
+	"log"
 	"net/http"
+	"regexp"
+	"strconv"
 	"sync"
 
 	"github.com/gin-gonic/gin"
 	webstatic "github.com/open-swells/open-swells-app/web/static"
+	"golang.org/x/image/vector"
 )
 
 // Progressive web app support: the install manifest, its icons, and a small
@@ -86,13 +89,18 @@ var (
 	pwaIcons    map[int][]byte
 )
 
-// pwaIcon returns the app icon as a PNG of the given size (180, 192 or 512).
+// pwaIcon returns the app icon (the favicon, rasterised) as a PNG of the given size (180, 192 or 512).
 func pwaIcon(size int) []byte {
 	pwaIconOnce.Do(func() {
 		pwaIcons = map[int][]byte{}
 		for _, s := range []int{180, 192, 512} {
 			var buf bytes.Buffer
-			if err := png.Encode(&buf, drawPWAIcon(s)); err == nil {
+			img, err := drawPWAIcon(s)
+			if err != nil {
+				log.Printf("pwa icon %d: %v", s, err)
+				continue
+			}
+			if err := png.Encode(&buf, img); err == nil {
 				pwaIcons[s] = buf.Bytes()
 			}
 		}
@@ -100,76 +108,150 @@ func pwaIcon(size int) []byte {
 	return pwaIcons[size]
 }
 
-// drawPWAIcon draws the OpenSwells wave mark (the favicon's path,
-// M4 20c4 0 4-4 8-4s4 4 8 4 4-4 8-4 in a 32-unit box) on the page
-// background. The mark is scaled to sit inside the central 80% circle that
-// maskable icons keep after cropping.
-func drawPWAIcon(size int) *image.RGBA {
-	bg := color.RGBA{0x0e, 0x0f, 0x12, 0xff}
-	fg := color.RGBA{0x3b, 0x82, 0xf6, 0xff}
+// drawPWAIcon rasterises the favicon (web/static/favicon.svg) at the given
+// size. The icon is a full-bleed map crop, so a maskable crop only trims the
+// edges and one image serves both manifest purposes.
+func drawPWAIcon(size int) (*image.RGBA, error) {
+	fills, err := parseIconSVG(webstatic.FaviconSVG)
+	if err != nil {
+		return nil, err
+	}
 	img := image.NewRGBA(image.Rect(0, 0, size, size))
-	for i := 0; i < len(img.Pix); i += 4 {
-		img.Pix[i], img.Pix[i+1], img.Pix[i+2], img.Pix[i+3] = bg.R, bg.G, bg.B, bg.A
-	}
-
-	type pt struct{ x, y float64 }
-	curves := [][4]pt{
-		{{4, 20}, {8, 20}, {8, 16}, {12, 16}},
-		{{12, 16}, {16, 16}, {16, 20}, {20, 20}},
-		{{20, 20}, {24, 20}, {24, 16}, {28, 16}},
-	}
-	const scale = 0.62 // of the full box, keeps the stroke inside the safe zone
-	unit := float64(size) / 32 * scale
-	offset := float64(size) / 2
-	toPx := func(p pt) pt { return pt{offset + (p.x-16)*unit, offset + (p.y-18)*unit} }
-
-	var line []pt
-	for _, c := range curves {
-		for i := 0; i <= 24; i++ {
-			t := float64(i) / 24
-			u := 1 - t
-			p := pt{
-				u*u*u*c[0].x + 3*u*u*t*c[1].x + 3*u*t*t*c[2].x + t*t*t*c[3].x,
-				u*u*u*c[0].y + 3*u*u*t*c[1].y + 3*u*t*t*c[2].y + t*t*t*c[3].y,
-			}
-			line = append(line, toPx(p))
+	scale := float32(size) / 32 // the favicon's viewBox is 0 0 32 32
+	for _, f := range fills {
+		r := vector.NewRasterizer(size, size)
+		if err := tracePath(r, f.d, scale); err != nil {
+			return nil, err
 		}
+		r.Draw(img, img.Bounds(), image.NewUniform(f.col), image.Point{})
 	}
-	half := 3.0 / 2 * unit // stroke-width 3, round caps
-
-	minX, minY, maxX, maxY := math.Inf(1), math.Inf(1), math.Inf(-1), math.Inf(-1)
-	for _, p := range line {
-		minX, minY = math.Min(minX, p.x), math.Min(minY, p.y)
-		maxX, maxY = math.Max(maxX, p.x), math.Max(maxY, p.y)
-	}
-	x0, x1 := int(minX-half-1), int(maxX+half+2)
-	y0, y1 := int(minY-half-1), int(maxY+half+2)
-	for y := y0; y < y1; y++ {
-		for x := x0; x < x1; x++ {
-			cx, cy := float64(x)+0.5, float64(y)+0.5
-			d := math.Inf(1)
-			for i := 1; i < len(line); i++ {
-				d = math.Min(d, segmentDistance(cx, cy, line[i-1].x, line[i-1].y, line[i].x, line[i].y))
-			}
-			cover := math.Max(0, math.Min(1, half+0.5-d))
-			if cover == 0 {
-				continue
-			}
-			o := img.PixOffset(x, y)
-			mix := func(a, b uint8) uint8 { return uint8(math.Round(float64(a)*(1-cover) + float64(b)*cover)) }
-			img.Pix[o], img.Pix[o+1], img.Pix[o+2] = mix(bg.R, fg.R), mix(bg.G, fg.G), mix(bg.B, fg.B)
-		}
-	}
-	return img
+	return img, nil
 }
 
-func segmentDistance(px, py, ax, ay, bx, by float64) float64 {
-	dx, dy := bx-ax, by-ay
-	t := 0.0
-	if l := dx*dx + dy*dy; l > 0 {
-		t = math.Max(0, math.Min(1, ((px-ax)*dx+(py-ay)*dy)/l))
+type iconFill struct {
+	col color.RGBA
+	d   string
+}
+
+var iconPathRE = regexp.MustCompile(`<path fill="#([0-9a-fA-F]{6})" d="([^"]+)"`)
+
+// parseIconSVG reads the favicon's filled paths in paint order. The favicon
+// is hand-written to this shape: one fill colour and one path per element.
+func parseIconSVG(svg []byte) ([]iconFill, error) {
+	var out []iconFill
+	for _, m := range iconPathRE.FindAllSubmatch(svg, -1) {
+		rgb, err := hex.DecodeString(string(m[1]))
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, iconFill{color.RGBA{rgb[0], rgb[1], rgb[2], 0xff}, string(m[2])})
 	}
-	return math.Hypot(px-(ax+t*dx), py-(ay+t*dy))
+	if len(out) == 0 {
+		return nil, fmt.Errorf("favicon has no filled paths")
+	}
+	return out, nil
+}
+
+var pathTokenRE = regexp.MustCompile(`[A-Za-z]|[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?`)
+
+// tracePath feeds SVG path data to r, scaled from viewBox units to pixels.
+// It supports the commands the favicon uses: M L H V C Q Z, absolute and
+// relative, with implicit repeats.
+func tracePath(r *vector.Rasterizer, d string, scale float32) error {
+	tokens := pathTokenRE.FindAllString(d, -1)
+	var cmd byte
+	var cx, cy, sx, sy float32
+	i := 0
+	num := func() (float32, error) {
+		if i >= len(tokens) {
+			return 0, fmt.Errorf("path %q ends mid-command", d)
+		}
+		v, err := strconv.ParseFloat(tokens[i], 32)
+		i++
+		return float32(v), err
+	}
+	// pts reads n coordinate pairs, relative to the current point for
+	// lowercase commands, and returns them scaled to pixels.
+	pts := func(n int, rel bool) ([]float32, error) {
+		out := make([]float32, 0, 2*n)
+		for k := 0; k < n; k++ {
+			x, err := num()
+			if err != nil {
+				return nil, err
+			}
+			y, err := num()
+			if err != nil {
+				return nil, err
+			}
+			if rel {
+				x, y = x+cx, y+cy
+			}
+			out = append(out, x, y)
+		}
+		return out, nil
+	}
+	for i < len(tokens) {
+		if t := tokens[i]; len(t) == 1 && (t[0]|0x20) >= 'a' && (t[0]|0x20) <= 'z' {
+			cmd = t[0]
+			i++
+			if cmd == 'Z' || cmd == 'z' {
+				r.ClosePath()
+				cx, cy = sx, sy
+				continue
+			}
+		}
+		rel := cmd >= 'a'
+		switch cmd | 0x20 {
+		case 'm':
+			p, err := pts(1, rel)
+			if err != nil {
+				return err
+			}
+			cx, cy, sx, sy = p[0], p[1], p[0], p[1]
+			r.MoveTo(cx*scale, cy*scale)
+			cmd -= 'M' - 'L' // further pairs after a move are lines (M→L, m→l)
+		case 'l':
+			p, err := pts(1, rel)
+			if err != nil {
+				return err
+			}
+			cx, cy = p[0], p[1]
+			r.LineTo(cx*scale, cy*scale)
+		case 'h', 'v':
+			v, err := num()
+			if err != nil {
+				return err
+			}
+			switch {
+			case cmd == 'H':
+				cx = v
+			case cmd == 'h':
+				cx += v
+			case cmd == 'V':
+				cy = v
+			default:
+				cy += v
+			}
+			r.LineTo(cx*scale, cy*scale)
+		case 'q':
+			p, err := pts(2, rel)
+			if err != nil {
+				return err
+			}
+			r.QuadTo(p[0]*scale, p[1]*scale, p[2]*scale, p[3]*scale)
+			cx, cy = p[2], p[3]
+		case 'c':
+			p, err := pts(3, rel)
+			if err != nil {
+				return err
+			}
+			r.CubeTo(p[0]*scale, p[1]*scale, p[2]*scale, p[3]*scale, p[4]*scale, p[5]*scale)
+			cx, cy = p[4], p[5]
+		default:
+			return fmt.Errorf("path %q: unsupported command %q", d, string(cmd))
+		}
+	}
+	return nil
 }
 
 // registerPWARoutes serves the manifest, icons, service worker and install
