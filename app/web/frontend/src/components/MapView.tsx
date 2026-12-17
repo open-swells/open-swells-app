@@ -248,7 +248,7 @@ export function MapView(props: { active: boolean; onEngineReady?: (engine: MapEn
         <div class="title hidden sm:block justify-self-start min-w-fit">
           <h1>
             <a href="/" class="map-surface map-chip">
-              <img class="brand-mark" src="/favicon.svg" alt="" width="18" height="18" style={{ flex: 'none', "border-radius": '4px' }} />
+              <img class="brand-mark" src="/favicon.svg" alt="" width="18" height="18" style={{ flex: 'none' }} />
               OpenSwells
             </a>
           </h1>
