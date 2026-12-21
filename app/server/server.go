@@ -101,6 +101,11 @@ type LandingPageData struct {
 	Live     LandingReport
 	// ENSO is the El Niño popup; nil when ENSO is neutral or not loaded.
 	ENSO *ensoTeaser
+	// Board is the well-known breaks, best first, linked above the report.
+	Board []LandingSpot
+	// PublishedUnixMs is when the current forecast run was published, 0
+	// when unknown.
+	PublishedUnixMs int64
 }
 
 type BuoyPageData struct {
@@ -1661,17 +1666,23 @@ func run() {
 	router.GET(ensoPagePath+"/swell-map.jpg", expensiveConcurrency, pacificSwellMapHandler(forecastDir))
 
 	router.GET("/", func(c *gin.Context) {
+		var published int64
+		if t, ok := currentHeatmapMeta(forecastDir).Published(); ok {
+			published = t.UnixMilli()
+		}
 		renderTemplate(c, tmpl, "landing.html", LandingPageData{
 			SEO: SEOPage{
 				Title:       "OpenSwells | Free 16-Day Surf Forecasts",
 				Description: "Explore free 16-day swell forecasts, current conditions and live surf cams for thousands of surf spots worldwide.",
 				Canonical:   siteURL + "/", OpenGraphTitle: "OpenSwells Surf Forecasts",
 			},
-			SpotCount: spotStore.Count(),
-			BuoyCount: stationStore.ActiveCount(),
-			CamCount:  camStore.SpotCount(),
-			Live:      landing.reportForModel(forecastDir, spotStore, surfZoneStore, siteURL, c.Query("spot"), c.Query("model")),
-			ENSO:      newENSOTeaser(ensoTracker.Current()),
+			SpotCount:       spotStore.Count(),
+			BuoyCount:       stationStore.ActiveCount(),
+			CamCount:        camStore.SpotCount(),
+			Live:            landing.reportForModel(forecastDir, spotStore, surfZoneStore, siteURL, c.Query("spot"), c.Query("model")),
+			ENSO:            newENSOTeaser(ensoTracker.Current()),
+			Board:           landing.ranking(forecastDir, spotStore),
+			PublishedUnixMs: published,
 		})
 	})
 
