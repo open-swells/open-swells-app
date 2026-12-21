@@ -463,7 +463,7 @@ func TestEmbeddedThemeAsset(t *testing.T) {
 // The server-rendered pages that use Tailwind utilities link the compiled
 // stylesheet, and it carries the utilities they rely on.
 func TestEmbeddedPagesCSS(t *testing.T) {
-	for _, want := range []string{"*,:after,:before{", ".max-w-6xl{", ".text-\\[\\#8b9099\\]{", ".md\\:text-6xl{"} {
+	for _, want := range []string{"*,:after,:before{", ".max-w-6xl{", ".text-\\[\\#8b9099\\]{", ".md\\:pt-16{"} {
 		if !bytes.Contains(webstatic.PagesCSS, []byte(want)) {
 			t.Errorf("compiled pages stylesheet is missing %q; run npm --prefix web/frontend run build", want)
 		}
