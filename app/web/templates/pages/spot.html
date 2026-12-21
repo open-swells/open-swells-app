@@ -96,7 +96,9 @@
                         } else {
                             url.searchParams.delete('model');
                         }
-                        window.location.assign(url.toString());
+                        // Replace, so Back leaves the spot instead of
+                        // stepping through the models tried on it.
+                        window.location.replace(url.toString());
                     });
                 }
             });
