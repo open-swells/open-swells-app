@@ -249,7 +249,7 @@ export function MapView(props: { active: boolean; onEngineReady?: (engine: MapEn
           <h1>
             <a href="/" class="map-surface map-chip">
               <img class="brand-mark" src="/favicon.svg" alt="" width="18" height="18" style={{ flex: 'none' }} />
-              OpenSwells
+              <span class="wordmark">OpenSwells</span>
             </a>
           </h1>
         </div>

@@ -71,6 +71,8 @@
 
     --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    /* The OpenSwells wordmark only: header logo, hero, footer. */
+    --font-brand: 'Familjen Grotesk', var(--font-sans);
 
     /* One corner radius for every control and surface. Deliberately tiny:
        the UI is square-cut, this only takes the pixel off the corners. */
@@ -127,6 +129,7 @@ body {
 button, input, select, textarea { font: inherit; letter-spacing: 0; }
 
 .mono { font-family: var(--font-mono); }
+.wordmark { font-family: var(--font-brand); font-weight: 700; letter-spacing: -.01em; }
 
 /* Readings line up column-to-column and stop jittering as values animate. */
 .mono, .fc-height, [data-local-time] {
