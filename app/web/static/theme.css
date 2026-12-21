@@ -366,13 +366,23 @@ button.menu-item { font-family: inherit; }
 .menu-item > svg { flex: none; width: 15px; height: 15px; color: var(--text-3); }
 .menu-item:hover > svg { color: var(--text-1); }
 .menu-item .menu-hint { margin-left: auto; font-size: 11px; color: var(--text-3); }
-.menu-item[aria-current="true"] { color: #fff; }
+.menu-item[aria-current="true"], .menu-item[aria-current="page"] { color: #fff; }
 .menu-item > .menu-check { margin-left: auto; width: 14px; height: 14px; color: var(--text-1); }
 .menu-info { padding: 0 8px 6px; }
 .menu-info .station-meta { margin-top: 2px; line-height: 1.6; overflow-wrap: anywhere; }
 .menu-info-link { display: inline-block; margin-top: 4px; font-size: 11px; color: var(--accent-soft); text-decoration: underline; text-underline-offset: 2px; }
 /* sections only phones need: the header carries them on wider screens */
 .menu-phone-only { display: none; }
+
+/* Site header nav: phones keep Map and fold the .nav-wide links into the
+   sitenavmenu dropdown, with taller rows for thumbs. */
+.nav-menu { display: none; }
+.nav-menu .menu { width: 200px; }
+.nav-menu .menu-item { min-height: 40px; padding: 0 10px; font-size: 14px; text-decoration: none; }
+@media (max-width: 640px) {
+    .site-nav .nav-wide { display: none; }
+    .nav-menu { display: inline-flex; }
+}
 
 /* NWS notices as one yellow button and popover (phones; wider screens
    show the headlines as banners) */
