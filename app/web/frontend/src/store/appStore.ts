@@ -441,12 +441,37 @@ async function toggleFavorite(type: FavoriteKind, id: string): Promise<boolean> 
 // --- Modal Forecast ---
 const [modalForecast, setModalForecast] = createSignal<ModalForecastState | null>(null);
 
+// On a phone the dialog covers the whole screen and hides the map behind it,
+// so forecasts open as their own page instead (back returns to the map).
+// The mobile app's WebView keeps its own handling.
+function opensAsPage(): boolean {
+  if (typeof window === 'undefined' || window.OpenSwellsApp) return false;
+  return window.matchMedia?.('(max-width: 767px)').matches ?? false;
+}
+
+function forecastUrl(path: string, initialDay?: string | null, withModel = false): string {
+  const params = new URLSearchParams();
+  const model = withModel ? new URLSearchParams(window.location.search).get('model') : null;
+  if (model && model !== 'noaa') params.set('model', model);
+  if (initialDay) params.set('day', initialDay);
+  const query = params.toString();
+  return query ? `${path}?${query}` : path;
+}
+
+function showForecast(state: ModalForecastState) {
+  if (opensAsPage()) {
+    window.location.assign(state.url);
+    return;
+  }
+  setModalForecast(state);
+}
+
 function openForecast(stationId: string, stationName = '', initialDay?: string | null) {
   if (!stationId) return;
-  setModalForecast({
+  showForecast({
     kind: 'buoy',
     id: stationId,
-    url: `/forecast/${encodeURIComponent(stationId)}`,
+    url: forecastUrl(`/forecast/${encodeURIComponent(stationId)}`, initialDay),
     title: stationName || `Buoy ${stationId}`,
     favorite: { type: 'buoy', id: stationId },
     initialDay: initialDay ?? null,
@@ -461,10 +486,10 @@ function openSpot(spotId: string, spotName = '', initialDay?: string | null) {
   } catch {
     /* ignore */
   }
-  setModalForecast({
+  showForecast({
     kind: 'spot',
     id: spotId,
-    url: `/surf-spots/${encodeURIComponent(spotId)}`,
+    url: forecastUrl(`/surf-spots/${encodeURIComponent(spotId)}`, initialDay, true),
     title: spotName || 'Spot forecast',
     favorite: { type: 'spot', id: spotId },
     initialDay: initialDay ?? null,
@@ -473,7 +498,7 @@ function openSpot(spotId: string, spotName = '', initialDay?: string | null) {
 
 function openBeach(zoneId: string, zoneName = '') {
   if (!zoneId) return;
-  setModalForecast({
+  showForecast({
     kind: 'beach',
     id: zoneId,
     url: `/beach/${encodeURIComponent(zoneId)}`,

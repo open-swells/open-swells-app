@@ -23,8 +23,9 @@
     .rp-map-col { flex: 0 0 auto; padding-right: 0 !important; }
     .rp-label { margin: 0 0 10px; font-family: var(--font-mono); font-size: 10px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--text-3); }
 
-    .rp-today-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
-    .rp-today-head .rp-label { margin: 0; white-space: nowrap; }
+    /* the head holds only the hover readout; it keeps its line so
+       the chart doesn't jump when the pointer enters */
+    .rp-today-head { display: flex; align-items: baseline; justify-content: flex-end; gap: 12px; min-height: 15px; margin-bottom: 8px; }
     .today-readout { min-width: 0; font-family: var(--font-mono); font-size: 10px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .today-readout b { font-weight: 600; color: var(--text-1); }
     .today-chart svg { display: block; width: 100%; overflow: visible; }
@@ -56,6 +57,18 @@
     .exposure-arc .swell-arrow { stroke: #fff; stroke-width: 1.5; stroke-linejoin: round; paint-order: stroke; vector-effect: non-scaling-stroke; }
     .exposure-arc .swell-arrow.primary { fill: var(--swell); }
     .exposure-arc .swell-arrow.secondary { fill: var(--swell-2); }
+    .exposure-coords {
+        position: absolute; left: 6px; bottom: 6px; max-width: calc(100% - 12px);
+        display: inline-flex; align-items: center; gap: 5px; padding: 3px 6px;
+        border: 0; border-radius: var(--radius); cursor: pointer;
+        background: color-mix(in srgb, #111214 72%, transparent); color: #e6e8eb;
+        font-family: var(--font-mono); font-size: 9px; line-height: 1.3; white-space: nowrap;
+        backdrop-filter: blur(2px);
+    }
+    .exposure-coords span { overflow: hidden; text-overflow: ellipsis; }
+    .exposure-coords svg { width: 10px; height: 10px; flex: none; opacity: .75; }
+    .exposure-coords:hover { background: color-mix(in srgb, #111214 88%, transparent); color: #fff; }
+    .exposure-coords:hover svg { opacity: 1; }
 
     /* tablets: now and the map side by side, today beneath */
     @media (max-width: 1023px) {
@@ -81,12 +94,15 @@
         .rp-height { font-size: 30px; }
         .rp-props { grid-area: props; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
         .rp-today-col { grid-area: today; margin-top: 20px; }
+        /* the thumbnail is too small for the numbers: copy icon only */
+        .exposure-coords { left: 4px; bottom: 4px; padding: 4px; }
+        .exposure-coords span { display: none; }
     }
 </style>
 {{$r := .Report}}
 <div class="report">
     {{/* inside the report so phones can set it beside the map, over the headline */}}
-    <div class="section-label rp-report-label min-w-0">Report <span class="normal-case font-normal tracking-normal text-[#8b9099]">&middot; model, valid <span data-local-time="{{.Report.ValidUnixMs}}">{{.Report.Valid}}</span></span></div>
+    <div class="section-label rp-report-label min-w-0">Report <span class="normal-case font-normal tracking-normal text-[#8b9099]">&middot; <span data-spot-clock></span> local time</span></div>
     <section class="rp-now-col" aria-label="Current conditions">
         {{if and $r.Rating $r.Surf}}
         <div class="rp-now" data-current-condition-card data-valid-ms="{{$r.ValidUnixMs}}" style="--condition-color: {{template "condcolor" $r.Rating}};">
@@ -161,8 +177,7 @@
     {{if .HasConditions}}
     <section class="rp-today-col" aria-label="Today">
         <div class="rp-today-head">
-            <h2 class="rp-label" data-today-title>Today</h2>
-            <div class="today-readout" data-today-readout></div>
+            <div class="today-readout" data-today-readout aria-live="polite"></div>
         </div>
         <div class="today-chart" data-today-chart></div>
     </section>
@@ -177,6 +192,7 @@
                 {{range .Exposure.Arrows}}<path class="swell-arrow {{.Kind}}" d="{{.Path}}"/>{{end}}
                 <circle class="beach" cx="50" cy="50" r="2.2"/>
             </svg>
+            {{if .Coordinates}}<button type="button" class="exposure-coords" data-copy-coords="{{printf "%.6f, %.6f" .Latitude .Longitude}}" title="Copy coordinates" aria-label="Copy coordinates {{.Coordinates}}"><span data-coords-text>{{.Coordinates}}</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg></button>{{end}}
         </div>
     </section>
     {{end}}
@@ -211,6 +227,36 @@
         sideBySide.addEventListener('change', fitMap);
     });
 
+    // the spot's local time in the report label, kept to the minute
+    document.addEventListener('DOMContentLoaded', () => {
+        const clockEl = document.querySelector('[data-spot-clock]');
+        if (clockEl) {
+            const fmt = window.FORECAST_CLOCK.formatter({ hour: 'numeric', minute: '2-digit' });
+            const tick = () => {
+                clockEl.textContent = fmt.format(new Date());
+                setTimeout(tick, 60000 - (Date.now() % 60000) + 50);
+            };
+            tick();
+            clockEl.title = window.FORECAST_CLOCK.timeZone;
+        }
+        const copy = document.querySelector('[data-copy-coords]');
+        if (copy) {
+            const text = copy.querySelector('[data-coords-text]');
+            const label = text.textContent;
+            let reset;
+            copy.addEventListener('click', async () => {
+                try {
+                    await navigator.clipboard.writeText(copy.dataset.copyCoords);
+                    text.textContent = 'Copied';
+                } catch {
+                    text.textContent = 'Copy failed';
+                }
+                clearTimeout(reset);
+                reset = setTimeout(() => { text.textContent = label; }, 1400);
+            });
+        }
+    });
+
     document.addEventListener('DOMContentLoaded', () => {
         const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
         const RATING = { epic: css('--cond-epic'), good: css('--cond-good'), fair: css('--cond-fair'), poor: css('--cond-poor') };
@@ -219,7 +265,6 @@
         const clock = window.FORECAST_CLOCK;
         const hourFmt = clock.formatter({ hour: 'numeric' });
         const timeFmt = clock.formatter({ hour: 'numeric', minute: '2-digit' });
-        const dayFmt = clock.formatter({ weekday: 'short', month: 'short', day: 'numeric' });
         const shortHour = d => hourFmt.format(d).toLowerCase().replace(' ', '');
         const shortTime = d => timeFmt.format(d).toLowerCase().replace(' ', '');
         const now = new Date();
@@ -280,13 +325,6 @@
             if (nowCond.surf) card.querySelector('[data-current-height]').textContent = nowCond.surf;
         });
         if (!el || !window.d3 || !hours.length) return;
-        // phones keep the title short so the best-hour readout beside it fits
-        const shortDayFmt = clock.formatter({ weekday: 'short' });
-        const setTitle = () => {
-            document.querySelector('[data-today-title]').textContent =
-                `Today · ${(el.clientWidth < 420 ? shortDayFmt : dayFmt).format(now)}`;
-        };
-
         const tideCurve = [];
         for (let t = +dayStart; t <= +dayEnd; t += 15 * 60e3) {
             const v = tideAt(t);
@@ -299,13 +337,13 @@
         // sunrise and sunset at the spot, in the viewer's day
         const sun = SUN.between(window.SUN_SITE, +dayStart, +dayEnd);
 
-        const best = hours.reduce((a, b) => (betterHour(b, a) ? b : a));
         const peakSurf = hours.reduce((a, b) => (b.ft_hi > a.ft_hi ? b : a));
         const peakWind = hasWind ? windHours.reduce((a, b) => (b.wmph > a.wmph ? b : a)) : null;
 
         const readout = document.querySelector('[data-today-readout]');
         const rated = h => `<b style="color:${RATING[h.rating] || '#fff'}">${h.rating.toUpperCase()}</b>`;
-        const summary = `Best ${rated(best)} at <b>${shortHour(best.t)}</b> · peak <b>${peakSurf.surf}</b>`;
+        // the chart speaks for the day; the readout only shows the hovered hour
+        const summary = '';
         const describe = h => {
             const parts = [`<b>${shortHour(h.t)}</b>`, `<b>${h.surf}</b>`];
             const tide = tideAt(+h.t);
@@ -317,7 +355,6 @@
         readout.innerHTML = summary;
 
         function draw() {
-            setTitle();
             el.replaceChildren();
             const width = el.clientWidth;
             if (!width) return;

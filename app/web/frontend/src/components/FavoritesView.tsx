@@ -590,13 +590,16 @@ export function FavoritesView(props: { active: boolean }) {
                       item.type === 'buoy'
                         ? appStore.userBuoys().includes(item.id)
                         : appStore.userSpots().includes(item.id);
-                    const href = () =>
-                      item.type === 'buoy'
-                        ? `/forecast/${encodeURIComponent(item.id)}`
-                        : `/surf-spots/${encodeURIComponent(item.id)}`;
                     return (
-                      <div class="search-row">
-                        <a href={href()} class="search-row-main">
+                      <button
+                        type="button"
+                        class={`search-row ${added() ? 'is-added' : ''}`}
+                        disabled={added()}
+                        onClick={() => handleAddFavorite(item.type, item.id)}
+                        title={added() ? 'Already in favorites' : 'Add to favorites'}
+                        aria-label={added() ? `${item.name} is already in favorites` : `Add ${item.name} to favorites`}
+                      >
+                        <span class="search-row-main">
                           <span class="search-row-name">{item.name}</span>
                           <span class="search-row-meta">
                             <span class={`search-row-kind ${item.type === 'buoy' ? 'is-buoy' : 'is-beach'}`}>
@@ -604,16 +607,12 @@ export function FavoritesView(props: { active: boolean }) {
                             </span>
                             <span class="truncate">{item.meta}</span>
                           </span>
-                        </a>
-                        <button
-                          type="button"
+                        </span>
+                        <span
                           class={`page-header-action page-favorite-button ${added() ? 'is-favorite' : ''}`}
-                          disabled={added()}
-                          onClick={() => handleAddFavorite(item.type, item.id)}
-                          title={added() ? 'Already in favorites' : 'Add to favorites'}
-                          aria-label={added() ? 'Already in favorites' : `Add ${item.name} to favorites`}
+                          aria-hidden="true"
                         />
-                      </div>
+                      </button>
                     );
                   }}
                 </For>
