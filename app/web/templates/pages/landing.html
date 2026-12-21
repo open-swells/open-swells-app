@@ -22,23 +22,23 @@
         /* Hero buttons are a size up from the app-wide 32px control height. */
         .cta-button, .ghost-button { height: 34px; padding: 0 14px; font-size: 13px; }
 
-        /* --- Model raster background ---------------------------------------
-           A quantized swell-height heatmap: a fine grid of cells coloured by
-           a noisy field that steps forward in discrete ticks, like a wave
-           model run. The canvas sits behind the hero, the SVG graticule sits
-           on top of it, and a radial shade keeps the text readable. The cells
-           under the cursor rise a few bands and settle back behind it, so the
-           pointer leaves a short wake in the field. The field
-           is about a screen tall and fades out behind the live report, so the
-           report's height doesn't stretch it. */
+        /* --- Swell field background -----------------------------------------
+           A pixelated sea: each cell is coloured by a slowly moving swell
+           field on the map's own low-to-high ramp. The canvas holds one pixel
+           per cell and CSS scales it up; .field-grid rules the gaps between
+           cells. The field is about a screen tall and fades out behind the
+           live report, so the report's height doesn't stretch it. */
         .hero { position: relative; overflow: hidden; }
         .chart-field {
             position: absolute; top: 0; left: 0; right: 0; height: min(100vh, 900px); overflow: hidden;
             -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 160px, #000 65%, transparent);
             mask-image: linear-gradient(to bottom, transparent 0, #000 160px, #000 65%, transparent);
         }
-        .chart-field canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-        .chart-field svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+        .chart-field canvas { position: absolute; top: 0; left: 0; display: block; image-rendering: pixelated; }
+        .field-grid {
+            position: absolute; inset: 0; pointer-events: none;
+            background-image: linear-gradient(to right, transparent calc(100% - 1px), var(--bg) 0), linear-gradient(transparent calc(100% - 1px), var(--bg) 0);
+        }
         .hero-shade {
             position: absolute; inset: 0;
             background: radial-gradient(ellipse 60% 70% at 50% 45%, rgba(14, 15, 18, 0.9) 0%, rgba(14, 15, 18, 0.5) 55%, transparent 78%);
@@ -51,10 +51,13 @@
         .spot-search { position: relative; flex: 1; min-width: 0; text-align: left; }
         .spot-search-field {
             height: 42px; display: flex; align-items: center; gap: 10px; padding: 0 12px;
-            background: var(--btn-bg); border: 1px solid var(--edge); border-radius: var(--radius-control);
+            background: var(--btn-bg); border: 1px solid color-mix(in srgb, var(--accent-bright) 80%, transparent); border-radius: var(--radius-control);
             transition: border-color 120ms ease;
         }
-        .spot-search-field:focus-within { border-color: var(--accent-bright); }
+        .spot-search-field:focus-within {
+            border-color: var(--accent-bright);
+            box-shadow: 0 0 0 1px var(--accent-bright);
+        }
         .spot-search-field svg { flex: none; color: var(--text-3); }
         .spot-search input { flex: 1; min-width: 0; height: 100%; background: transparent; border: 0; outline: none; color: #fff; font-size: 14px; }
         .spot-search input::placeholder { color: var(--text-3); }
@@ -86,8 +89,6 @@
             box-shadow: var(--shadow-panel); scroll-margin-top: 12px;
         }
         .live-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
-        .live-kicker { margin: 0; font-size: 12px; font-weight: 600; color: var(--text-1); }
-        .live-kicker span { font-weight: 400; color: var(--text-3); }
         .live-region { color: var(--text-3); font-size: 11px; }
         .live-head h2 { margin: 2px 0 4px; font-size: 28px; font-weight: 600; letter-spacing: -.015em; line-height: 1.2; color: #fff; }
         .live-head h2 a:hover { text-decoration: underline; text-underline-offset: 3px; }
@@ -104,7 +105,7 @@
         @media (min-width: 1536px) {
             .home-grid {
                 margin-inline: calc(50% - 50vw + 24px);
-                grid-template-columns: minmax(260px, 1fr) minmax(0, 1104px) minmax(260px, 1fr);
+                grid-template-columns: minmax(260px, 1fr) minmax(0, 1040px) minmax(260px, 1fr);
             }
             .home-grid > .live-card { grid-column: 2; }
             .recent-rail { grid-column: 3; width: 100%; max-width: 280px; position: sticky; top: 16px; }
@@ -172,6 +173,11 @@
            No rules: the header is page black and the chart field fades in
            beneath it, so the top of the page reads as one surface. */
         .brand-mark { width: 18px; height: 18px; flex: none; }
+        .site-brand { font-size: 17px; line-height: 1; }
+        .site-brand .brand-mark { width: 22px; height: 22px; }
+        /* the header, hero and footer share one column */
+        .page-col { max-width: 1104px; }
+        @media (min-width: 768px) { div.page-col { padding-inline: 32px; } }
         .nav-link { height: 32px; display: inline-flex; align-items: center; padding: 0 10px; font-size: 13px; color: var(--text-2); transition: color 120ms ease; }
         .nav-link:hover { color: #fff; }
         .site-footer a { color: var(--text-2); transition: color 120ms ease; }
@@ -193,6 +199,29 @@
             .live-card { padding: 16px 14px 18px; }
             .live-head h2 { font-size: 22px; }
         }
+        /* --- Headline and the trust points under the search --------------- */
+        .hero-title { font-family: var(--font-brand); font-weight: 700; font-size: clamp(36px, 5vw, 58px); line-height: 1.05; letter-spacing: -.03em; color: #fff; }
+        .hero-proof { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 22px; margin: 18px 0 0; padding: 0; list-style: none; font-size: 13px; color: var(--text-2); }
+        .hero-proof li { display: flex; align-items: center; gap: 7px; }
+        .hero-proof svg { flex: none; color: var(--positive); }
+        .hero-proof a:hover { color: #fff; }
+        /* --- Other breaks, above the spotlight, and its folded hourly charts */
+        .also { display: flex; align-items: center; gap: 6px; margin: 80px 0 -36px; text-align: left; font-size: 13px; overflow-x: auto; scrollbar-width: none; }
+        @media (max-width: 640px) { .also { margin: 52px 0 -24px; } }
+        .also > span { flex: none; margin-right: 8px; font-weight: 600; color: var(--text-1); }
+        .also a { position: relative; flex: none; display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 11px; border-radius: var(--radius-control); background: var(--btn-bg); color: var(--btn-text); font-weight: 500; }
+        .also a:hover { background: var(--btn-bg-hover); color: #fff; }
+        .also a[aria-current] { background: #45454c; color: #fff; }
+        .also a[aria-current] b { color: var(--text-1); }
+        .also a b { font-weight: 400; color: var(--text-2); font-variant-numeric: tabular-nums; }
+        .also-rating { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+        .also a i { width: 8px; height: 8px; border-radius: 50%; background: var(--cond-poor); }
+        .also a i.fair { background: var(--cond-fair); } .also a i.good { background: var(--cond-good); } .also a i.epic { background: var(--cond-epic); }
+        /* clipped, not display:none, so the charts still measure their width */
+        .live-card:not(.show-hours) .hourly { height: 0; overflow: hidden; visibility: hidden; margin: 0; padding: 0; }
+        .live-card .h-8 { display: none; }
+        .live-card[aria-busy] { opacity: .55; transition: opacity .15s .12s; }
+        .hours-toggle { width: 100%; height: 36px; margin-top: 12px; }
     </style>
     <script>
         document.addEventListener('DOMContentLoaded', () => {
@@ -212,8 +241,8 @@
 <body class="min-h-screen flex flex-col">
     <!-- Header -->
     <header class="w-full relative z-20 bg-[#0e0f12]">
-        <div class="site-header-inner max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between">
-            <a href="/" class="flex items-center gap-2 text-sm font-semibold text-white">
+        <div class="site-header-inner page-col mx-auto px-4 sm:px-6 h-14 flex items-center justify-between">
+            <a href="/" class="site-brand flex items-center gap-2 font-semibold text-white">
                 <img class="brand-mark" src="/favicon.svg" alt="" width="18" height="18"> <span class="wordmark">OpenSwells</span>
             </a>
             <nav class="site-nav flex items-center gap-1">
@@ -249,20 +278,16 @@
     <!-- Hero over the chart field: the pitch, search, and the map -->
     <section class="hero flex-grow">
         <div class="chart-field" aria-hidden="true">
-            <canvas id="heatmap"></canvas>
-            <svg id="contourChart" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
-                <g id="graticule"></g>
-            </svg>
+            <canvas id="swellField"></canvas>
             <div class="hero-shade"></div>
-            <canvas id="heatmapGlow"></canvas>
+            <canvas id="rippleGlow"></canvas>
+            <div class="field-grid"></div>
         </div>
 
-        <div class="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 pt-12 md:pt-16 pb-16 text-center">
-            <h1 class="wordmark text-4xl md:text-6xl tracking-[-0.03em] text-white">
-                OpenSwells
-            </h1>
+        <div class="relative z-10 page-col mx-auto px-4 sm:px-6 pt-12 md:pt-16 pb-16 text-center">
+            <h1 class="hero-title">Free 16-day surf forecasts</h1>
             <p class="hero-pitch mt-4 max-w-xl mx-auto text-[15px] md:text-base leading-relaxed text-[#b7bac1] [text-wrap:balance]">
-                <strong>Free, 16-day swell forecasts</strong> for {{formatcount .SpotCount}} surf spots{{if .BuoyCount}} and {{formatcount .BuoyCount}} live buoys{{end}}{{if .CamCount}}, plus live surf cams at {{formatcount .CamCount}} breaks{{end}}. Open-source, no subscription.
+                Check {{formatcount .SpotCount}} surf spots worldwide{{if .BuoyCount}}, with {{formatcount .BuoyCount}} live buoys{{end}}{{if .CamCount}} and cams at {{formatcount .CamCount}} breaks{{end}}.
             </p>
             <div class="hero-actions mt-6 max-w-xl mx-auto flex items-center gap-2">
                 <div class="spot-search" data-spot-search>
@@ -280,14 +305,31 @@
                 </a>
             </div>
 
+            <ul class="hero-proof">
+                <li>{{template "prooftick"}}Built on NOAA wave models</li>
+                <li>{{template "prooftick"}}<span id="runAge">New forecast every 6 hours</span></li>
+                <li>{{template "prooftick"}}<span><a href="https://github.com/open-swells/open-swells-app">Open source</a>, no subscription</span></li>
+            </ul>
+            <script>
+            (function () {
+                const el = document.getElementById('runAge'), hours = (Date.now() - {{.PublishedUnixMs}}) / 36e5;
+                // an old run says how often it updates instead of advertising its age
+                if (el && hours >= 0 && hours < 9) el.textContent = hours < 1 ? 'Updated within the hour' : `Updated ${Math.round(hours)} hour${Math.round(hours) === 1 ? '' : 's'} ago`;
+            })();
+            </script>
+            {{if .Board}}
+            <nav class="also" id="breaks" aria-label="Spotlight breaks">
+                <span>Spotlight</span>
+                {{$live := .Live.ID}}{{range $i, $s := .Board}}{{if lt $i 5}}<a href="/?spot={{$s.ID}}{{$.Live.Spot.ModelAmpQuery}}"{{if eq $s.ID $live}} aria-current="true"{{end}}><i class="{{$s.Rating}}" aria-hidden="true"></i>{{$s.Name}} <b><span data-u="surf">{{$s.Surf}}</span><span class="also-rating">, {{$s.Rating}}</span></b></a>{{end}}{{end}}
+            </nav>
+            {{end}}
             <div class="home-grid">
             {{if .Live.HasSpot}}
             {{$s := .Live.Spot}}
             <!-- Spot spotlight: the spot page's report and forecast for a break working now -->
-            <section id="live" class="live-card" aria-labelledby="liveTitle">
+            <section id="live" class="live-card" aria-labelledby="liveTitle" data-tz="{{$s.TimeZone}}">
                 <div class="live-head">
                     <div class="min-w-0">
-                        <p class="live-kicker">Spotlight <span>&middot; the best-rated well-known break right now</span></p>
                         <h2 id="liveTitle"><a href="/surf-spots/{{.Live.ID}}{{$s.ModelQuery}}">{{$s.SpotName}}</a></h2>
                         {{/* where the break is, as the spot page's breadcrumbs say it;
                              the model, facing and time zone are left to the spot page */}}
@@ -357,7 +399,7 @@
 
     <!-- Footer -->
     <footer class="site-footer w-full border-t border-[#2f3137]/60 relative z-20 bg-[#0e0f12]">
-        <div class="max-w-6xl mx-auto px-6 py-6 flex flex-col sm:flex-row gap-3 sm:items-center justify-between text-[12px] text-[#8b9099]">
+        <div class="page-col mx-auto px-6 py-6 flex flex-col sm:flex-row gap-3 sm:items-center justify-between text-[12px] text-[#8b9099]">
             <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
                 <span class="w-full sm:w-auto flex items-center gap-1.5 text-[#d5d7dc] font-medium"><img class="brand-mark" src="/favicon.svg" alt="" width="18" height="18"> <span class="wordmark">OpenSwells</span></span>
                 <a href="/surf-forecasts">Surf forecasts by country</a>
@@ -372,258 +414,208 @@
     </footer>
 
     <script>
+    // The swell field behind the hero. Storms drift and turn, and send long
+    // swells outward; warped noise breaks up their edges the way wind and
+    // currents do. Cells ease towards the field a few at a time, so colour
+    // moves through the grid instead of flashing. The pointer disturbs the
+    // surface, and the ripples travel by the 2D wave equation.
     (function () {
-        const SVG_NS = 'http://www.w3.org/2000/svg';
-        const W = 1600, H = 900;
+        const canvas = document.getElementById('swellField'), glowCanvas = document.getElementById('rippleGlow');
+        const field = canvas.parentElement, hero = canvas.closest('.hero');
+        const ctx = canvas.getContext('2d'), glowCtx = glowCanvas.getContext('2d');
         const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const CELL = 7;             // CSS px, including the 1px gap
+        const FRAME_MS = 80;        // calm water
+        const RIPPLE_MS = 33;       // while ripples are running
+        const PHASES = 6;           // each frame recomputes one cell in six
+        const EASE = 0.16;
+        document.querySelector('.field-grid').style.backgroundSize = `${CELL}px ${CELL}px`;
 
-        // Same ramp as the map legend (low to high swell)
-        const RAMP = ['#64a8e8', '#3178d2', '#15a3a3', '#2fb54e', '#a3c520', '#f2ce08'];
-
-        // Graticule: a faint grid, unlabelled
-        const grat = document.getElementById('graticule');
-        for (let x = 160; x < W; x += 160) {
-            const line = document.createElementNS(SVG_NS, 'line');
-            line.setAttribute('x1', x); line.setAttribute('y1', 0);
-            line.setAttribute('x2', x); line.setAttribute('y2', H);
-            line.setAttribute('stroke', 'rgba(255,255,255,0.035)');
-            grat.appendChild(line);
-        }
-        for (let y = 150; y < H; y += 150) {
-            const line = document.createElementNS(SVG_NS, 'line');
-            line.setAttribute('x1', 0); line.setAttribute('y1', y);
-            line.setAttribute('x2', W); line.setAttribute('y2', y);
-            line.setAttribute('stroke', 'rgba(255,255,255,0.035)');
-            grat.appendChild(line);
+        // Calm to storm: the map's ramp, with a dark blue end for flat water.
+        const STOPS = ['#122a52', '#1a3f7c', '#2460ad', '#2f86d6', '#2ba0c4', '#17a097', '#20a868', '#4bb244', '#8fbf2e',
+            '#c9c824', '#efc51c', '#f2a01e', '#ea7426', '#d9472c', '#b5232c', '#84173a', '#6f2a86', '#9a55d6'];
+        const STEPS = 48;
+        const palette = new Uint8Array(STEPS * 4);
+        const rgb = STOPS.map(h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)));
+        for (let k = 0; k < STEPS; k++) {
+            const x = k / (STEPS - 1), p = x * (rgb.length - 1), i = Math.min(rgb.length - 2, Math.floor(p));
+            for (let c = 0; c < 3; c++) palette[k * 4 + c] = rgb[i][c] + (rgb[i + 1][c] - rgb[i][c]) * (p - i);
+            palette[k * 4 + 3] = 255 * (0.07 + 0.36 * Math.pow(x, 0.7));
         }
 
-        // --- Heatmap raster ------------------------------------------------
-        const canvas = document.getElementById('heatmap');
-        const ctx = canvas.getContext('2d');
-        const glowCanvas = document.getElementById('heatmapGlow');
-        const glowCtx = glowCanvas.getContext('2d');
-        const CELL = 10, GAP = 1, TICK_MS = 200;
-        // Fraction of cells allowed to catch up to the field on each tick. Small,
-        // so changes trickle across the page instead of flipping all at once.
-        const UPDATE_FRAC = 0.03;
-        // Uneven thresholds: warm colours are rare, most of the field is dark or blue.
-        const LEVELS = [0.22, 0.36, 0.50, 0.64, 0.78, 0.92];
-        const ALPHA = [0.10, 0.14, 0.18, 0.22, 0.26, 0.30];
-
-        // Swell systems: gaussian blobs whose centres wander on slow
-        // Lissajous paths. Positions are in [0,1] field space; the middle of
-        // the field is left empty so the hero text stays readable.
-        const systems = [
-            { x: 0.20, y: 0.28, r: 0.26, a: 1.00, fx: 0.017, fy: 0.023, ph: 0.8, ax: 0.05, ay: 0.04 },
-            { x: 0.82, y: 0.66, r: 0.30, a: 1.05, fx: 0.013, fy: 0.019, ph: 3.1, ax: 0.06, ay: 0.05 },
-            { x: 0.50, y: 1.06, r: 0.22, a: 0.80, fx: 0.021, fy: 0.011, ph: 5.2, ax: 0.07, ay: 0.03 },
-            { x: 0.93, y: 0.08, r: 0.14, a: 0.75, fx: 0.019, fy: 0.027, ph: 1.9, ax: 0.03, ay: 0.03 },
-        ];
-
-        // Integer hash -> [0,1). Cheap, deterministic, good enough for value noise.
-        function hash(x, y, z) {
-            let h = (x * 374761393 + y * 668265263 + z * 2147483647) | 0;
+        function hash(x, y) {
+            let h = Math.imul(x, 374761393) + Math.imul(y, 668265263) | 0;
             h = Math.imul(h ^ (h >>> 13), 1274126177);
             return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
         }
-        const smooth = (t) => t * t * (3 - 2 * t);
-        // Trilinear value noise over (x, y, time).
-        function noise(x, y, z) {
-            const x0 = Math.floor(x), y0 = Math.floor(y), z0 = Math.floor(z);
-            const fx = smooth(x - x0), fy = smooth(y - y0), fz = smooth(z - z0);
-            let v = 0;
-            for (let dz = 0; dz < 2; dz++) {
-                const wz = dz ? fz : 1 - fz;
-                for (let dy = 0; dy < 2; dy++) {
-                    const wy = dy ? fy : 1 - fy;
-                    for (let dx = 0; dx < 2; dx++) {
-                        const wx = dx ? fx : 1 - fx;
-                        v += hash(x0 + dx, y0 + dy, z0 + dz) * wx * wy * wz;
-                    }
-                }
-            }
-            return v;
+        function noise(x, y) {
+            const x0 = Math.floor(x), y0 = Math.floor(y);
+            let fx = x - x0, fy = y - y0;
+            fx *= fx * (3 - 2 * fx); fy *= fy * (3 - 2 * fy);
+            const a = hash(x0, y0), b = hash(x0 + 1, y0), c = hash(x0, y0 + 1), d = hash(x0 + 1, y0 + 1);
+            return a + (b - a) * fx + (c - a + (a - b - c + d) * fx) * fy;
         }
 
-        // Field space is measured in units of the shorter canvas side, so the
-        // systems keep their size on tall phone viewports too.
-        let cols = 0, rows = 0, sx = 1, sy = 1;
-        let levels = null; // persistent per-cell level, -1 = empty, -2 = never set
-        // Cursor wake: energy the pointer leaves in the cells it passes
-        // over. It lifts those cells' field value (so they step up the ramp)
-        // and lights them on a second canvas above the shade (so the wake
-        // shows behind the hero text too), then decays back to the field.
-        let wake = null;
-        const WAKE_RADIUS = 7;      // cells
-        const WAKE_LIFT = 0.45;     // field units at full energy
-        const WAKE_GLOW = 0.3;      // glow alpha at full energy
-        const WAKE_DECAY_MS = 650;  // e-folding time
-        function resize() {
-            const dpr = window.devicePixelRatio || 1;
-            const w = canvas.clientWidth, h = canvas.clientHeight;
-            canvas.width = Math.round(w * dpr);
-            canvas.height = Math.round(h * dpr);
-            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-            glowCanvas.width = canvas.width;
-            glowCanvas.height = canvas.height;
-            glowCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-            cols = Math.ceil(w / CELL);
-            rows = Math.ceil(h / CELL);
-            const unit = Math.max(1, Math.min(w, h));
-            sx = w / unit; sy = h / unit;
-            levels = new Int8Array(cols * rows).fill(-2);
-            wake = new Float32Array(cols * rows);
+        // Storms sit towards the edges, clear of the headline. x and y are
+        // fractions of the field, r is in units of its shorter side; spin is
+        // the turn of the arms and stretch flattens the core.
+        const STORMS = [
+            { x: 0.13, y: 0.36, r: 0.23, a: 0.72, spin: 1, stretch: 0.62, tilt: -0.5, ph: 0.4 },
+            { x: 0.90, y: 0.60, r: 0.26, a: 0.62, spin: -1, stretch: 0.70, tilt: 0.6, ph: 2.6 },
+            { x: 0.80, y: 0.08, r: 0.15, a: 0.32, spin: 1, stretch: 0.80, tilt: 0.2, ph: 4.1 },
+            { x: 0.34, y: 0.95, r: 0.20, a: 0.30, spin: -1, stretch: 0.75, tilt: -0.2, ph: 5.3 },
+        ];
+
+        let cols = 0, rows = 0, unit = 1, level, target, grain, phase, image, glowImage;
+        let surf, prev;             // ripple height now and one step ago
+        let time = 40, frame = 0, rippling = false;
+
+        function sample(i, j, storms) {
+            const px = (i + 0.5) * CELL, py = (j + 0.5) * CELL;
+            const x = px / 210, y = py / 210;
+            // warp the coordinates, so nothing has a clean outline
+            const wx = noise(x * 0.8 + time * 0.018, y * 0.8 - 3.1) - 0.5;
+            const wy = noise(x * 0.8 + 9.7, y * 0.8 - time * 0.015) - 0.5;
+            const broad = noise(x * 0.7 + wx * 1.8 - time * 0.022, y * 0.9 + wy * 1.8);
+            const mid = noise(x * 2.1 + wx * 2.4 - time * 0.04, y * 2.7 + wy * 2.4 + time * 0.012);
+            const fine = noise(x * 6.2 - time * 0.07, y * 7.4 + wx * 3);
+            let f = 0.32 * broad + 0.17 * mid + 0.11 * fine - 0.11;
+            const u = px / unit + wx * 0.16, v = py / unit + wy * 0.16;
+            for (const s of storms) {
+                const dx = u - s.cx, dy = v - s.cy;
+                const ex = dx * s.cos + dy * s.sin, ey = (dy * s.cos - dx * s.sin) / s.stretch;
+                const d = Math.sqrt(ex * ex + ey * ey) / s.r;
+                if (d > 3.4) continue;
+                // spiral arms, then swell fronts running out from the core
+                const arm = d > 0.05 ? Math.cos(2 * Math.atan2(ey, ex) + s.spin * (d * 2.6 - time * 0.05)) : 0;
+                const reach = d * (1 - 0.13 * arm * Math.min(1, d));
+                f += s.power * Math.exp(-reach * reach * 0.8);
+                f += 0.05 * Math.sin(d * 15 - time * 0.55 + wx * 5) * Math.exp(-(d - 1.3) * (d - 1.3) * 1.1);
+            }
+            return f + grain[j * cols + i];
         }
 
-        function draw(tick) {
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
-            const t = tick * 0.005, nt = tick / 24;
-            const buckets = LEVELS.map(() => []);
-            const glow = [];
-            for (let j = 0; j < rows; j++) {
-                const v = (j + 0.5) / rows * sy;
-                for (let i = 0; i < cols; i++) {
-                    const u = (i + 0.5) / cols * sx;
-                    let f = 0;
-                    for (const s of systems) {
-                        const cx = (s.x + s.ax * Math.sin(t * s.fx * 60 + s.ph)) * sx;
-                        const cy = (s.y + s.ay * Math.cos(t * s.fy * 60 + s.ph * 0.7)) * sy;
-                        const dx = u - cx, dy = v - cy;
-                        f += s.a * Math.exp(-(dx * dx + dy * dy) / (2 * s.r * s.r));
-                    }
-                    // Two octaves of drifting noise roughen the band edges, and a
-                    // static per-cell jitter keeps them from ever forming clean curves.
-                    f += 0.18 * (noise(i / 8, j / 8, nt) - 0.5) * 2;
-                    f += 0.08 * (noise(i / 3 + 37, j / 3 + 11, nt * 1.5) - 0.5) * 2;
-                    f += 0.03 * (hash(i, j, 991) - 0.5) * 2;
-                    const idx = j * cols + i;
-                    const e = wake[idx];
-                    let target = -1;
-                    for (let k = LEVELS.length - 1; k >= 0; k--) { if (f >= LEVELS[k]) { target = k; break; } }
-                    // Only a random handful of cells update per tick; the rest keep
-                    // their last value until their turn comes round.
-                    if (levels[idx] === -2 || hash(i, j, tick + 7919) < UPDATE_FRAC) levels[idx] = target;
-                    let lvl = levels[idx];
-                    if (e > 0.02) {
-                        // In the wake the cell shows the lifted field directly,
-                        // without waiting its turn, and glows on top.
-                        const lifted = f + WAKE_LIFT * e;
-                        lvl = -1;
-                        for (let k = LEVELS.length - 1; k >= 0; k--) { if (lifted >= LEVELS[k]) { lvl = k; break; } }
-                        if (lvl < 0) lvl = 0;
-                        glow.push(i, j, lvl, e);
-                    }
-                    if (lvl >= 0) buckets[lvl].push(i, j);
-                }
-            }
-            for (let k = 0; k < LEVELS.length; k++) {
-                const b = buckets[k];
-                if (!b.length) continue;
-                ctx.fillStyle = RAMP[k];
-                ctx.globalAlpha = ALPHA[k];
-                for (let n = 0; n < b.length; n += 2) {
-                    ctx.fillRect(b[n] * CELL, b[n + 1] * CELL, CELL - GAP, CELL - GAP);
-                }
-            }
-            ctx.globalAlpha = 1;
-            glowCtx.clearRect(0, 0, glowCanvas.width, glowCanvas.height);
-            for (let n = 0; n < glow.length; n += 4) {
-                glowCtx.fillStyle = RAMP[glow[n + 2]];
-                glowCtx.globalAlpha = WAKE_GLOW * glow[n + 3];
-                glowCtx.fillRect(glow[n] * CELL, glow[n + 1] * CELL, CELL - GAP, CELL - GAP);
-            }
-        }
-
-        let tick = 0;
-        resize();
-        draw(tick);
-
-        let resizeTimer = 0;
-        window.addEventListener('resize', () => {
-            clearTimeout(resizeTimer);
-            resizeTimer = setTimeout(() => { resize(); draw(tick); }, 120);
-        });
-
-        if (!reduceMotion) {
-            // The field drifts slowly; each tick a few random cells catch up to it.
-            let inView = true;
-            let timer = 0;
-            const start = () => {
-                if (timer || document.hidden || !inView) return;
-                timer = setInterval(() => {
-                    if (document.hidden || !inView) return;
-                    tick++;
-                    draw(tick);
-                }, TICK_MS);
-            };
-            const stop = () => {
-                if (!timer) return;
-                clearInterval(timer);
-                timer = 0;
-            };
-            document.addEventListener('visibilitychange', () => (document.hidden ? stop() : start()));
-            if (typeof IntersectionObserver !== 'undefined') {
-                new IntersectionObserver((entries) => {
-                    inView = entries[0]?.isIntersecting ?? true;
-                    if (inView) start();
-                    else stop();
-                }).observe(canvas);
-            }
-            start();
-
-            // Cursor wake. Mouse and pen only: a finger on the page is
-            // scrolling. Each move deposits energy along the segment since the
-            // last one, so a fast flick leaves a line rather than dots; a
-            // frame loop then decays it and stops once the field is at rest.
-            const hero = canvas.closest('.hero');
-            let lastX = null, lastY = null, wakeFrame = 0, wakeTime = 0;
-            function deposit(cx, cy) {
-                const i0 = Math.max(0, Math.floor(cx - WAKE_RADIUS)), i1 = Math.min(cols - 1, Math.ceil(cx + WAKE_RADIUS));
-                const j0 = Math.max(0, Math.floor(cy - WAKE_RADIUS)), j1 = Math.min(rows - 1, Math.ceil(cy + WAKE_RADIUS));
-                for (let j = j0; j <= j1; j++) {
-                    for (let i = i0; i <= i1; i++) {
-                        const d = Math.hypot(i + 0.5 - cx, j + 0.5 - cy) / WAKE_RADIUS;
-                        if (d >= 1) continue;
-                        // Ragged falloff: per-cell jitter keeps the wake from
-                        // reading as a clean disc.
-                        const e = (1 - d) * (1 - d) * (0.55 + 0.45 * hash(i, j, 313));
-                        const idx = j * cols + i;
-                        if (e > wake[idx]) wake[idx] = e;
-                    }
-                }
-            }
-            function wakeLoop(now) {
-                const dt = Math.min(now - wakeTime, 60);
-                wakeTime = now;
-                const keep = Math.exp(-dt / WAKE_DECAY_MS);
-                let live = false;
-                for (let n = 0; n < wake.length; n++) {
-                    if (wake[n] === 0) continue;
-                    wake[n] *= keep;
-                    if (wake[n] < 0.02) wake[n] = 0;
-                    else live = true;
-                }
-                draw(tick);
-                wakeFrame = live && inView && !document.hidden ? requestAnimationFrame(wakeLoop) : 0;
-            }
-            hero.addEventListener('pointermove', (e) => {
-                if (e.pointerType === 'touch' || !inView) return;
-                const rect = canvas.getBoundingClientRect();
-                const x = (e.clientX - rect.left) / CELL, y = (e.clientY - rect.top) / CELL;
-                if (y > rows + WAKE_RADIUS) { lastX = null; return; }
-                const fromX = lastX ?? x, fromY = lastY ?? y;
-                const steps = Math.min(24, Math.max(1, Math.ceil(Math.hypot(x - fromX, y - fromY) / (WAKE_RADIUS / 2))));
-                for (let s = 1; s <= steps; s++) {
-                    deposit(fromX + (x - fromX) * s / steps, fromY + (y - fromY) * s / steps);
-                }
-                lastX = x; lastY = y;
-                if (!wakeFrame) {
-                    wakeTime = performance.now();
-                    wakeFrame = requestAnimationFrame(wakeLoop);
-                }
+        function compute(all) {
+            const storms = STORMS.map(s => {
+                const tilt = s.tilt + 0.12 * Math.sin(time * 0.013 + s.ph);
+                return { ...s, cos: Math.cos(tilt), sin: Math.sin(tilt),
+                    cx: (s.x + 0.035 * Math.sin(time * 0.017 + s.ph)) * cols * CELL / unit,
+                    cy: (s.y + 0.03 * Math.cos(time * 0.014 + s.ph)) * rows * CELL / unit,
+                    power: s.a * (0.93 + 0.07 * Math.sin(time * 0.03 + s.ph)) };
             });
-            hero.addEventListener('pointerleave', () => { lastX = lastY = null; });
+            const turn = frame % PHASES;
+            for (let j = 0, n = 0; j < rows; j++) for (let i = 0; i < cols; i++, n++) {
+                if (all || phase[n] === turn) target[n] = sample(i, j, storms);
+            }
+            if (all) level.set(target);
         }
+
+        // One step of the damped wave equation; the outermost cells stay flat.
+        function ripple() {
+            let peak = 0;
+            for (let j = 1; j < rows - 1; j++) for (let i = 1, n = j * cols + 1; i < cols - 1; i++, n++) {
+                // prev is one step behind, so it can take the new height in place
+                const next = (2 * surf[n] - prev[n] + 0.22 * (surf[n - 1] + surf[n + 1] + surf[n - cols] + surf[n + cols] - 4 * surf[n])) * 0.972;
+                prev[n] = next;
+                if (next > peak) peak = next; else if (-next > peak) peak = -next;
+            }
+            [surf, prev] = [prev, surf];
+            if (peak < 0.012) { surf.fill(0); prev.fill(0); rippling = false; }
+        }
+
+        function draw() {
+            const out = image.data, glow = glowImage.data;
+            for (let n = 0, o = 0; n < level.length; n++, o += 4) {
+                level[n] += (target[n] - level[n]) * EASE;
+                const lift = surf[n], v = level[n] + lift * 0.55;
+                if (v <= 0.04) out[o + 3] = 0;
+                else {
+                    const k = Math.min(STEPS - 1, Math.floor(v * 0.96 * STEPS)) * 4;
+                    out[o] = palette[k]; out[o + 1] = palette[k + 1]; out[o + 2] = palette[k + 2]; out[o + 3] = palette[k + 3];
+                }
+                // crests also show above the shade, faintly, behind the text
+                if (lift > 0.02) {
+                    const k = Math.min(STEPS - 1, Math.floor(Math.max(0.16, v) * STEPS)) * 4;
+                    glow[o] = palette[k]; glow[o + 1] = palette[k + 1]; glow[o + 2] = palette[k + 2]; glow[o + 3] = Math.min(64, lift * 190);
+                } else glow[o + 3] = 0;
+            }
+            ctx.putImageData(image, 0, 0);
+            glowCtx.putImageData(glowImage, 0, 0);
+        }
+
+        function resize() {
+            const w = field.clientWidth, h = field.clientHeight;
+            const c = Math.max(3, Math.ceil(w / CELL)), r = Math.max(3, Math.ceil(h / CELL));
+            if (c === cols && r === rows) return;
+            cols = c; rows = r; unit = Math.max(1, Math.min(w, h));
+            for (const el of [canvas, glowCanvas]) {
+                el.width = cols; el.height = rows;
+                el.style.width = cols * CELL + 'px'; el.style.height = rows * CELL + 'px';
+            }
+            const n = cols * rows;
+            level = new Float32Array(n); target = new Float32Array(n); grain = new Float32Array(n);
+            surf = new Float32Array(n); prev = new Float32Array(n); phase = new Uint8Array(n);
+            rippling = false;
+            for (let j = 0, k = 0; j < rows; j++) for (let i = 0; i < cols; i++, k++) {
+                grain[k] = (hash(i + 71, j + 29) - 0.5) * 0.045;
+                phase[k] = hash(i + 13, j + 57) * PHASES;
+            }
+            image = ctx.createImageData(cols, rows); glowImage = glowCtx.createImageData(cols, rows);
+            compute(true);
+            draw();
+        }
+
+        resize();
+        let resizeTimer = 0;
+        window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(resize, 120); });
+        if (reduceMotion) return;
+
+        let inView = true, raf = 0, last = 0;
+        function loop(now) {
+            raf = requestAnimationFrame(loop);
+            const dt = now - last;
+            if (dt < (rippling ? RIPPLE_MS : FRAME_MS) - 4) return;
+            last = now;
+            time += Math.min(dt, 200) / 1000;
+            frame++;
+            if (rippling) ripple();
+            compute(false);
+            draw();
+        }
+        function update() {
+            const run = inView && !document.hidden;
+            if (run && !raf) { last = performance.now(); raf = requestAnimationFrame(loop); }
+            else if (!run && raf) { cancelAnimationFrame(raf); raf = 0; }
+        }
+        document.addEventListener('visibilitychange', update);
+        if (typeof IntersectionObserver !== 'undefined') {
+            new IntersectionObserver(entries => { inView = entries[entries.length - 1].isIntersecting; update(); }).observe(field);
+        }
+        update();
+
+        // Mouse and pen only: a finger on the page is scrolling. The push is
+        // laid along the pointer's path, so a quick flick leaves a line.
+        let from = null;
+        function push(cx, cy, force) {
+            const R = 2.6;
+            for (let j = Math.max(1, Math.floor(cy - R)); j <= Math.min(rows - 2, Math.ceil(cy + R)); j++)
+                for (let i = Math.max(1, Math.floor(cx - R)); i <= Math.min(cols - 2, Math.ceil(cx + R)); i++) {
+                    const d = Math.hypot(i + 0.5 - cx, j + 0.5 - cy) / R;
+                    if (d < 1) { const n = j * cols + i; surf[n] = Math.min(0.75, surf[n] + force * (1 - d) * (1 - d)); }
+                }
+        }
+        hero.addEventListener('pointermove', e => {
+            if (e.pointerType === 'touch' || !inView) return;
+            const box = canvas.getBoundingClientRect();
+            const x = (e.clientX - box.left) / CELL, y = (e.clientY - box.top) / CELL;
+            if (y > rows) { from = null; return; }
+            const a = from || { x, y }, length = Math.hypot(x - a.x, y - a.y);
+            const steps = Math.min(40, Math.max(1, Math.ceil(length / 1.5)));
+            for (let k = 1; k <= steps; k++) push(a.x + (x - a.x) * k / steps, a.y + (y - a.y) * k / steps, 0.2);
+            from = { x, y };
+            rippling = true;
+        });
+        hero.addEventListener('pointerleave', () => { from = null; });
     })();
     </script>
 
@@ -733,6 +725,100 @@
         });
     })();
     </script>
+    <script>
+    (() => {
+        const card = document.getElementById('live'), row = document.getElementById('breaks');
+        if (!card) return;
+
+        // The hourly charts open on request, or by choosing a day.
+        const foldHours = open => {
+            const days = document.getElementById('forecastContainer');
+            const detail = document.querySelector('.swell-detail'), chart = document.getElementById('chart-container');
+            if (!days || !detail || !chart) return;
+            // only the charts fold: the tide credit below them must stay visible,
+            // since today's tide is still shown
+            for (const el of [document.getElementById('date-header').parentElement, chart]) el.classList.add('hourly');
+            const btn = document.createElement('button');
+            btn.type = 'button'; btn.className = 'ghost-button hours-toggle';
+            btn.setAttribute('aria-controls', chart.id);
+            const set = open => { card.classList.toggle('show-hours', open); btn.setAttribute('aria-expanded', String(open)); btn.textContent = open ? 'Hide hourly charts' : 'Show hourly charts'; };
+            btn.addEventListener('click', () => set(!card.classList.contains('show-hours')));
+            detail.before(btn);
+            for (const el of [days, document.getElementById('swellStrip')]) el?.addEventListener('click', () => set(true));
+            set(open);
+        };
+        foldHours(false);
+
+        // Choosing another spotlight swaps the report in place: the page
+        // neither reloads nor scrolls. Without scripts, or if the swap
+        // fails, the links open the same page the ordinary way.
+        if (!row) return;
+        const show = doc => {
+            const next = doc.getElementById('live');
+            // the report's scripts share these; most keep an existing value,
+            // which would leave the last spot's time zone or tide behind
+            for (const name of ['SUN', 'SUN_SITE', 'SPOT_TIDES', 'SPOT_CONDITIONS', 'SPOT_RUN_START']) delete window[name];
+            window.FORECAST_CLOCK = window.createForecastClock(next.dataset.tz);
+
+            card.style.minHeight = `${card.offsetHeight}px`; // the page never shortens mid-swap
+            card.dataset.tz = next.dataset.tz;
+            card.replaceChildren(...next.childNodes);
+            // parsed scripts are inert, so each is re-created. They draw on
+            // DOMContentLoaded, which has passed: collect those and run them.
+            const ready = [], listen = document.addEventListener;
+            document.addEventListener = function (type, fn, ...rest) {
+                if (type === 'DOMContentLoaded') ready.push(fn); else listen.call(this, type, fn, ...rest);
+            };
+            try {
+                for (const old of card.querySelectorAll('script')) {
+                    const script = document.createElement('script');
+                    for (const { name, value } of old.attributes) script.setAttribute(name, value);
+                    script.textContent = old.textContent;
+                    old.replaceWith(script);
+                }
+            } finally { delete document.addEventListener; }
+            ready.forEach(fn => fn());
+            foldHours(card.classList.contains('show-hours'));
+            requestAnimationFrame(() => requestAnimationFrame(() => { card.style.minHeight = ''; }));
+
+            const current = doc.querySelector('#breaks [aria-current]')?.getAttribute('href');
+            mark([...row.querySelectorAll('a')].find(a => a.getAttribute('href') === current));
+            document.title = doc.title;
+        };
+        const mark = link => {
+            row.querySelector('[aria-current]')?.removeAttribute('aria-current');
+            link?.setAttribute('aria-current', 'true');
+        };
+        let request, shown = location.search;
+        const swap = async (url, push) => {
+            request?.abort();
+            const mine = request = new AbortController();
+            card.setAttribute('aria-busy', 'true');
+            try {
+                const res = await fetch(url, { signal: mine.signal });
+                if (!res.ok) throw new Error(res.status);
+                const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
+                if (mine !== request) return;
+                if (push) history.pushState(null, '', url);
+                shown = location.search;
+                show(doc);
+                card.removeAttribute('aria-busy');
+            } catch (err) {
+                if (mine !== request) return; // a later choice replaced this one
+                if (push) location.assign(url); else location.reload();
+            }
+        };
+        row.addEventListener('click', e => {
+            const link = e.target.closest('a');
+            if (!link || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+            e.preventDefault();
+            if (link.hasAttribute('aria-current')) return;
+            mark(link);
+            swap(link.href, link.search !== shown);
+        });
+        addEventListener('popstate', () => { if (location.search !== shown) swap(location.href, false); });
+    })();
+    </script>
 </body>
 </html>
 {{define "landingrecentitems"}}
@@ -759,3 +845,4 @@
                         </a>
                     </li>
 {{end}}
+{{define "prooftick"}}<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>{{end}}
