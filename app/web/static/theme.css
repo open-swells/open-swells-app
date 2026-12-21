@@ -559,32 +559,27 @@ body.embedded .page-close-button { display: inline-flex; }
     display: grid;
     grid-auto-flow: column;
     grid-auto-columns: minmax(52px, 1fr);
-    gap: 2px;
-    margin-top: 2px;
+    gap: 4px;
+    margin-top: 4px;
     overflow-x: auto;
 }
 .forecastcard {
     min-width: 0;
     padding: 7px 2px;
     background: var(--raised);
-    border: 1px solid var(--line);
+    border: 0;
     border-radius: var(--radius-inner);
     cursor: pointer;
     text-align: center;
-    transition: border-color 120ms ease, background 120ms ease;
+    transition: background 120ms ease;
 }
-.forecastcard:hover { background: var(--hover); border-color: var(--line-strong); }
+.forecastcard:hover { background: var(--hover); }
 /* on the favorites page a card selects its day on the strip; its link
    (for modified clicks) opens that day on the full page */
 a.forecastcard { display: block; color: #fff; }
-/* The selected day is the chart's subject; mark it with the accent on
-   all four sides plus a top rule so it reads at a glance in a row of
-   sixteen otherwise identical cards. */
-.forecastcard.selectedforecast {
-    background: #14283a;
-    border-color: var(--accent);
-    box-shadow: inset 0 2px 0 var(--accent-bright);
-}
+/* The selected day is the chart's subject; a blue fill (no border)
+   marks it in a row of sixteen otherwise identical cards. */
+.forecastcard.selectedforecast { background: #14283a; }
 .forecastcard .fc-day {
     font-family: var(--font-mono);
     font-size: 9px;

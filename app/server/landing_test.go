@@ -59,7 +59,7 @@ func TestLandingRendersLiveReport(t *testing.T) {
 	for _, want := range []string{
 		`id="spotSearch"`,
 		`window.createForecastClock("Pacific/Honolulu")`,
-		`data-spot-timezone`,
+		`class="live-region"`,
 		`href="/surf-spots/pipeline"`,
 		`6–8ft`,
 		`16 day forecast`,
