@@ -245,7 +245,7 @@ export function FavoritesView(props: { active: boolean }) {
           <div class="relative max-w-[1440px] h-full mx-auto px-4 sm:px-6 flex items-center justify-between">
             <a href="/" class="flex items-center gap-2 text-sm font-semibold text-white">
               <img class="brand-mark" src="/favicon.svg" alt="" width="18" height="18" style={{ flex: 'none' }} />
-              <span class="brand-word">OpenSwells</span>
+              <span class="brand-word wordmark">OpenSwells</span>
             </a>
 
             <ViewSwitch class="absolute left-1/2 -translate-x-1/2" />
