@@ -234,6 +234,7 @@ declare global {
     d3: any;
     openForecast?: (stationId: string, stationName?: string, initialDay?: string | null) => void;
     openSpot?: (spotId: string, spotName?: string, initialDay?: string | null) => void;
+    OpenSwellsApp?: unknown;
     openBeach?: (zoneId: string, zoneName?: string) => void;
     closeForecast?: () => void;
     toggleFavorite?: (stationId: string) => Promise<void> | void;
