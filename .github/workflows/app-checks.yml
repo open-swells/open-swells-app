@@ -57,6 +57,10 @@ jobs:
       - run: npm ci --include=dev
       - run: npm run typecheck
       - run: npm test
+      # pages.css is committed and embedded in the Go binary, but the deploy
+      # rebuilds it before testing. Fail here if the committed copy is stale.
+      - run: npm run build:pages
+      - run: git diff --exit-code -- ../static/pages.css
       # Plain node:test checks for logic that lives inside Go templates.
       # Discovers *.test.{cjs,mjs,js}; fails if no tests are found.
       - name: Template script tests
