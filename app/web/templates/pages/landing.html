@@ -193,8 +193,6 @@
             .site-nav { position: relative; }
             .recent-menu { position: static; }
             .spot-search kbd { display: none; }
-            .hero-actions { flex-direction: column; align-items: stretch; }
-            .hero-actions > * { width: 100%; }
             .live-head { flex-direction: column; align-items: stretch; gap: 12px; }
             .live-actions > * { flex: 1; justify-content: center; }
             .home-grid { margin-top: 36px; }
@@ -207,6 +205,15 @@
         .hero-proof li { display: flex; align-items: center; gap: 7px; }
         .hero-proof svg { flex: none; color: var(--positive); }
         .hero-proof a:hover { color: #fff; }
+        /* Phones: shorter labels keep search and the map on one row, and the
+           trust points two over one, down to 375px wide. */
+        .phone-label { display: none; }
+        @media (max-width: 640px) {
+            .wide-label { display: none; }
+            .phone-label { display: inline; }
+            .hero-proof { gap: 8px 12px; }
+            .hero-proof li { gap: 6px; }
+        }
         /* --- Other breaks, above the spotlight, and its folded hourly charts */
         .also { display: flex; align-items: center; gap: 6px; margin: 80px 0 -36px; text-align: left; font-size: 13px; overflow-x: auto; scrollbar-width: none; }
         @media (max-width: 640px) { .also { margin: 52px 0 -24px; } }
@@ -298,15 +305,15 @@
                     </div>
                     <ul id="spotSearchResults" class="spot-search-results" role="listbox" aria-label="Matching surf spots" hidden></ul>
                 </div>
-                <a href="/map" class="cta-button !h-[42px] flex-none">
-                    Open the map
+                <a href="/map" class="cta-button !h-[42px] flex-none" aria-label="Open the map">
+                    <span class="wide-label">Open the map</span><span class="phone-label">Map</span>
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
                 </a>
             </div>
 
             <ul class="hero-proof">
-                <li>{{template "prooftick"}}Built on NOAA wave models</li>
-                <li>{{template "prooftick"}}<span id="runAge">New forecast every 6 hours</span></li>
+                <li>{{template "prooftick"}}<span><span class="wide-label">Built on </span>NOAA wave models</span></li>
+                <li>{{template "prooftick"}}<span id="runAge">Updated every 6 hours</span></li>
                 <li>{{template "prooftick"}}<span><a href="https://github.com/open-swells/open-swells-app">Open source</a>, no subscription</span></li>
             </ul>
             <script>
