@@ -376,6 +376,12 @@ button.menu-item { font-family: inherit; }
 
 /* Site header nav: phones keep Map and fold the .nav-wide links into the
    sitenavmenu dropdown, with taller rows for thumbs. */
+.site-nav-github { margin-left: 4px; }
+/* About, Developers and Research keep narrow reading columns, but their header
+   spans the landing page's column so the nav and GitHub icon don't move. */
+.site-header .site-header-inner { max-width: 1104px; padding: 0 16px; }
+@media (min-width: 640px) { .site-header .site-header-inner { padding: 0 24px; } }
+@media (min-width: 768px) { .site-header .site-header-inner { padding: 0 32px; } }
 .nav-menu { display: none; }
 .nav-menu .menu { width: 200px; }
 .nav-menu .menu-item { min-height: 40px; padding: 0 10px; font-size: 14px; text-decoration: none; }
