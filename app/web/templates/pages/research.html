@@ -11,8 +11,12 @@
     <script>document.documentElement.classList.add('js');</script>
     {{template "docstyles"}}
     <style>
-        .research-logo { display: block; width: 401px; max-width: 100%; height: auto; }
-        .doc-intro .subtitle { margin-top: 14px; }
+        .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+        /* No intro block: the menu and the first article start at the top. */
+        .doc-layout { grid-template-areas: "nav content ."; }
+        @media (max-width: 1210px) { .doc-layout { grid-template-areas: "nav" "content"; } }
+        /* The longer logo has to leave room for the header links on phones. */
+        @media (max-width: 420px) { .site-logo .brand-logo { width: 190px; height: auto; } }
 
         /* Without scripts both write-ups show, one after the other. */
         .js .model-panel:not(.is-active) { display: none; }
@@ -183,10 +187,7 @@
 
     <main class="doc-main">
     <div class="doc-layout">
-        <div class="doc-intro">
-            <h1><img class="research-logo" src="/assets/brand/openswells-research-white.svg" alt="OpenSwells Research" width="401" height="40"></h1>
-            <p class="subtitle">How we train OpenSwells SFNO, our open-source neural wave model, and how it compares with NOAA GFS-Wave.</p>
-        </div>
+        <h1 class="sr-only">OpenSwells Research</h1>
         <nav class="doc-nav" aria-label="SFNO model versions">
             <a href="#panel-v3" data-model-link="panel-v3" aria-current="true">SFNO v3</a>
             <a href="#panel-v2" data-model-link="panel-v2">SFNO v2</a>
