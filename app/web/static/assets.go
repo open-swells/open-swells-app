@@ -48,12 +48,23 @@ var EventsJS []byte
 //go:embed sw.js
 var ServiceWorkerJS []byte
 
-// FaviconSVG is the site icon: a crop of the swell-height contour map with a
-// stretch of coastline. It is served at /favicon.svg and /favicon.ico, and
-// rasterised for the install (PWA) and Apple touch icons.
+// FaviconSVG is the site icon: the pixel version of the logo's square, black
+// on white, or white on black where the browser is dark. It is served at
+// /favicon.svg and /favicon.ico.
 //
 //go:embed favicon.svg
 var FaviconSVG []byte
+
+// BrandFS holds the logos the pages show, served under /assets/brand/.
+//
+//go:embed brand/*.svg
+var BrandFS embed.FS
+
+// IconsFS holds the install (PWA) and Apple touch icons, icon-<size>.png:
+// the full black square on white.
+//
+//go:embed icons/*.png
+var IconsFS embed.FS
 
 // PWAJS registers the service worker and shows the install prompt.
 //

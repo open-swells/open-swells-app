@@ -243,9 +243,12 @@ export function FavoritesView(props: { active: boolean }) {
       <div class="shell-favorites-layer">
         <header class="sticky top-0 z-30 h-16 border-b border-[#2f3137] bg-[#0e0f12]/95 backdrop-blur">
           <div class="relative max-w-[1440px] h-full mx-auto px-4 sm:px-6 flex items-center justify-between">
-            <a href="/" class="flex items-center gap-2 text-sm font-semibold text-white">
-              <img class="brand-mark" src="/favicon.svg" alt="" width="18" height="18" style={{ flex: 'none' }} />
-              <span class="brand-word wordmark">OpenSwells</span>
+            <a href="/" class="flex items-center">
+              {/* Phones show the square alone, clear of the centered switch. */}
+              <picture>
+                <source media="(max-width: 760px)" srcset="/assets/brand/openswells-mark-small-white.svg" width="24" height="24" />
+                <img class="brand-logo" src="/assets/brand/openswells-white.svg" alt="OpenSwells" width="148" height="24" />
+              </picture>
             </a>
 
             <ViewSwitch class="absolute left-1/2 -translate-x-1/2" />

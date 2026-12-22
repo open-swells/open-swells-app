@@ -597,7 +597,6 @@ input[type="range"] { accent-color: #2563eb; }
 @keyframes pulse { to { background-position: -200% 0; } }
 
 @media (max-width: 760px) {
-  .brand-word { display: none; }
   .desktop-favorites-filter { display: none; }
   .mobile-favorites-filter { display: block; }
   /* Signed out, the header's Sign in button collapses to an icon so it
