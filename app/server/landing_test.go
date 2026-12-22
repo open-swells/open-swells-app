@@ -59,7 +59,7 @@ func TestLandingRendersLiveReport(t *testing.T) {
 	for _, want := range []string{
 		`id="spotSearch"`,
 		`window.createForecastClock("Pacific/Honolulu")`,
-		`data-spot-timezone`,
+		`class="live-region"`,
 		`href="/surf-spots/pipeline"`,
 		`6–8ft`,
 		`16 day forecast`,
@@ -68,6 +68,29 @@ func TestLandingRendersLiveReport(t *testing.T) {
 	} {
 		if !bytes.Contains(page.Bytes(), []byte(want)) {
 			t.Errorf("landing page is missing %q", want)
+		}
+	}
+}
+
+func TestLandingBreaksRow(t *testing.T) {
+	tmpl := loadTemplates("../web/templates")
+	board := []LandingSpot{
+		{ID: "pipeline", Name: "Pipeline", Surf: "6–8ft", Rating: "good"},
+		{ID: "swamis", Name: "Swamis", Surf: "2–3ft", Rating: "fair"},
+	}
+	for _, id := range []string{"pipeline", "swamis"} {
+		var page bytes.Buffer
+		data := LandingPageData{SpotCount: 2, Board: board, Live: LandingReport{ID: id, HasSpot: true, Spot: SpotPageData{SpotName: id}}}
+		if err := tmpl.ExecuteTemplate(&page, "landing.html", data); err != nil {
+			t.Fatal(err)
+		}
+		if !bytes.Contains(page.Bytes(), []byte(`href="/?spot=swamis"`)) {
+			t.Errorf("%s: no link to the other break", id)
+		}
+		// The break being shown, and only it, is highlighted.
+		current := []byte(`href="/?spot=` + id + `" aria-current="true"`)
+		if !bytes.Contains(page.Bytes(), current) || bytes.Count(page.Bytes(), []byte(`aria-current="true"`)) != 1 {
+			t.Errorf("%s: not the one highlighted break", id)
 		}
 	}
 }

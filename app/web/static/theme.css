@@ -71,6 +71,8 @@
 
     --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    /* The OpenSwells wordmark only: header logo, hero, footer. */
+    --font-brand: 'Familjen Grotesk', var(--font-sans);
 
     /* One corner radius for every control and surface. Deliberately tiny:
        the UI is square-cut, this only takes the pixel off the corners. */
@@ -127,6 +129,7 @@ body {
 button, input, select, textarea { font: inherit; letter-spacing: 0; }
 
 .mono { font-family: var(--font-mono); }
+.wordmark { font-family: var(--font-brand); font-weight: 700; letter-spacing: -.01em; }
 
 /* Readings line up column-to-column and stop jittering as values animate. */
 .mono, .fc-height, [data-local-time] {
@@ -363,13 +366,23 @@ button.menu-item { font-family: inherit; }
 .menu-item > svg { flex: none; width: 15px; height: 15px; color: var(--text-3); }
 .menu-item:hover > svg { color: var(--text-1); }
 .menu-item .menu-hint { margin-left: auto; font-size: 11px; color: var(--text-3); }
-.menu-item[aria-current="true"] { color: #fff; }
+.menu-item[aria-current="true"], .menu-item[aria-current="page"] { color: #fff; }
 .menu-item > .menu-check { margin-left: auto; width: 14px; height: 14px; color: var(--text-1); }
 .menu-info { padding: 0 8px 6px; }
 .menu-info .station-meta { margin-top: 2px; line-height: 1.6; overflow-wrap: anywhere; }
 .menu-info-link { display: inline-block; margin-top: 4px; font-size: 11px; color: var(--accent-soft); text-decoration: underline; text-underline-offset: 2px; }
 /* sections only phones need: the header carries them on wider screens */
 .menu-phone-only { display: none; }
+
+/* Site header nav: phones keep Map and fold the .nav-wide links into the
+   sitenavmenu dropdown, with taller rows for thumbs. */
+.nav-menu { display: none; }
+.nav-menu .menu { width: 200px; }
+.nav-menu .menu-item { min-height: 40px; padding: 0 10px; font-size: 14px; text-decoration: none; }
+@media (max-width: 640px) {
+    .site-nav .nav-wide { display: none; }
+    .nav-menu { display: inline-flex; }
+}
 
 /* NWS notices as one yellow button and popover (phones; wider screens
    show the headlines as banners) */
@@ -559,32 +572,27 @@ body.embedded .page-close-button { display: inline-flex; }
     display: grid;
     grid-auto-flow: column;
     grid-auto-columns: minmax(52px, 1fr);
-    gap: 2px;
-    margin-top: 2px;
+    gap: 4px;
+    margin-top: 4px;
     overflow-x: auto;
 }
 .forecastcard {
     min-width: 0;
     padding: 7px 2px;
     background: var(--raised);
-    border: 1px solid var(--line);
+    border: 0;
     border-radius: var(--radius-inner);
     cursor: pointer;
     text-align: center;
-    transition: border-color 120ms ease, background 120ms ease;
+    transition: background 120ms ease;
 }
-.forecastcard:hover { background: var(--hover); border-color: var(--line-strong); }
+.forecastcard:hover { background: var(--hover); }
 /* on the favorites page a card selects its day on the strip; its link
    (for modified clicks) opens that day on the full page */
 a.forecastcard { display: block; color: #fff; }
-/* The selected day is the chart's subject; mark it with the accent on
-   all four sides plus a top rule so it reads at a glance in a row of
-   sixteen otherwise identical cards. */
-.forecastcard.selectedforecast {
-    background: #14283a;
-    border-color: var(--accent);
-    box-shadow: inset 0 2px 0 var(--accent-bright);
-}
+/* The selected day is the chart's subject; a blue fill (no border)
+   marks it in a row of sixteen otherwise identical cards. */
+.forecastcard.selectedforecast { background: #14283a; }
 .forecastcard .fc-day {
     font-family: var(--font-mono);
     font-size: 9px;

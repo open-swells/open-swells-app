@@ -244,10 +244,8 @@ export function FavoritesView(props: { active: boolean }) {
         <header class="sticky top-0 z-30 h-16 border-b border-[#2f3137] bg-[#0e0f12]/95 backdrop-blur">
           <div class="relative max-w-[1440px] h-full mx-auto px-4 sm:px-6 flex items-center justify-between">
             <a href="/" class="flex items-center gap-2 text-sm font-semibold text-white">
-              <svg class="brand-mark" width="18" height="18" viewBox="0 0 32 32" aria-hidden="true" style={{ flex: 'none' }}>
-                <path d="M4 20c4 0 4-4 8-4s4 4 8 4 4-4 8-4" fill="none" stroke="#3b82f6" stroke-width="3.5" stroke-linecap="round" />
-              </svg>
-              <span class="brand-word">OpenSwells</span>
+              <img class="brand-mark" src="/favicon.svg" alt="" width="18" height="18" style={{ flex: 'none' }} />
+              <span class="brand-word wordmark">OpenSwells</span>
             </a>
 
             <ViewSwitch class="absolute left-1/2 -translate-x-1/2" />
@@ -592,13 +590,16 @@ export function FavoritesView(props: { active: boolean }) {
                       item.type === 'buoy'
                         ? appStore.userBuoys().includes(item.id)
                         : appStore.userSpots().includes(item.id);
-                    const href = () =>
-                      item.type === 'buoy'
-                        ? `/forecast/${encodeURIComponent(item.id)}`
-                        : `/surf-spots/${encodeURIComponent(item.id)}`;
                     return (
-                      <div class="search-row">
-                        <a href={href()} class="search-row-main">
+                      <button
+                        type="button"
+                        class={`search-row ${added() ? 'is-added' : ''}`}
+                        disabled={added()}
+                        onClick={() => handleAddFavorite(item.type, item.id)}
+                        title={added() ? 'Already in favorites' : 'Add to favorites'}
+                        aria-label={added() ? `${item.name} is already in favorites` : `Add ${item.name} to favorites`}
+                      >
+                        <span class="search-row-main">
                           <span class="search-row-name">{item.name}</span>
                           <span class="search-row-meta">
                             <span class={`search-row-kind ${item.type === 'buoy' ? 'is-buoy' : 'is-beach'}`}>
@@ -606,16 +607,12 @@ export function FavoritesView(props: { active: boolean }) {
                             </span>
                             <span class="truncate">{item.meta}</span>
                           </span>
-                        </a>
-                        <button
-                          type="button"
+                        </span>
+                        <span
                           class={`page-header-action page-favorite-button ${added() ? 'is-favorite' : ''}`}
-                          disabled={added()}
-                          onClick={() => handleAddFavorite(item.type, item.id)}
-                          title={added() ? 'Already in favorites' : 'Add to favorites'}
-                          aria-label={added() ? 'Already in favorites' : `Add ${item.name} to favorites`}
+                          aria-hidden="true"
                         />
-                      </div>
+                      </button>
                     );
                   }}
                 </For>

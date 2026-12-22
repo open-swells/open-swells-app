@@ -1,0 +1,14 @@
+{{/* The primary nav on phones: header links marked .nav-wide move into this
+     menu, leaving Map beside it. theme.css swaps the two at 640px and
+     units.js opens and closes the menu, so the page must load both. Pass the
+     current page's name ("research"), or "" when it isn't in the menu. */}}
+{{define "sitenavmenu"}}<div class="options nav-menu" data-menu-root>
+    <button type="button" class="icon-button" data-menu-trigger aria-haspopup="true" aria-expanded="false" aria-label="Menu" title="Menu"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    <div class="menu" data-menu hidden>
+        <a href="/favorites" class="menu-item">Favorites</a>
+        <a href="/developers" class="menu-item"{{if eq . "developers"}} aria-current="page"{{end}}>Developers</a>
+        <a href="/research" class="menu-item"{{if eq . "research"}} aria-current="page"{{end}}>Research</a>
+        <a href="/about" class="menu-item"{{if eq . "about"}} aria-current="page"{{end}}>About</a>
+        <a href="https://github.com/open-swells/open-swells-app" class="menu-item">GitHub<span class="menu-hint">↗</span></a>
+    </div>
+</div>{{end}}

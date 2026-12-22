@@ -1,8 +1,9 @@
-{{/* Top bar for the full-page spot and buoy forecasts: back to the map on
+{{/* Top bar for the full-page spot and buoy forecasts: a back button on
      the left, a search across buoys and surf spots in the middle, and the
      display options on the right. It is hidden when the page is embedded
-     in the map's forecast dialog, which has its own chrome. Pass the map
-     link to return to (centered on this station). Styles live in theme.css
+     in the map's forecast dialog, which has its own chrome. Back returns to
+     the previous OpenSwells page; pass the map link (centered on this
+     station) for visitors who arrived from elsewhere. Styles live in theme.css
      under "Station nav". */}}
 {{define "stationnav"}}{{template "stationnavbar" (dict "Back" .)}}{{end}}
 {{/* "stationnavbar" is the same bar with named values: Back (the map link)
@@ -13,7 +14,7 @@
 {{define "stationnavbar"}}
 <header class="station-nav" data-station-nav>
     <div class="station-nav-inner">
-        <a class="station-nav-back" href="{{.Back}}" target="_top" title="Back to map">
+        <a class="station-nav-back" href="{{.Back}}" target="_top" title="Back to map" data-nav-back>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
             <span>Map</span>
         </a>
@@ -30,6 +31,26 @@
     </div>
 </header>
 <script>
+(function () {
+    // With an OpenSwells page behind this one, the back link returns there.
+    // Otherwise (a shared link, a search result, a new tab) it stays a link
+    // to the map. canGoBack only counts same-origin entries; browsers without
+    // the Navigation API get the referrer check.
+    const back = document.querySelector('[data-nav-back]');
+    if (!back) return;
+    const canGoBack = window.navigation
+        ? window.navigation.canGoBack
+        : history.length > 1 && document.referrer.startsWith(`${location.origin}/`);
+    if (!canGoBack) return;
+    back.title = 'Back';
+    back.querySelector('span').textContent = 'Back';
+    back.addEventListener('click', e => {
+        // Modified clicks still open the map link in a new tab or window.
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        history.back();
+    });
+})();
 (function () {
     // Same matching as the map's search: buoys by name or station id, spots
     // by name or region, sorted by name. The station lists load on first

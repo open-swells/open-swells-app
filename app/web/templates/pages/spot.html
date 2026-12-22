@@ -17,6 +17,8 @@
             #tooltip { border-radius: 4px !important; background: var(--panel) !important; border-color: var(--line-strong) !important; }
             .popup-only { display: none; }
             body.embedded .popup-only { display: inline-flex; }
+            .spot-header .station-title { font-size: 28px; line-height: 1.15; letter-spacing: -0.01em; }
+            @media (max-width: 767px) { .spot-header .station-title { font-size: 22px; } }
             .spot-breadcrumbs { margin-bottom: 12px; color: var(--text-3); font-size: 11px; }
             .spot-breadcrumbs a { color: var(--text-2); text-decoration: underline; text-underline-offset: 2px; }
             html.embedded .spot-breadcrumbs { display: none; }
@@ -94,7 +96,9 @@
                         } else {
                             url.searchParams.delete('model');
                         }
-                        window.location.assign(url.toString());
+                        // Replace, so Back leaves the spot instead of
+                        // stepping through the models tried on it.
+                        window.location.replace(url.toString());
                     });
                 }
             });
@@ -110,14 +114,10 @@
         <nav class="spot-breadcrumbs" aria-label="Breadcrumb">
             {{range .Crumbs}}<a href="{{.URL}}">{{.Name}}</a> <span aria-hidden="true">›</span> {{end}}<span aria-current="page">{{.SpotName}}</span>
         </nav>
-        <div class="station-header spot-header{{if .HasCams}} has-cam{{end}} flex items-start justify-between gap-4 mb-4">
+        <div class="station-header spot-header{{if .HasCams}} has-cam{{end}} flex items-center justify-between gap-4 mb-4">
             <!-- Spot Name -->
             <div class="spot-heading min-w-0">
                 <h1 class="station-title">{{.PageHeading}}</h1>
-                <div id="spot-information" class="spot-information">
-                <div class="station-meta" data-spot-timezone></div>
-                <div class="station-meta">{{if .Region}}{{.Region}} &middot; {{end}}{{.Coordinates}} &middot; {{if .Model.MetaLabel}}{{.Model.MetaLabel}}{{else}}GFS-WAVE MODEL FORECAST{{end}}{{if .Facing}} &middot; FACES {{.Facing}}{{end}}{{if eq .Model.ID "sfno"}} &middot; <a href="/research" target="_top" class="underline underline-offset-2 text-[#bfdbfe]">About SFNO</a>{{end}}</div>
-                </div>
             </div>
 
             <div class="station-header-actions">

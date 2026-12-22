@@ -5,8 +5,9 @@
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
 {{template "seometa" .SEO}}
         {{template "analytics"}}
-        <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+        <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Familjen+Grotesk:wght@700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
         <link rel="stylesheet" href="{{themecss}}">
+        <script src="{{unitsjs}}"></script>
         <style>
             body { min-height: 100vh; line-height: 1.65; font-size: 14px; }
             /* Site header: shared with the about and research pages. */
@@ -27,12 +28,6 @@
                 font-size: 13px; color: var(--text-2); transition: color 120ms ease;
             }
             .nav-link:hover, .nav-link[aria-current="page"] { color: #fff; text-decoration: none; }
-            /* Five links: on narrow phones the wave mark stands in for the wordmark. */
-            @media (max-width: 420px) {
-                .site-logo-text { display: none; }
-                .site-nav { gap: 0; }
-                .nav-link { padding: 0 8px; }
-            }
             main { padding: 40px 24px 80px; }
             /* Content keeps its original centered 820px column; the section
                menu lives in the left gutter beside it. */
@@ -84,7 +79,6 @@
             @media (max-width: 760px) {
                 main { padding: 24px 16px 64px; }
                 .site-header-inner { padding: 0 16px; }
-                .nav-hide-sm { display: none; }
                 .dev-layout {
                     grid-template-columns: minmax(0, 1fr);
                     grid-template-areas: "intro" "nav" "content";
@@ -327,15 +321,16 @@
         <header class="site-header">
             <div class="site-header-inner">
                 <a href="/" class="site-logo" aria-label="OpenSwells home">
-                    <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 20c4 0 4-4 8-4s4 4 8 4 4-4 8-4" fill="none" stroke="#3b82f6" stroke-width="3.5" stroke-linecap="round"/></svg>
-                    <span class="site-logo-text">OpenSwells</span>
+                    <img class="brand-mark" src="/favicon.svg" alt="" width="18" height="18">
+                    <span class="site-logo-text wordmark">OpenSwells</span>
                 </a>
                 <nav class="site-nav" aria-label="Primary">
                     <a href="/map" class="nav-link">Map</a>
-                    <a href="/favorites" class="nav-link nav-hide-sm">Favorites</a>
-                    <a href="/developers" class="nav-link" aria-current="page">Developers</a>
-                    <a href="/research" class="nav-link">Research</a>
-                    <a href="/about" class="nav-link">About</a>
+                    <a href="/favorites" class="nav-link nav-wide">Favorites</a>
+                    <a href="/developers" class="nav-link nav-wide" aria-current="page">Developers</a>
+                    <a href="/research" class="nav-link nav-wide">Research</a>
+                    <a href="/about" class="nav-link nav-wide">About</a>
+                    {{template "sitenavmenu" "developers"}}
                 </nav>
             </div>
         </header>

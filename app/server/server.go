@@ -101,6 +101,11 @@ type LandingPageData struct {
 	Live     LandingReport
 	// ENSO is the El Niño popup; nil when ENSO is neutral or not loaded.
 	ENSO *ensoTeaser
+	// Board is the well-known breaks, best first, linked above the report.
+	Board []LandingSpot
+	// PublishedUnixMs is when the current forecast run was published, 0
+	// when unknown.
+	PublishedUnixMs int64
 }
 
 type BuoyPageData struct {
@@ -1561,12 +1566,14 @@ func run() {
 	}
 	frontendFileServer := http.StripPrefix("/assets/dist/", http.FileServer(http.FS(frontendDistFS)))
 
-	// Pages without their own <link rel="icon"> (the map, station pages,
-	// about) fall back to /favicon.ico; serve the wave mark there too.
-	router.GET("/favicon.ico", func(c *gin.Context) {
+	// Every page links /favicon.svg (pwameta); clients that skip the link
+	// still ask for /favicon.ico, so serve the same icon there.
+	favicon := func(c *gin.Context) {
 		c.Header("Cache-Control", "public, max-age=86400")
-		c.Data(http.StatusOK, "image/svg+xml", []byte(faviconSVG))
-	})
+		c.Data(http.StatusOK, "image/svg+xml", webstatic.FaviconSVG)
+	}
+	router.GET("/favicon.svg", favicon)
+	router.GET("/favicon.ico", favicon)
 	router.GET("/assets/dist/*filepath", staticLimiter.middleware(clientIPKey), func(c *gin.Context) {
 		if strings.HasPrefix(c.Param("filepath"), "/assets/") {
 			c.Header("Cache-Control", "public, max-age=31536000, immutable")
@@ -1659,17 +1666,23 @@ func run() {
 	router.GET(ensoPagePath+"/swell-map.jpg", expensiveConcurrency, pacificSwellMapHandler(forecastDir))
 
 	router.GET("/", func(c *gin.Context) {
+		var published int64
+		if t, ok := currentHeatmapMeta(forecastDir).Published(); ok {
+			published = t.UnixMilli()
+		}
 		renderTemplate(c, tmpl, "landing.html", LandingPageData{
 			SEO: SEOPage{
 				Title:       "OpenSwells | Free 16-Day Surf Forecasts",
 				Description: "Explore free 16-day swell forecasts, current conditions and live surf cams for thousands of surf spots worldwide.",
 				Canonical:   siteURL + "/", OpenGraphTitle: "OpenSwells Surf Forecasts",
 			},
-			SpotCount: spotStore.Count(),
-			BuoyCount: stationStore.ActiveCount(),
-			CamCount:  camStore.SpotCount(),
-			Live:      landing.reportForModel(forecastDir, spotStore, surfZoneStore, siteURL, c.Query("spot"), c.Query("model")),
-			ENSO:      newENSOTeaser(ensoTracker.Current()),
+			SpotCount:       spotStore.Count(),
+			BuoyCount:       stationStore.ActiveCount(),
+			CamCount:        camStore.SpotCount(),
+			Live:            landing.reportForModel(forecastDir, spotStore, surfZoneStore, siteURL, c.Query("spot"), c.Query("model")),
+			ENSO:            newENSOTeaser(ensoTracker.Current()),
+			Board:           landing.ranking(forecastDir, spotStore),
+			PublishedUnixMs: published,
 		})
 	})
 
@@ -1996,7 +2009,3 @@ func run() {
 		log.Printf("graceful shutdown failed: %v", err)
 	}
 }
-
-// faviconSVG is the OpenSwells wave mark, matching the inline icon on the
-// landing page and the brand mark in the site headers.
-const faviconSVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" fill="#0e0f12"/><path d="M4 20c4 0 4-4 8-4s4 4 8 4 4-4 8-4" fill="none" stroke="#3b82f6" stroke-width="3" stroke-linecap="round"/></svg>`

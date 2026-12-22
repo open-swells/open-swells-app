@@ -11,6 +11,8 @@ import (
 	"testing"
 
 	"github.com/gin-gonic/gin"
+	webstatic "github.com/open-swells/open-swells-app/web/static"
+	"golang.org/x/image/vector"
 )
 
 func pwaRouter(t *testing.T) *gin.Engine {
@@ -76,25 +78,35 @@ func TestPWAIcons(t *testing.T) {
 		if b := img.Bounds(); b.Dx() != size || b.Dy() != size {
 			t.Fatalf("%s is %v, want %dx%d", path, b, size, size)
 		}
-		// Full-bleed background in the corner, wave stroke in the middle.
-		if r, g, b, _ := img.At(0, 0).RGBA(); r>>8 != 0x0e || g>>8 != 0x0f || b>>8 != 0x12 {
-			t.Errorf("%s corner = %x %x %x, want the page background", path, r>>8, g>>8, b>>8)
-		}
-		var blue int
-		for y := 0; y < size; y++ {
-			for x := 0; x < size; x++ {
-				if _, _, b, _ := img.At(x, y).RGBA(); b>>8 > 0xc0 {
-					blue++
-					// The mark stays inside the maskable safe zone (80% circle).
-					dx, dy := float64(x)-float64(size)/2, float64(y)-float64(size)/2
-					if dx*dx+dy*dy > (0.4*float64(size))*(0.4*float64(size)) {
-						t.Fatalf("%s: mark pixel (%d,%d) is outside the maskable safe zone", path, x, y)
-					}
-				}
+		// The favicon's map crop: purple storm core top-left, coastline
+		// bottom-right, coral swell band in the top-right corner.
+		for _, c := range []struct {
+			x, y    int
+			r, g, b uint32
+			what    string
+		}{
+			{1, 1, 0x7d, 0x3a, 0xa3, "purple storm core"},
+			{size - 2, size - 2, 0x26, 0x28, 0x2e, "land"},
+			{size - 2, 1, 0xd2, 0x77, 0x5e, "coral band"},
+		} {
+			if r, g, b, _ := img.At(c.x, c.y).RGBA(); r>>8 != c.r || g>>8 != c.g || b>>8 != c.b {
+				t.Errorf("%s at (%d,%d) = %02x%02x%02x, want %s", path, c.x, c.y, r>>8, g>>8, b>>8, c.what)
 			}
 		}
-		if blue == 0 {
-			t.Errorf("%s has no wave mark", path)
+	}
+}
+
+func TestFaviconPathsParse(t *testing.T) {
+	fills, err := parseIconSVG(webstatic.FaviconSVG)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(fills) != strings.Count(string(webstatic.FaviconSVG), "<path") {
+		t.Fatalf("parsed %d paths, favicon has %d", len(fills), strings.Count(string(webstatic.FaviconSVG), "<path"))
+	}
+	for _, f := range fills {
+		if err := tracePath(vector.NewRasterizer(32, 32), f.d, 1); err != nil {
+			t.Error(err)
 		}
 	}
 }
@@ -137,6 +149,7 @@ func TestPagesLinkPWAMetadata(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, want := range []string{
+		`<link rel="icon" href="/favicon.svg" type="image/svg+xml">`,
 		`<link rel="manifest" href="/manifest.webmanifest">`,
 		`<link rel="apple-touch-icon" href="/apple-touch-icon.png">`,
 		`apple-mobile-web-app-capable`,

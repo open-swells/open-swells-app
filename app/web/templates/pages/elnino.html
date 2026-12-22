@@ -10,8 +10,9 @@
 {{template "seometa" .SEO}}
         <meta name="theme-color" content="#0e0f12">
         {{template "analytics"}}
-        <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+        <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Familjen+Grotesk:wght@700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
         <link rel="stylesheet" href="{{themecss}}">
+        <script src="{{unitsjs}}"></script>
         <style>
             :root {
                 /* Categorical series, in fixed order (validated on --panel). */
@@ -41,12 +42,6 @@
                 font-size: 13px; color: var(--text-2); transition: color 120ms ease;
             }
             .nav-link:hover, .nav-link[aria-current="page"] { color: #fff; }
-            /* Five links: on narrow phones the wave mark stands in for the wordmark. */
-            @media (max-width: 420px) {
-                .site-logo-text { display: none; }
-                .site-nav { gap: 0; }
-                .nav-link { padding: 0 8px; }
-            }
 
             main { max-width: 860px; width: 100%; margin: 0 auto; padding: 48px 24px 88px; flex: 1; }
             .page-header { padding-bottom: 24px; border-bottom: 1px solid var(--line); }
@@ -204,7 +199,6 @@
             @media (max-width: 640px) {
                 main { padding: 32px 16px 64px; }
                 .site-header-inner, .site-footer-inner { padding-left: 16px; padding-right: 16px; }
-                .nav-hide-sm { display: none; }
                 .status { padding: 16px; }
                 .section { margin-top: 40px; }
             }
@@ -215,15 +209,16 @@
         <header class="site-header">
             <div class="site-header-inner">
                 <a href="/" class="site-logo" aria-label="OpenSwells home">
-                    <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 20c4 0 4-4 8-4s4 4 8 4 4-4 8-4" fill="none" stroke="#3b82f6" stroke-width="3.5" stroke-linecap="round"/></svg>
-                    <span class="site-logo-text">OpenSwells</span>
+                    <img class="brand-mark" src="/favicon.svg" alt="" width="18" height="18">
+                    <span class="site-logo-text wordmark">OpenSwells</span>
                 </a>
                 <nav class="site-nav" aria-label="Primary">
                     <a href="/map" class="nav-link">Map</a>
-                    <a href="/favorites" class="nav-link nav-hide-sm">Favorites</a>
-                    <a href="/developers" class="nav-link">Developers</a>
-                    <a href="/research" class="nav-link">Research</a>
-                    <a href="/about" class="nav-link">About</a>
+                    <a href="/favorites" class="nav-link nav-wide">Favorites</a>
+                    <a href="/developers" class="nav-link nav-wide">Developers</a>
+                    <a href="/research" class="nav-link nav-wide">Research</a>
+                    <a href="/about" class="nav-link nav-wide">About</a>
+                    {{template "sitenavmenu" ""}}
                 </nav>
             </div>
         </header>
@@ -388,8 +383,8 @@
             <div class="site-footer-inner">
                 <div class="site-footer-links">
                     <span class="site-footer-brand">
-                        <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 20c4 0 4-4 8-4s4 4 8 4 4-4 8-4" fill="none" stroke="#3b82f6" stroke-width="3.5" stroke-linecap="round"/></svg>
-                        OpenSwells
+                        <img class="brand-mark" src="/favicon.svg" alt="" width="18" height="18">
+                        <span class="wordmark">OpenSwells</span>
                     </span>
                     <a href="/map">Map</a>
                     <a href="/surf-forecasts">Spots</a>
