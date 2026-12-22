@@ -444,6 +444,8 @@ button.menu-item { font-family: inherit; }
     transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
 }
 .segmented > *:hover { color: var(--text); }
+.segmented > :disabled { opacity: 0.4; cursor: not-allowed; }
+.segmented > :disabled:hover { color: var(--text-2); }
 .segmented > [aria-checked="true"], .segmented > [aria-current="page"] {
     background: var(--seg-active); color: #fff;
 }
