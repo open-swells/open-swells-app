@@ -440,7 +440,11 @@ function cmdIosDevice(extraArgs) {
     }
   }
 
-  run('bunx', ['expo', 'run:ios', '--device', '--port', METRO_PORT, ...extraArgs], { env });
+  // Expo rejects a repeated device flag, so only add ours (which opens the
+  // device picker) when the caller didn't pass one.
+  const hasDeviceFlag = extraArgs.some((arg) => /^(--device|-d)(=|$)/.test(arg));
+  const deviceArgs = hasDeviceFlag ? [] : ['--device'];
+  run('bunx', ['expo', 'run:ios', ...deviceArgs, '--port', METRO_PORT, ...extraArgs], { env });
 }
 
 function cmdEasBuild(args) {
