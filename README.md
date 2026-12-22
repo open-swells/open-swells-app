@@ -1,4 +1,9 @@
-## OpenSwells
+<h2 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="brand/readme/openswells-white.svg">
+    <img src="brand/readme/openswells-black.svg" alt="OpenSwells" height="57">
+  </picture>
+</h2>
 
 Free, open-source surf reports and 16-day swell forecasts. This repository
 holds both halves of the system:
@@ -8,7 +13,7 @@ holds both halves of the system:
 | [`app/`](app/README.md) | Go web app (server, templates, spot data) |
 | [`mobile/`](mobile/README.md) | iOS/Android app (Expo + MapLibre) on the same server |
 | [`pipeline/`](pipeline/README.md) | Python GFS-Wave/NWPS forecast pipeline |
-| [`brand/`](brand/README.md) | Black and white logos, patterns and style sheet |
+| [`brand/`](brand/README.md) | Logos, patterns and style sheet |
 | [`research/`](research/README.md) | Experiments toward our own wave forecast model (not deployed) |
 | [`ops/`](ops/README.md) | Machine setup and layout migration scripts |
 

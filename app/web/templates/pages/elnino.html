@@ -10,7 +10,7 @@
 {{template "seometa" .SEO}}
         <meta name="theme-color" content="#0e0f12">
         {{template "analytics"}}
-        <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Familjen+Grotesk:wght@700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+        <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
         <link rel="stylesheet" href="{{themecss}}">
         <script src="{{unitsjs}}"></script>
         <style>
@@ -29,13 +29,12 @@
             body { min-height: 100vh; display: flex; flex-direction: column; line-height: 1.72; font-size: 15px; }
 
             /* Site header: shared with the about, research and developers pages. */
-            .brand-mark { width: 18px; height: 18px; flex: none; }
             .site-header { border-bottom: 1px solid var(--line); background: var(--bg); }
             .site-header-inner {
                 max-width: 860px; margin: 0 auto; padding: 0 24px; height: 56px;
                 display: flex; align-items: center; justify-content: space-between; gap: 12px;
             }
-            .site-logo { display: inline-flex; align-items: center; gap: 8px; color: #fff; font-size: 14px; font-weight: 600; }
+            .site-logo { display: inline-flex; align-items: center; }
             .site-nav { display: flex; align-items: center; gap: 4px; }
             .nav-link {
                 height: 32px; display: inline-flex; align-items: center; padding: 0 10px;
@@ -186,7 +185,6 @@
                 display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
             }
             .site-footer-links { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
-            .site-footer-brand { display: inline-flex; align-items: center; gap: 6px; color: var(--text-1); font-weight: 500; }
             .site-footer a { color: var(--text-2); }
             .site-footer a:hover { color: #fff; }
 
@@ -209,8 +207,7 @@
         <header class="site-header">
             <div class="site-header-inner">
                 <a href="/" class="site-logo" aria-label="OpenSwells home">
-                    <img class="brand-mark" src="/favicon.svg" alt="" width="18" height="18">
-                    <span class="site-logo-text wordmark">OpenSwells</span>
+                    <img class="brand-logo" src="/assets/brand/openswells-white.svg" alt="OpenSwells" width="148" height="24">
                 </a>
                 <nav class="site-nav" aria-label="Primary">
                     <a href="/map" class="nav-link">Map</a>
@@ -383,10 +380,7 @@
         <footer class="site-footer">
             <div class="site-footer-inner">
                 <div class="site-footer-links">
-                    <span class="site-footer-brand">
-                        <img class="brand-mark" src="/favicon.svg" alt="" width="18" height="18">
-                        <span class="wordmark">OpenSwells</span>
-                    </span>
+                    <img class="brand-logo is-small" src="/assets/brand/openswells-white.svg" alt="OpenSwells" width="123" height="20">
                     <a href="/map">Map</a>
                     <a href="/surf-forecasts">Spots</a>
                     <a href="/research">Research</a>

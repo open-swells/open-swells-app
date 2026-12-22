@@ -5,12 +5,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     {{template "seometa" .SEO}}
     {{template "analytics"}}
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Familjen+Grotesk:wght@700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{themecss}}">
     <script src="{{unitsjs}}"></script>
     <script>document.documentElement.classList.add('js');</script>
     {{template "docstyles"}}
     <style>
+        .research-logo { display: block; width: 401px; max-width: 100%; height: auto; }
+        .doc-intro .subtitle { margin-top: 14px; }
+
         /* Without scripts both write-ups show, one after the other. */
         .js .model-panel:not(.is-active) { display: none; }
         .model-panel { min-width: 0; scroll-margin-top: 80px; }
@@ -181,7 +184,7 @@
     <main class="doc-main">
     <div class="doc-layout">
         <div class="doc-intro">
-            <h1>Wave Model Research</h1>
+            <h1><img class="research-logo" src="/assets/brand/openswells-research-white.svg" alt="OpenSwells Research" width="401" height="40"></h1>
             <p class="subtitle">How we train OpenSwells SFNO, our open-source neural wave model, and how it compares with NOAA GFS-Wave.</p>
         </div>
         <nav class="doc-nav" aria-label="SFNO model versions">
@@ -955,10 +958,7 @@
     <footer class="site-footer">
         <div class="site-footer-inner">
             <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;">
-                <span style="display:inline-flex;align-items:center;gap:6px;color:#d5d7dc;font-weight:500;">
-                    <img class="brand-mark" src="/favicon.svg" alt="" width="18" height="18">
-                    <span class="wordmark">OpenSwells</span>
-                </span>
+                <img class="brand-logo is-small" src="/assets/brand/openswells-white.svg" alt="OpenSwells" width="123" height="20">
                 <a href="/map">Map</a>
                 <a href="/surf-forecasts">Spots</a>
                 <a href="/el-nino">El Ni&ntilde;o</a>

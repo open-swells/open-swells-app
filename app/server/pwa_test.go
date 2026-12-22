@@ -11,8 +11,6 @@ import (
 	"testing"
 
 	"github.com/gin-gonic/gin"
-	webstatic "github.com/open-swells/open-swells-app/web/static"
-	"golang.org/x/image/vector"
 )
 
 func pwaRouter(t *testing.T) *gin.Engine {
@@ -78,35 +76,11 @@ func TestPWAIcons(t *testing.T) {
 		if b := img.Bounds(); b.Dx() != size || b.Dy() != size {
 			t.Fatalf("%s is %v, want %dx%d", path, b, size, size)
 		}
-		// The favicon's map crop: purple storm core top-left, coastline
-		// bottom-right, coral swell band in the top-right corner.
-		for _, c := range []struct {
-			x, y    int
-			r, g, b uint32
-			what    string
-		}{
-			{1, 1, 0x7d, 0x3a, 0xa3, "purple storm core"},
-			{size - 2, size - 2, 0x26, 0x28, 0x2e, "land"},
-			{size - 2, 1, 0xd2, 0x77, 0x5e, "coral band"},
-		} {
-			if r, g, b, _ := img.At(c.x, c.y).RGBA(); r>>8 != c.r || g>>8 != c.g || b>>8 != c.b {
-				t.Errorf("%s at (%d,%d) = %02x%02x%02x, want %s", path, c.x, c.y, r>>8, g>>8, b>>8, c.what)
+		// Black on white: storm frame top-left, land bottom-right.
+		for _, p := range [][2]int{{0, 0}, {size - 2, size - 2}} {
+			if r, g, b, a := img.At(p[0], p[1]).RGBA(); r>>8 > 40 || g>>8 > 40 || b>>8 > 40 || a != 0xffff {
+				t.Errorf("%s at %v is not opaque black", path, p)
 			}
-		}
-	}
-}
-
-func TestFaviconPathsParse(t *testing.T) {
-	fills, err := parseIconSVG(webstatic.FaviconSVG)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(fills) != strings.Count(string(webstatic.FaviconSVG), "<path") {
-		t.Fatalf("parsed %d paths, favicon has %d", len(fills), strings.Count(string(webstatic.FaviconSVG), "<path"))
-	}
-	for _, f := range fills {
-		if err := tracePath(vector.NewRasterizer(32, 32), f.d, 1); err != nil {
-			t.Error(err)
 		}
 	}
 }

@@ -1574,6 +1574,7 @@ func run() {
 	}
 	router.GET("/favicon.svg", favicon)
 	router.GET("/favicon.ico", favicon)
+	registerBrandRoutes(router, staticLimiter.middleware(clientIPKey))
 	router.GET("/assets/dist/*filepath", staticLimiter.middleware(clientIPKey), func(c *gin.Context) {
 		if strings.HasPrefix(c.Param("filepath"), "/assets/") {
 			c.Header("Cache-Control", "public, max-age=31536000, immutable")

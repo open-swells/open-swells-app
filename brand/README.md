@@ -1,8 +1,8 @@
-# Black and white logos
+# Logos
 
 ![Style sheet](sheets/style-sheet.png)
 
-## Logos
+## Black and white
 
 Each file comes in two versions: `-black` for light backgrounds and `-white`
 for dark ones. The white version is a full inversion, so the land stays solid.
@@ -16,8 +16,14 @@ needed.
 | `openswells-mark-{black,white}.svg` | Square alone, 48px and up |
 | `openswells-mark-small-{black,white}.svg` | Pixel version, 32px and under. Sharpest at 32px and its multiples |
 
-These are reference files. The app does not embed or serve them; to use one on
-the site, copy it into `app/web/static/`.
+The full-color square is `openswells-mark-color.svg`, the site's icon before
+the black and white set.
+
+These are reference files. The app does not embed or serve them; the logos the
+site uses are in `app/web/static/`.
+
+`readme/` has the logo with a small clear margin, for the repository README, so
+viewers that round image corners do not clip the square.
 
 `png/` has the same logos as transparent PNGs, 1024px tall (32px for the pixel
 version).
