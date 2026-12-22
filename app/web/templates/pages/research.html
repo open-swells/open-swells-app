@@ -8,69 +8,21 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Familjen+Grotesk:wght@700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{themecss}}">
     <script src="{{unitsjs}}"></script>
+    <script>document.documentElement.classList.add('js');</script>
+    {{template "docstyles"}}
     <style>
-        body { min-height: 100vh; display: flex; flex-direction: column; line-height: 1.72; font-size: 15px; }
-        .brand-mark { width: 18px; height: 18px; flex: none; }
-        .site-header { border-bottom: 1px solid var(--line); background: var(--bg); }
-        .site-header-inner {
-            max-width: 1020px; margin: 0 auto; padding: 0 24px; height: 56px;
-            display: flex; align-items: center; justify-content: space-between; gap: 12px;
-        }
-        .site-logo { display: inline-flex; align-items: center; gap: 8px; color: #fff; font-size: 14px; font-weight: 600; }
-        .site-nav { display: flex; align-items: center; gap: 4px; }
-        .nav-link {
-            height: 32px; display: inline-flex; align-items: center; padding: 0 10px;
-            font-size: 13px; color: var(--text-2); transition: color 120ms ease;
-        }
-        .nav-link:hover, .nav-link[aria-current="page"] { color: #fff; }
-
-        .research-layout {
-            max-width: 1020px; width: 100%; margin: 0 auto; padding: 40px 24px 88px; flex: 1;
-            display: grid; grid-template-columns: 184px minmax(0, 780px); gap: 36px; align-items: start;
-        }
-        .model-sidebar {
-            position: sticky; top: 28px;
-            display: flex; flex-direction: column; gap: 4px;
-        }
-        .sidebar-label {
-            font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase;
-            color: var(--text-3); padding: 0 10px 6px;
-        }
-        .model-tab {
-            display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
-            width: 100%; padding: 9px 11px; border: 1px solid transparent;
-            border-radius: var(--radius-float); background: transparent; cursor: pointer;
-            text-align: left; color: var(--text-2); font-family: inherit;
-            transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
-        }
-        .model-tab:hover { background: var(--btn-bg); color: #fff; }
-        .model-tab[aria-selected="true"] {
-            background: color-mix(in srgb, var(--accent) 14%, var(--btn-bg));
-            border-color: color-mix(in srgb, var(--accent) 42%, transparent);
-            color: #fff;
-        }
-        .model-tab-title {
-            display: inline-flex; align-items: center; gap: 6px;
-            font-size: 13.5px; font-weight: 600; line-height: 1.25;
-        }
-        .model-tab-badge {
-            font-family: var(--font-mono); font-size: 10px; font-weight: 500;
-            padding: 1px 5px; border-radius: 3px;
-            background: color-mix(in srgb, var(--accent) 28%, transparent);
-            color: var(--accent-soft);
-        }
-        .model-tab-sub { font-family: var(--font-mono); font-size: 11px; color: var(--text-3); }
-        .model-tab[aria-selected="true"] .model-tab-sub { color: var(--accent-soft); }
-
-        .model-panel[hidden] { display: none; }
-        article.paper { width: 100%; min-width: 0; }
+        /* Without scripts both write-ups show, one after the other. */
+        .js .model-panel:not(.is-active) { display: none; }
+        .model-panel { min-width: 0; scroll-margin-top: 80px; }
+        .model-panel + .model-panel { margin-top: 56px; }
+        .js .model-panel + .model-panel { margin-top: 0; }
+        .model-panel :is(h3, h4, figure, li)[id] { scroll-margin-top: 80px; }
         .v3-kpis {
             display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px;
             margin: 22px 0;
         }
         .v3-kpi {
-            background: var(--panel); border: 1px solid var(--edge);
-            border-radius: var(--radius); padding: 12px 14px;
+            background: var(--panel); border-radius: var(--radius-float); padding: 12px 14px;
         }
         .v3-kpi-label { font-size: 11.5px; color: var(--text-3); }
         .v3-kpi-val {
@@ -79,39 +31,25 @@
         }
         .v3-kpi-sub { margin-top: 3px; font-size: 11.5px; color: var(--text-2); }
         .delta-good { color: #6fcf97; }
-        .paper-header {
-            padding-bottom: 24px;
-            border-bottom: 1px solid var(--line);
-        }
-        .paper-header h1 {
-            margin: 0; font-size: clamp(24px, 3.6vw, 32px); font-weight: 600;
-            letter-spacing: -0.02em; line-height: 1.22; color: #fff;
-        }
+        .paper-header h2 { margin: 0; }
         .paper-meta {
-            margin-top: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px;
+            margin-top: 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px;
             font-size: 13px; color: var(--text-2);
         }
         .paper-meta a { color: var(--accent-soft); text-decoration: underline; text-underline-offset: 2px; }
         .paper-meta a:hover { color: #fff; }
 
-        /* The abstract sits on a flat grey fill, like the controls: no border. */
+        /* Flat grey panels with no border, like the developers page. */
         .abstract {
-            margin-top: 28px; padding: 18px 20px;
-            background: var(--btn-bg); border-radius: var(--radius-float);
+            margin-top: 20px; padding: 16px 18px;
+            background: var(--panel); border-radius: var(--radius-float);
         }
         .abstract-label {
             font-size: 12px; font-weight: 500; color: var(--text-2); margin-bottom: 6px;
         }
-        .abstract p { margin: 0; font-size: 15px; line-height: 1.72; color: var(--text-1); }
+        .abstract p { margin: 0; }
         .abstract code { background: var(--btn-bg-hover); }
 
-        h2 {
-            margin: 42px 0 12px; font-size: 19px; font-weight: 600;
-            letter-spacing: -0.015em; color: #fff;
-        }
-        h3 {
-            margin: 26px 0 8px; font-size: 15px; font-weight: 600; color: #edeef1;
-        }
         p { margin: 12px 0 0; color: var(--text-1); }
         p a, li a, figcaption a { color: var(--accent-soft); text-decoration: underline; text-underline-offset: 2px; }
         p a:hover, li a:hover, figcaption a:hover { color: #fff; }
@@ -125,8 +63,7 @@
         }
 
         figure {
-            margin: 24px 0; background: var(--panel); border: 1px solid var(--edge);
-            border-radius: var(--radius); padding: 16px 18px 14px;
+            margin: 24px 0; background: var(--panel); border-radius: var(--radius-float); padding: 16px 18px 14px;
         }
         figcaption {
             margin-top: 10px; font-size: 12.5px; line-height: 1.55; color: var(--text-2);
@@ -183,7 +120,7 @@
         .table-caption strong { color: var(--text-1); font-weight: 600; }
         .table-wrap {
             overflow-x: auto;
-            border: 1px solid var(--edge); border-radius: var(--radius); background: var(--panel);
+            background: var(--panel); border-radius: var(--radius-float);
         }
         table { width: 100%; border-collapse: collapse; font-size: 13px; }
         th {
@@ -192,6 +129,8 @@
             color: var(--text-2); white-space: nowrap;
         }
         th.num, td.num { text-align: right; font-family: var(--font-mono); font-size: 12px; white-space: nowrap; }
+        /* Column names wrap, so the wide tables fit the column. */
+        th.num { font-family: inherit; white-space: normal; vertical-align: bottom; }
         td { padding: 8px 12px; border-bottom: 1px solid var(--line); color: var(--text-1); }
         tr:last-child td { border-bottom: 0; }
         tr.highlight td, th.highlight, td.highlight { background: color-mix(in srgb, var(--accent) 14%, transparent); color: #fff; }
@@ -201,9 +140,9 @@
         th.dim, td.dim { color: var(--text-2); }
 
         .note {
-            margin: 18px 0; padding: 13px 16px;
-            border-left: 2px solid var(--accent-bright);
-            background: var(--btn-bg); font-size: 13.5px; line-height: 1.65; color: var(--text-2);
+            margin: 18px 0; padding: 16px 18px;
+            background: var(--panel); border-radius: var(--radius-float);
+            font-size: 13px; color: var(--text-2);
         }
         .note strong { color: var(--text); }
 
@@ -220,23 +159,16 @@
             font-size: 12px; color: var(--text-3);
         }
         .site-footer-inner {
-            max-width: 1020px; margin: 0 auto; padding: 20px 24px;
+            max-width: 868px; margin: 0 auto; padding: 20px 24px;
             display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
         }
         .site-footer a { color: var(--text-2); }
         .site-footer a:hover { color: #fff; }
 
-        @media (max-width: 860px) {
-            .research-layout {
-                grid-template-columns: 1fr; gap: 24px; padding: 28px 16px 64px;
-            }
-            .model-sidebar {
-                position: static; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px;
-                padding-bottom: 14px; border-bottom: 1px solid var(--line);
-            }
-            .sidebar-label { padding: 0 4px 0 0; }
-            .model-tab { width: auto; padding: 7px 12px; }
+        @media (max-width: 1210px) {
+            .model-panel, .model-panel :is(h3, h4, figure, li)[id] { scroll-margin-top: 120px; }
         }
+        @media (max-width: 760px) { .site-footer-inner { padding: 20px 16px; } }
         @media (max-width: 640px) {
             .v3-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         }
@@ -244,41 +176,22 @@
     {{template "pwameta"}}
 </head>
 <body>
-    <header class="site-header">
-        <div class="site-header-inner">
-            <a href="/" class="site-logo" aria-label="OpenSwells home">
-                <img class="brand-mark" src="/favicon.svg" alt="" width="18" height="18">
-                <span class="site-logo-text wordmark">OpenSwells</span>
-            </a>
-            <nav class="site-nav" aria-label="Primary">
-                <a href="/map" class="nav-link">Map</a>
-                <a href="/favorites" class="nav-link nav-wide">Favorites</a>
-                <a href="/developers" class="nav-link nav-wide">Developers</a>
-                <a href="/research" class="nav-link nav-wide" aria-current="page">Research</a>
-                <a href="/about" class="nav-link nav-wide">About</a>
-                {{template "sitenavmenu" "research"}}
-            </nav>
+    {{template "docheader" "research"}}
+
+    <main class="doc-main">
+    <div class="doc-layout">
+        <div class="doc-intro">
+            <h1>Wave Model Research</h1>
+            <p class="subtitle">How we train OpenSwells SFNO, our open-source neural wave model, and how it compares with NOAA GFS-Wave.</p>
         </div>
-    </header>
-
-    <div class="research-layout">
-        <aside class="model-sidebar" aria-label="SFNO model versions">
-            <div class="sidebar-label">Models</div>
-            <div role="tablist" aria-label="SFNO versions" style="display:contents;">
-                <button type="button" class="model-tab" id="tab-v3" role="tab" aria-selected="true" aria-controls="panel-v3" data-model-tab="v3">
-                    <span class="model-tab-title">SFNO v3 <span class="model-tab-badge">Live</span></span>
-                    <span class="model-tab-sub">0.5&deg; &middot; 16-day</span>
-                </button>
-                <button type="button" class="model-tab" id="tab-v2" role="tab" aria-selected="false" aria-controls="panel-v2" data-model-tab="v2">
-                    <span class="model-tab-title">SFNO v2</span>
-                    <span class="model-tab-sub">1.0&deg; &middot; 7-day</span>
-                </button>
-            </div>
-        </aside>
-
-        <article class="paper model-panel" id="panel-v3" role="tabpanel" aria-labelledby="tab-v3">
+        <nav class="doc-nav" aria-label="SFNO model versions">
+            <a href="#panel-v3" data-model-link="panel-v3" aria-current="true">SFNO v3</a>
+            <a href="#panel-v2" data-model-link="panel-v2">SFNO v2</a>
+        </nav>
+        <div class="doc-content">
+        <article class="paper model-panel is-active" id="panel-v3" aria-labelledby="title-v3">
             <header class="paper-header">
-                <h1>OpenSwells SFNO v3: 0.5&deg; Nearshore &amp; 16-Day Wave Forecasting</h1>
+                <h2 id="title-v3">OpenSwells SFNO v3: 0.5&deg; Nearshore &amp; 16-Day Wave Forecasting</h2>
                 <div class="paper-meta">
                     <span>OpenSwells</span>
                     <span>&middot;</span>
@@ -293,7 +206,7 @@
             <section class="abstract" aria-label="Summary">
                 <div class="abstract-label">Summary</div>
                 <p>
-                    SFNO v3 upgrades OpenSwells&rsquo; neural wave model from 1&deg; to native <strong>0.5&deg; global resolution</strong> (<code>360 &times; 720</code>, 36.1M parameters) and extends the forecast horizon from 7 days to <strong>16 days</strong>. In operational verification against 40 nearshore NDBC buoys (initialized from GFS <code>f000</code> and forced by GFS forecast winds, zero ERA5 at inference), v3 cuts overall wave height RMSE by <strong>23.3%</strong> over SFNO v2 (<code>0.459 m &rarr; 0.352 m</code>), removes the small-sea high bias (<code>+0.267 m &rarr; +0.011 m</code>), and cuts peak direction error by 8.0&deg;. <strong>NOAA GFS-Wave is still better overall</strong> (<code>0.274 m</code> RMSE, <code>28.7&deg;</code> direction MAE), and remains our default model&mdash;but we are getting meaningfully closer.
+                    SFNO v3 upgrades OpenSwells&rsquo; neural wave model from 1&deg; to native <strong>0.5&deg; global resolution</strong> (<code>360 &times; 720</code>, 36.1M parameters) and extends the forecast horizon from 7 days to <strong>16 days</strong>. In operational verification against 40 nearshore NDBC buoys (initialized from GFS <code>f000</code> and forced by GFS forecast winds, zero ERA5 at inference), v3 cuts overall wave height RMSE by <strong>23.3%</strong> over SFNO v2 (<code>0.459 m &rarr; 0.352 m</code>), removes the small-sea high bias (<code>+0.267 m &rarr; +0.011 m</code>), and cuts peak direction error by 8.0&deg;. <strong>NOAA GFS-Wave is still better overall</strong> (<code>0.274 m</code> RMSE, <code>28.7&deg;</code> direction MAE), and remains our default model.
                 </p>
             </section>
 
@@ -320,7 +233,7 @@
                 </div>
             </div>
 
-            <h2>What changed in v3</h2>
+            <h3>What changed in v3</h3>
             <ul>
                 <li><strong>4&times; finer global grid (0.5&deg;, 360 &times; 720):</strong> Trained directly on native 0.5&deg; ERA5 wave fields (2017&ndash;2022 train, 2023 val, 2024 test) instead of coarsening to 1&deg;, sharpening coastlines, headlands, and island shadowing.</li>
                 <li><strong>Nearshore directional sheltering &amp; Coastal Head v3:</strong> Expanded static coastal inputs from 8 to 17 channels&mdash;adding 8-compass directional land sheltering and a shallow-shelf indicator&mdash;paired with a deeper state- and wind-conditioned dilated refinement head (<code>dilations 1, 2, 4</code>).</li>
@@ -328,7 +241,7 @@
                 <li><strong>3-stage rollout curriculum (<code>s1 &rarr; r4 &rarr; r8</code>):</strong> Progressive 1-step, 4-step, and 8-step autoregressive fine-tuning keeps 16-day (<code>384 h</code>) held-out ERA5 coastal <code>Hs</code> RMSE at <code>0.260 m</code>, while beating v2 at day 7 (<code>0.181 m</code> vs <code>0.193 m</code>).</li>
             </ul>
 
-            <h2>Model comparison: SFNO v3 vs. SFNO v2 vs. NOAA GFS-Wave</h2>
+            <h3>Model comparison: SFNO v3 vs. SFNO v2 vs. NOAA GFS-Wave</h3>
             <p>
                 Evaluated operationally across four spring 2024 cycles (<code>2024-03-15</code>, <code>04-01</code>, <code>04-15</code>, <code>05-01</code> 00Z) against <strong>40 nearshore NDBC wave buoys</strong> (6&ndash;168&nbsp;h leads, GFS forecast winds only). NOAA GFS-Wave remains ahead across most overall metrics, while SFNO v3 closes roughly half of the RMSE gap from v2 and achieves lower bias in small coastal seas (<code>&lt;1 m</code>) and solid swells (<code>2&ndash;4 m</code>).
             </p>
@@ -498,13 +411,13 @@
 
             <div class="paper-actions">
                 <a href="/map?model=sfno" class="cta-button">Try SFNO v3 on the map &rarr;</a>
-                <button type="button" class="ghost-button" data-model-tab="v2">Read full SFNO v2 write-up</button>
+                <a href="#panel-v2" class="ghost-button">Read full SFNO v2 write-up</a>
             </div>
         </article>
 
-        <article class="paper model-panel" id="panel-v2" role="tabpanel" aria-labelledby="tab-v2" hidden>
+        <article class="paper model-panel" id="panel-v2" aria-labelledby="title-v2">
         <header class="paper-header">
-            <h1>Global Multi-Swell Ocean Wave Forecasting with Spherical Fourier Neural Operators</h1>
+            <h2 id="title-v2">Global Multi-Swell Ocean Wave Forecasting with Spherical Fourier Neural Operators</h2>
             <div class="paper-meta">
                 <span>OpenSwells</span>
                 <span>&middot;</span>
@@ -523,7 +436,7 @@
             </p>
         </section>
 
-        <h2>1. Motivation</h2>
+        <h3>1. Motivation</h3>
         <p>
             Operational surf forecasts depend on third-generation spectral wave models like NOAA&rsquo;s <a href="https://polar.ncep.noaa.gov/waves/index.php">WAVEWATCH III (GFS-Wave)</a>, which numerically integrate the 2D wave-action balance equation across frequency and direction bins on supercomputers. Meanwhile, learned atmospheric models such as <a href="https://arxiv.org/abs/2202.11214">FourCastNet</a> and <a href="https://doi.org/10.1126/science.adi2336">GraphCast</a> have shown that neural surrogates can run global multi-day forecasts in seconds&mdash;but they predict wind, pressure, and temperature, not ocean waves.
         </p>
@@ -534,7 +447,7 @@
             Swell is a natural fit for <a href="https://arxiv.org/abs/2306.03838">Spherical Fourier Neural Operators (SFNO)</a>, the spherical-harmonic architecture introduced in FourCastNet v2: long-period groundswell travels thousands of kilometers across entire ocean basins over 5&ndash;7 days, and spherical harmonic convolutions mix information globally in a single layer. The catch is coastlines. Sharp land&ndash;ocean step functions introduce Gibbs ringing in spectral space right where surf breaks live, so a big part of this work focuses on keeping nearshore predictions clean.
         </p>
 
-        <h2>2. Model architecture</h2>
+        <h3>2. Model architecture</h3>
         <p>
             <code>SFNOWaveNet</code> operates on the global 1&deg; equiangular grid (<code>180 &times; 360</code>) with 18.30M parameters. Each autoregressive step takes the previous two wave states (<code>t&minus;6h</code> and <code>t</code>), a three-step atmospheric forcing window (<code>t&minus;6h</code>, <code>t</code>, <code>t+6h</code>, since waves respond to wind arriving over the interval), and eight static coastal geometry fields, and predicts the 6-hour state residual <code>&Delta;state</code>.
         </p>
@@ -682,7 +595,7 @@
             </figcaption>
         </figure>
 
-        <h3>State representation and coastal conditioning</h3>
+        <h4>State representation and coastal conditioning</h4>
         <p>
             The 20-channel wave state combines integrated sea state (<code>hs</code>, <code>tp</code>, <code>dp</code>), local wind sea (<code>hw</code>, <code>pw</code>, <code>dw</code>), and three swell partitions (<code>h1..3</code>, <code>p1..3</code>, <code>d1..3</code>). Circular directions are encoded as height-weighted vector pairs <code>(h&middot;sin d, h&middot;cos d)</code> so flat ocean cells with noisy directions do not dominate training gradients.
         </p>
@@ -690,12 +603,12 @@
             Eight static channels provide nearshore context: land&ndash;sea mask (<code>lsm</code>), <code>log(1 + depth)</code>, periodic log distance to coast, local 5&times;5 open-water sheltering fraction, zonal and meridional bathymetry gradients, and <code>cos/sin(lat)</code>. Before entering the spherical harmonic transform, ocean values are smoothly diffused into land cells (leaving ocean cells exact) so coastlines don&rsquo;t ring; during autoregressive rollouts, two differentiable land-smoothing iterations keep land cells from drifting across multi-day horizons.
         </p>
 
-        <h3>Permutation-invariant multi-swell loss</h3>
+        <h4>Permutation-invariant multi-swell loss</h4>
         <p>
             Both ERA5 and GFS-Wave number swell partitions by height at every timestep (<code>h1 &ge; h2 &ge; h3</code>). When a new groundswell builds past a fading one, their partition slots swap instantaneously, causing a naive slot-by-slot MSE loss to blur distinct swells together. For the 12 partition channels, we instead compute an exact GPU-vectorized Hungarian loss by evaluating all <code>3! = 6</code> permutations per grid cell and taking the minimum cost. Both integrated and partition terms are ocean-masked, weighted by <code>cos(lat)</code>, and upweighted by <strong>2.5&times;</strong> on coastal ocean cells within 3&deg; of land.
         </p>
 
-        <h2>3. Data and two-stage training</h2>
+        <h3>3. Data and two-stage training</h3>
         <p>
             We pulled 1&deg; 6-hourly wave, wind, and sea-ice fields from ECMWF&rsquo;s <a href="https://doi.org/10.1002/qj.3803">ERA5</a> global reanalysis via Google&rsquo;s public <a href="https://github.com/google-research/arco-era5">ARCO-ERA5</a> archive and split strictly by contiguous time to prevent autocorrelation leakage: <strong>2010&ndash;2022</strong> for training (18,966 steps), <strong>2023</strong> for validation, and full-year <strong>2024</strong> for held-out testing (359 7-day initializations).
         </p>
@@ -710,7 +623,7 @@
             To measure the impact of scaling data and adding multi-swell partitions, we compare <strong>SFNO v2</strong> (13 years, 20 channels, 23.1 CU) against our earlier prototype <strong>SFNO v1</strong> (2 years 2022&ndash;2023, 8 integrated channels only, 9.5 CU).
         </p>
 
-        <h2>4. Held-out 2024 ERA5 evaluation</h2>
+        <h3>4. Held-out 2024 ERA5 evaluation</h3>
         <p>
             Evaluating with ERA5 wind forcing isolates wave-propagation skill from atmospheric forecast error. Figure 2 and Table 1 show how dramatically Stage 2 rollout fine-tuning stabilizes multi-day error: without it, single-step SFNO v2 drifts to 0.683&nbsp;m coastal <code>Hs</code> RMSE at day 7; with 4-step fine-tuning, day-7 coastal RMSE drops by <strong>71.7%</strong> to <strong>0.193&nbsp;m</strong> (and global RMSE drops 74.5%, from 0.762&nbsp;m to 0.195&nbsp;m). Compared to v1, v2 improves 24-hour coastal <code>Hs</code> RMSE from 0.122&nbsp;m to 0.104&nbsp;m and 168-hour coastal direction MAE from 11.2&deg; to 9.6&deg;, while additionally predicting three separate swell partitions.
         </p>
@@ -831,7 +744,7 @@
             </div>
         </div>
 
-        <h2>5. Operational NDBC buoy benchmark</h2>
+        <h3>5. Operational NDBC buoy benchmark</h3>
         <p>
             Reanalysis scores are useful for iterating, but real forecasts never get ERA5 initial states or ERA5 winds. To test operational performance honestly, we initialized SFNO purely from <a href="https://registry.opendata.aws/noaa-gfs-bdp-pds/">NOAA GFS-Wave</a> <code>f000</code> analyses (at <code>t&minus;6h</code> and <code>t=0</code>) and forced it with operational GFS 10&nbsp;m forecast winds out to 168&nbsp;h, then scored both SFNO and NOAA GFS-Wave (coarsened to the same 1&deg; grid) against <strong>40 nearshore <a href="https://www.ndbc.noaa.gov/">NDBC wave buoys</a></strong> across four spring 2024 cycles (<code>2024-03-15</code>, <code>04-01</code>, <code>04-15</code>, <code>05-01</code> 00Z; 2,357 matched pairs).
         </p>
@@ -939,7 +852,7 @@
             </figcaption>
         </figure>
 
-        <h3>Where the remaining error comes from</h3>
+        <h4>Where the remaining error comes from</h4>
         <p>
             Stratifying buoy error by observed wave height (Table 3) makes the bottleneck clear. Most of SFNO v2&rsquo;s RMSE gap versus GFS-Wave comes from a <code>+0.267&nbsp;m</code> high bias in small coastal seas (<code>&lt;1&nbsp;m</code>). On larger, surfable <code>2&ndash;4&nbsp;m</code> swells, SFNO v2 is nearly unbiased (<code>&minus;0.051&nbsp;m</code>) while 1&deg; GFS-Wave under-predicts by <code>&minus;0.434&nbsp;m</code>.
         </p>
@@ -992,7 +905,7 @@
             <strong>Diagnosis (ERA5 vs. GFS-Wave domain shift):</strong> Comparing ERA5 and GFS-Wave analysis grids cell-by-cell showed strong agreement on total <code>Hs</code> (<code>r = 0.96</code>) and 10&nbsp;m winds (<code>r = 0.98</code>), but sharp disagreement on wind-sea definitions: GFS-Wave reports wind sea in only 59% of ocean cells (with <code>+0.47&nbsp;m</code> bias where present) and leaves calm ocean cells as <code>NaN</code>, whereas ERA5 fills every ocean cell. Zeroing missing ocean wind-sea and partition cells at initialization (<code>zero_missing_ocean=True</code>) cut overall SFNO bias by 20.4% (<code>+0.261&nbsp;m &rarr; +0.208&nbsp;m</code>), and fine-tuning directly on operational GFS initializations is the cleanest path to closing the rest of the gap.
         </div>
 
-        <h2>6. Deployment, limitations, and next steps</h2>
+        <h3>6. Deployment, limitations, and next steps</h3>
         <p>
             NOAA GFS-Wave stays the default model across OpenSwells because its 1/6&deg; global composite and ~4&nbsp;km NWPS nearshore SWAN domains still give sharper coastal detail and a 16-day horizon. You can switch to <strong>OpenSwells SFNO</strong> anytime from the Model dropdown on the <a href="/map">map</a>, any surf spot page, or the live report on the home page.
         </p>
@@ -1002,7 +915,7 @@
             <li><strong>Next steps:</strong> Fine-tuning on operational GFS-Wave analyses to remove the small-sea initialization bias, scaling to 0.25&deg; resolution, adding global satellite altimetry and CDIP directional-spectrum verification, and training a nearshore downscaler conditioned on high-resolution beach exposure.</li>
         </ul>
 
-        <h2 id="references">7. References &amp; training sources</h2>
+        <h3 id="references">7. References &amp; training sources</h3>
         <ol class="references">
             <li id="ref-fourcastnet">
                 <strong>FourCastNet:</strong> Pathak, J., Subramanian, S., Harrington, P., Raja, S., Chattopadhyay, A., Mardani, M., Kurth, T., Hall, D., Li, Z., Azizzadenesheli, K., Hassanzadeh, P., Kashinath, K., &amp; Anandkumar, A. (2022). <em>FourCastNet: A Global Data-driven High-resolution Weather Model using Adaptive Fourier Neural Operators.</em> <a href="https://arxiv.org/abs/2202.11214">arXiv:2202.11214</a>.
@@ -1035,7 +948,9 @@
             <a href="/" class="ghost-button">Back to home</a>
         </div>
         </article>
+        </div>
     </div>
+    </main>
 
     <footer class="site-footer">
         <div class="site-footer-inner">
@@ -1056,32 +971,27 @@
 
     <script>
     (function () {
-        const tabs = document.querySelectorAll('.model-tab[data-model-tab]');
-        const panels = {
-            v3: document.getElementById('panel-v3'),
-            v2: document.getElementById('panel-v2'),
-        };
-        function selectModelTab(id, updateHash) {
-            const target = panels[id] ? id : 'v3';
-            tabs.forEach((btn) => {
-                btn.setAttribute('aria-selected', btn.dataset.modelTab === target ? 'true' : 'false');
+        // Both write-ups are in the page; the menu links are plain anchors
+        // and this shows whichever one the URL's hash points into.
+        const panels = [...document.querySelectorAll('.model-panel')];
+        const links = [...document.querySelectorAll('[data-model-link]')];
+        const aliases = { v3: 'panel-v3', v2: 'panel-v2' }; // older shared links
+        function showFromHash() {
+            const id = location.hash.slice(1);
+            const target = document.getElementById(aliases[id] || id);
+            const panel = (target && target.closest('.model-panel')) || panels[0];
+            const changed = !panel.classList.contains('is-active');
+            panels.forEach((p) => p.classList.toggle('is-active', p === panel));
+            links.forEach((l) => {
+                if (l.dataset.modelLink === panel.id) l.setAttribute('aria-current', 'true');
+                else l.removeAttribute('aria-current');
             });
-            Object.entries(panels).forEach(([key, el]) => {
-                if (el) el.hidden = key !== target;
-            });
-            if (updateHash && history.replaceState) {
-                history.replaceState(null, '', target === 'v3' ? '#v3' : '#v2');
-            }
+            if (!changed) return;
+            if (!target || target === panel) window.scrollTo({ top: 0, behavior: 'instant' });
+            else target.scrollIntoView({ behavior: 'instant' });
         }
-        document.querySelectorAll('[data-model-tab]').forEach((el) => {
-            el.addEventListener('click', () => {
-                selectModelTab(el.dataset.modelTab, true);
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-            });
-        });
-        if (window.location.hash === '#v2') {
-            selectModelTab('v2', false);
-        }
+        window.addEventListener('hashchange', showFromHash);
+        showFromHash();
 
         const LEADS = [6, 12, 18, 24, 30, 36, 42, 48, 54, 60, 66, 72, 78, 84, 90, 96, 102, 108, 114, 120, 126, 132, 138, 144, 150, 156, 162, 168];
 

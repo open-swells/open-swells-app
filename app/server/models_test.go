@@ -223,6 +223,8 @@ func TestTemplatesRenderModelDropdownAndResearchPage(t *testing.T) {
 		`SFNO v2`,
 		`id="panel-v3"`,
 		`id="panel-v2"`,
+		`href="#panel-v3"`,
+		`href="#panel-v2"`,
 		`0.352 m`,
 		`0.274 m`,
 		`0.193 m`,
