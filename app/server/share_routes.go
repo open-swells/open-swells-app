@@ -198,7 +198,7 @@ type spotCardInfo struct {
 // midday.
 func spotCardContent(staticDir string, spot Spot, day string, now time.Time) spotCardInfo {
 	info := spotCardInfo{
-		Panel: spotPanel{Name: spotStore.SEOName(spot), Region: spot.Region},
+		Panel: spotPanel{Name: spot.Name, Region: spot.Region},
 		At:    now,
 	}
 	forecastData, hours := spotForecast(staticDir, spot)

@@ -12,8 +12,9 @@
         position: sticky; top: 0; z-index: 40;
         border-bottom: 1px solid var(--line); background: var(--bg);
     }
-    /* 820px plus its own padding, so the logo lines up with the column. */
-    .site-header-inner {
+    /* 820px plus its own padding, so the logo lines up with the column. The
+       longer selector overrides the landing page width set in theme.css. */
+    .site-header .site-header-inner {
         max-width: 868px; margin: 0 auto; padding: 0 24px; height: 56px;
         display: flex; align-items: center; justify-content: space-between; gap: 12px;
     }
@@ -86,7 +87,7 @@
     }
     @media (max-width: 760px) {
         .doc-main { padding: 24px 16px 64px; }
-        .site-header-inner { padding: 0 16px; }
+        .site-header .site-header-inner { padding: 0 16px; }
         .doc-nav { margin-left: -16px; margin-right: -16px; padding: 8px 16px; }
         .doc-nav a { flex: 1; }
         h1 { font-size: 22px; }
@@ -105,6 +106,7 @@
             <a href="/developers" class="nav-link nav-wide"{{if eq . "developers"}} aria-current="page"{{end}}>Developers</a>
             <a href="/research" class="nav-link nav-wide"{{if eq . "research"}} aria-current="page"{{end}}>Research</a>
             <a href="/about" class="nav-link nav-wide"{{if eq . "about"}} aria-current="page"{{end}}>About</a>
+            {{template "sitenavgithub"}}
             {{template "sitenavmenu" .}}
         </nav>
     </div>

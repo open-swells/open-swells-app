@@ -258,8 +258,8 @@ func TestSurfSpotCanonicalRouteAndRenderedSEO(t *testing.T) {
 		`<h1 class="station-title">Test Break Surf Forecast</h1>`,
 		"Latitude 33.100000, longitude -118.200000",
 		`href="/map?spot=test-break"`,
-		`<a href="/map?spot=test-break">Map</a>`,
-		`html.embedded .spot-breadcrumbs { display: none; }`,
+		`<a href="/map?spot=test-break" target="_top">Map</a>`,
+		`html.in-app .spot-breadcrumbs { display: none; }`,
 		`href="/surf-spots/nearby-break"`,
 	} {
 		if !strings.Contains(response.Body.String(), expected) {

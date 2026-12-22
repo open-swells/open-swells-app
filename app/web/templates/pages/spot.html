@@ -5,7 +5,7 @@
         {{template "forecastclock" .TimeZone}}
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
 {{template "seometa" .SEO}}
-        <script>if (window.self !== window.top || window.OpenSwellsApp) document.documentElement.classList.add('embedded');</script>
+        <script>if (window.self !== window.top || window.OpenSwellsApp) document.documentElement.classList.add('embedded'); if (window.OpenSwellsApp) document.documentElement.classList.add('in-app');</script>
         {{template "analytics"}}
         <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
         <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
@@ -19,9 +19,12 @@
             body.embedded .popup-only { display: inline-flex; }
             .spot-header .station-title { font-size: 28px; line-height: 1.15; letter-spacing: -0.01em; }
             @media (max-width: 767px) { .spot-header .station-title { font-size: 22px; } }
-            .spot-breadcrumbs { margin-bottom: 12px; color: var(--text-3); font-size: 11px; }
+            .station-header.spot-header { flex-wrap: wrap; row-gap: 4px; }
+            .spot-header .spot-heading { flex: 1 1 0; }
+            .spot-breadcrumbs { flex-basis: 100%; min-width: 0; color: var(--text-3); font-size: 11px; }
             .spot-breadcrumbs a { color: var(--text-2); text-decoration: underline; text-underline-offset: 2px; }
-            html.embedded .spot-breadcrumbs { display: none; }
+            /* the mobile app has its own way back */
+            html.in-app .spot-breadcrumbs { display: none; }
             .spot-text { margin-top: 24px; max-width: 72ch; }
             .spot-text h2, .spot-text h3 { color: #fff; font-size: 13px; font-weight: 600; }
             .spot-text h3 { margin-top: 14px; }
@@ -69,7 +72,7 @@
             .nearby-spots li { min-width: 0; color: var(--text-3); font-size: 11px; }
             @media (max-width: 560px) { .nearby-spots ul { grid-template-columns: 1fr; } }
             /* phones: one breadcrumb line (the current spot, last, is the
-               heading just below, so it is what gets cut), and the text
+               heading just above, so it is what gets cut), and the text
                sections start closer to the charts behind a hairline */
             @media (max-width: 767px) {
                 .spot-breadcrumbs { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -111,9 +114,6 @@
     <body>
       {{template "stationnavbar" (dict "Back" (printf "/map?spot=%s%s" .SwellReport.StationId .ModelAmpQuery) "Spot" .)}}
       <main class="station-shell">
-        <nav class="spot-breadcrumbs" aria-label="Breadcrumb">
-            {{range .Crumbs}}<a href="{{.URL}}">{{.Name}}</a> <span aria-hidden="true">›</span> {{end}}<span aria-current="page">{{.SpotName}}</span>
-        </nav>
         <div class="station-header spot-header{{if .HasCams}} has-cam{{end}} flex items-center justify-between gap-4 mb-4">
             <!-- Spot Name -->
             <div class="spot-heading min-w-0">
@@ -140,6 +140,12 @@
                 <button type="button" class="page-header-action page-favorite-button" data-forecast-favorite data-favorite-type="spot" data-favorite-id="{{.SwellReport.StationId}}" aria-label="Add to favorites" aria-pressed="false" title="Add to favorites"></button>
                 <button type="button" class="page-header-action page-open-button close-button page-close-button" onclick="window.parent.closeForecast()" aria-label="Close forecast" title="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m18 6-12 12M6 6l12 12"/></svg></button>
             </div>
+
+            <!-- last, on its own full-width row under the name and buttons.
+                 target="_top" leaves the map popup rather than loading in it -->
+            <nav class="spot-breadcrumbs" aria-label="Breadcrumb">
+                {{range .Crumbs}}<a href="{{.URL}}" target="_top">{{.Name}}</a> <span aria-hidden="true">›</span> {{end}}<span aria-current="page">{{.SpotName}}</span>
+            </nav>
         </div>
 
         {{if .HasZone}}
