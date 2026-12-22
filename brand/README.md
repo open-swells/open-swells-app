@@ -16,14 +16,11 @@ needed.
 | `openswells-mark-{black,white}.svg` | Square alone, 48px and up |
 | `openswells-mark-small-{black,white}.svg` | Pixel version, 32px and under. Sharpest at 32px and its multiples |
 
-The app serves the SVGs at `/assets/brand/`:
-
-```html
-<img src="/assets/brand/openswells-white.svg" alt="OpenSwells" height="48">
-```
+These are reference files. The app does not embed or serve them; to use one on
+the site, copy it into `app/web/static/`.
 
 `png/` has the same logos as transparent PNGs, 1024px tall (32px for the pixel
-version). The PNGs and the sheets are not embedded in the server binary.
+version).
 
 ## Patterns
 
@@ -42,7 +39,7 @@ and do not repeat seamlessly.
 | JetBrains Mono | Data and labels |
 
 The color palette is on the style sheet. The site's own values live in
-[`theme.css`](../theme.css).
+[`theme.css`](../app/web/static/theme.css).
 
 ## Sizes
 
@@ -50,5 +47,5 @@ The color palette is on the style sheet. The site's own values live in
 | --- | --- |
 | ![Sizes on white](sheets/small-sizes-on-white.png) | ![Sizes on black](sheets/small-sizes-on-black.png) |
 
-The name and logos are covered by the [trademark policy](../../../../TRADEMARKS.md),
+The name and logos are covered by the [trademark policy](../TRADEMARKS.md),
 not the code license.

@@ -1582,7 +1582,6 @@ func run() {
 		}
 		frontendFileServer.ServeHTTP(c.Writer, c.Request)
 	})
-	router.GET("/assets/brand/*filepath", staticLimiter.middleware(clientIPKey), brandAssetHandler())
 	router.GET("/assets/firebase-auth.js", staticLimiter.middleware(clientIPKey), func(c *gin.Context) {
 		c.Header("Cache-Control", versionedAssetCacheControl(c.Request.URL.RawQuery, firebaseAuthJSURL))
 		c.Data(http.StatusOK, "application/javascript; charset=utf-8", webstatic.FirebaseAuthJS)

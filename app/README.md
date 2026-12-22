@@ -33,7 +33,7 @@ Tests: `go test ./...` and `npm --prefix web/frontend test`.
 | `web/templates/pages/` | One Go `html/template` per page |
 | `web/templates/components/` | Shared partials (`{{template "name"}}`) used by the pages |
 | `web/frontend/` | SolidJS + TypeScript + Tailwind source for the map/favorites app |
-| `web/static/` | Go package `webstatic`: embeds `theme.css`, `units.js`, `firebase-auth.js`, the compiled `pages.css`, the built frontend in `dist/` and the logo SVGs in [`brand/`](web/static/brand/README.md) |
+| `web/static/` | Go package `webstatic`: embeds `theme.css`, `units.js`, `firebase-auth.js`, the compiled `pages.css` and the built frontend in `dist/` |
 | `data/spots.json` | ~6k surf spots (copied to `pipeline/spots.json`; keep both in sync) |
 | `data/land_10m.bin.gz` | Natural Earth land polygons for share cards (built by `ops/build-land.py`) |
 | `ops/` | `deploy.sh`, `sync-forecast.sh`, the systemd unit, and the SQLite schema (`migrations/001_initial.sql`) |

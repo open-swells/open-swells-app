@@ -55,12 +55,6 @@ var ServiceWorkerJS []byte
 //go:embed favicon.svg
 var FaviconSVG []byte
 
-// brandFS holds the black and white logo files. The PNG exports and reference
-// sheets next to them stay in the repository only; see brand/README.md.
-//
-//go:embed brand/*.svg brand/patterns/*.svg
-var brandFS embed.FS
-
 // PWAJS registers the service worker and shows the install prompt.
 //
 //go:embed pwa.js
@@ -116,11 +110,6 @@ func FrontendAssets() (FrontendEntry, error) {
 		out.CSS = append(out.CSS, "/assets/dist/"+css)
 	}
 	return out, nil
-}
-
-// BrandSubFS returns the embedded brand SVGs rooted at the brand/ directory.
-func BrandSubFS() (fs.FS, error) {
-	return fs.Sub(brandFS, "brand")
 }
 
 // FrontendSubFS returns the embedded dist/ directory rooted at its contents.
