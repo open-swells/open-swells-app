@@ -1,15 +1,5 @@
 import { useState } from 'react';
-import {
-  FlatList,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { savedLocations, searchDirectory, useDirectory, type SearchResult } from '@/lib/directory';
@@ -18,9 +8,11 @@ import { colors, fonts, radius } from '@/lib/theme';
 
 import { Icon } from './Icon';
 import { KindBadge } from './report';
+import { Text, TextInput } from './Text';
 
-// Search across surf spots and buoys, as in the web map's search box and
-// the favorites page's "add location" modal.
+// Search across surf spots and buoys, with saved ones first: from the map it
+// shows the place there, from favorites it opens the forecast. The star on
+// each row saves it without leaving the search.
 
 export function SearchOverlay({
   visible,
@@ -36,8 +28,16 @@ export function SearchOverlay({
   const directory = useDirectory();
   const favorites = useFavorites();
   const [query, setQuery] = useState('');
+  // Which places count as saved for ranking, as of the last keystroke: a row
+  // starred just now should stay under the finger, not jump to the top.
+  const [ranked, setRanked] = useState<ReadonlySet<string>>(new Set());
+  const isRanked = (kind: SearchResult['kind'], id: string) => ranked.has(`${kind}:${id}`);
+  const type = (text: string) => {
+    setQuery(text);
+    setRanked(new Set([...favorites.spots.map((id) => `spot:${id}`), ...favorites.buoys.map((id) => `buoy:${id}`)]));
+  };
   const browsing = query.trim().length < 2;
-  const results = browsing ? savedLocations(directory, favorites) : searchDirectory(directory, query);
+  const results = browsing ? savedLocations(directory, favorites) : searchDirectory(directory, query, 40, isRanked);
   const pick = (item: SearchResult) => {
     setQuery('');
     onPick(item);
@@ -59,7 +59,7 @@ export function SearchOverlay({
                 <TextInput
                   accessibilityLabel={placeholder}
                   autoFocus
-                  onChangeText={setQuery}
+                  onChangeText={type}
                   placeholder={placeholder}
                   placeholderTextColor={colors.text3}
                   style={styles.textInput}
@@ -67,7 +67,7 @@ export function SearchOverlay({
                   autoCapitalize="none"
                   returnKeyType="search"
                   onSubmitEditing={({ nativeEvent }) => {
-                    const [first] = searchDirectory(directory, nativeEvent.text, 1);
+                    const [first] = searchDirectory(directory, nativeEvent.text, 1, favorites.isFavorite);
                     if (first) pick(first);
                   }}
                   clearButtonMode="while-editing"
@@ -113,19 +113,27 @@ export function SearchOverlay({
                         {item.name}
                       </Text>
                       <View style={styles.meta}>
-                        <KindBadge kind={item.kind} />
+                        {item.kind === 'buoy' ? <KindBadge kind="buoy" /> : null}
                         <Text style={styles.detail} numberOfLines={1}>
                           {item.detail}
                         </Text>
                       </View>
                     </View>
-                    {saved ? (
+                    <Pressable
+                      onPress={() => favorites.toggle(item.kind, item.id, { confirmRemove: item.name })}
+                      hitSlop={{ top: 4, bottom: 4, left: 6, right: 12 }}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: saved }}
+                      accessibilityLabel={
+                        saved ? `Remove ${item.name} from favorites` : `Add ${item.name} to favorites`
+                      }
+                      style={({ pressed }) => [styles.star, pressed && { backgroundColor: colors.btnHover }]}>
                       <Icon
-                        name="starFill"
-                        size={14}
-                        color={item.kind === 'buoy' ? colors.kindBuoy : colors.kindBeach}
+                        name={saved ? 'starFill' : 'star'}
+                        size={16}
+                        color={saved ? colors.positive : colors.btnIcon}
                       />
-                    ) : null}
+                    </Pressable>
                   </Pressable>
                 );
               }}
@@ -167,9 +175,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     paddingHorizontal: 12,
-    paddingVertical: 13,
+    paddingVertical: 9,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.line,
+  },
+  star: {
+    width: 38,
+    height: 38,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.btn,
+    borderRadius: radius.control,
   },
   name: { color: '#fff', fontSize: 14, fontWeight: '500' },
   meta: { flexDirection: 'row', alignItems: 'center', gap: 7, marginTop: 4 },

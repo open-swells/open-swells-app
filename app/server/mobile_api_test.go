@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
 )
@@ -128,5 +129,33 @@ func TestSpotSummaryHandlerUnknownSpot(t *testing.T) {
 	router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/spot-report/"+store.All()[0].ID+"?model=sfno", nil))
 	if w.Code != http.StatusOK {
 		t.Fatalf("known spot with model=sfno: status %d", w.Code)
+	}
+}
+
+func TestTideAround(t *testing.T) {
+	dir := t.TempDir()
+	// events every 6 hours from 00Z on 2026-07-11
+	writeSpotTidesFixture(t, dir, `{
+		"stations": {"1": {"name": "La Jolla", "type": "S", "hilo": [
+			[1783728000, 0.1, "L"], [1783749600, 1.5, "H"], [1783771200, 0.4, "L"],
+			[1783792800, 1.7, "H"], [1783814400, 0.0, "L"], [1783836000, 1.6, "H"],
+			[1783857600, 0.2, "L"], [1783879200, 1.5, "H"]
+		]}},
+		"spots": {"blacks-beach": {"station": "1", "km": 2.5}}
+	}`)
+	now := time.Unix(1783749600, 0).Add(time.Hour)
+	tide := tideAround(dir, "blacks-beach", now)
+	if tide == nil || len(tide.Events) == 0 {
+		t.Fatalf("tide = %+v", tide)
+	}
+	// The turn before now, so the curve covers it, through the one past a day.
+	if first := tide.Events[0].T; first > now.UnixMilli() {
+		t.Errorf("first event %d is after now", first)
+	}
+	if last := tide.Events[len(tide.Events)-1].T; last < now.Add(24*time.Hour).UnixMilli() {
+		t.Errorf("last event %d is within the day", last)
+	}
+	if tideAround(dir, "nowhere", now) != nil {
+		t.Error("a spot with no station should have no tide")
 	}
 }

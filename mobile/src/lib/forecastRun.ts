@@ -5,6 +5,7 @@ import type { LngLat } from '@maplibre/maplibre-react-native';
 
 import { api, type ForecastMetadata } from './api';
 import { API_URL } from './config';
+import { NOAA, runKey, type ForecastModel } from './models';
 
 // The current forecast run, from /static/metadata.json (written by the
 // pipeline). Mirrors fetchMetadata() on the web map.
@@ -15,6 +16,8 @@ type Corners = [LngLat, LngLat, LngLat, LngLat];
 export type NwpsLayer = { id: string; grid: string; coordinates: Corners; hours: Set<number> };
 
 export type ForecastRun = {
+  model: string; // model id
+  staticPrefix: string; // where its frames are
   start: number; // run start, ms
   run: string; // "20261124_18Z"
   updated: number; // publish time, ms
@@ -62,8 +65,10 @@ function parseRunStart(forecastStart: string): number {
   return Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]), Number(match[4]));
 }
 
-export function toForecastRun(meta: ForecastMetadata): ForecastRun {
+export function toForecastRun(meta: ForecastMetadata, model: ForecastModel = NOAA): ForecastRun {
   return {
+    model: model.id,
+    staticPrefix: model.staticPrefix,
     start: parseRunStart(meta.forecast_start),
     run: meta.forecast_start,
     updated: Date.parse(meta.timestamp),
@@ -84,14 +89,14 @@ const pad3 = (hour: number) => String(hour).padStart(3, '0');
 // caches by ?run= (TestStaticHandlerCachesByRun), so frames cache for the
 // whole run and never mix runs.
 export function heatmapFrameURL(run: ForecastRun, hour: number): string {
-  return `${API_URL}/static/heatmap_${pad3(hour)}.webp?run=${encodeURIComponent(run.run)}`;
+  return `${API_URL}${run.staticPrefix}/heatmap_${pad3(hour)}.webp?run=${encodeURIComponent(run.run)}`;
 }
 
 export function nwpsFrameURL(run: ForecastRun, layer: NwpsLayer, hour: number): string {
-  return `${API_URL}/static/nwps_${layer.grid}_${pad3(hour)}.png?run=${encodeURIComponent(run.run)}`;
+  return `${API_URL}${run.staticPrefix}/nwps_${layer.grid}_${pad3(hour)}.png?run=${encodeURIComponent(run.run)}`;
 }
 
-/** Index of the forecast hour closest to now. */
+/** Index of the forecast hour closest to a time (ms). */
 export function nearestHourIndex(run: ForecastRun, now: number): number {
   let best = 0;
   let bestDiff = Infinity;
@@ -107,9 +112,10 @@ export function nearestHourIndex(run: ForecastRun, now: number): number {
 
 const REFRESH_AFTER_MS = 15 * 60 * 1000;
 
-export function useForecastRun() {
+/** A model's current run; null while it loads, including after a switch. */
+export function useForecastRun(model: ForecastModel) {
   const [run, setRun] = useState<ForecastRun | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ model: string; message: string } | null>(null);
   const [attempt, setAttempt] = useState(0);
   const lastFetch = useRef(0);
 
@@ -118,16 +124,16 @@ export function useForecastRun() {
     const load = () => {
       lastFetch.current = Date.now();
       api
-        .metadata()
+        .metadata(model.staticPrefix)
         .then((meta) => {
           if (cancelled) return;
-          const next = toForecastRun(meta);
+          const next = toForecastRun(meta, model);
           // Keep the same object while the run is unchanged, so the map
           // doesn't reset its timeline on every foreground.
-          setRun((prev) => (prev && prev.run === next.run && prev.updated === next.updated ? prev : next));
+          setRun((prev) => (prev && runKey(prev) === runKey(next) && prev.updated === next.updated ? prev : next));
           setError(null);
         })
-        .catch((e) => !cancelled && setError(e instanceof Error ? e.message : String(e)));
+        .catch((e) => !cancelled && setError({ model: model.id, message: e instanceof Error ? e.message : String(e) }));
     };
     load();
     const sub = AppState.addEventListener('change', (state) => {
@@ -137,7 +143,11 @@ export function useForecastRun() {
       cancelled = true;
       sub.remove();
     };
-  }, [attempt]);
+  }, [attempt, model]);
 
-  return { run, error, reload: () => setAttempt((a) => a + 1) };
+  return {
+    run: run?.model === model.id ? run : null,
+    error: error?.model === model.id ? error.message : null,
+    reload: () => setAttempt((a) => a + 1),
+  };
 }

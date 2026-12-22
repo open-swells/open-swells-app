@@ -65,19 +65,55 @@ export type SearchResult =
   | { kind: 'spot'; id: string; name: string; detail: string; lat: number; lon: number }
   | { kind: 'buoy'; id: string; name: string; detail: string; lat: number; lon: number };
 
-/** Name / id / region search across spots and buoys (the web map's search). */
-export function searchDirectory(directory: Directory, query: string, limit = 40): SearchResult[] {
-  const q = query.trim().toLowerCase();
+/** Search keys ignore case and accents: "pavones" finds "Pavónes". */
+export function foldText(s: string | null | undefined): string {
+  return String(s ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+}
+
+// Folding ~6k names on every keystroke is slow on a phone, so each place's
+// keys are kept with it.
+const searchKeys = new WeakMap<object, { name: string; rest: string }>();
+function keysFor(place: object, name: string, rest: string) {
+  let keys = searchKeys.get(place);
+  if (!keys) searchKeys.set(place, (keys = { name: foldText(name), rest: foldText(rest) }));
+  return keys;
+}
+
+/**
+ * Name / id / region search across spots and buoys (the web map's search).
+ * `isFavorite` puts saved places first.
+ */
+export function searchDirectory(
+  directory: Pick<Directory, 'spots' | 'buoys'>,
+  query: string,
+  limit = 40,
+  isFavorite: (kind: 'spot' | 'buoy', id: string) => boolean = () => false,
+): SearchResult[] {
+  const q = foldText(query.trim());
   if (q.length < 2) return [];
   const results: (SearchResult & { rank: number })[] = [];
-  const rank = (name: string) => (name.toLowerCase().startsWith(q) ? 0 : 1);
+  const rank = (kind: 'spot' | 'buoy', id: string, name: string) =>
+    isFavorite(kind, id) ? 0 : name.startsWith(q) ? 1 : 2;
   for (const s of directory.spots) {
-    if (s.name.toLowerCase().includes(q) || (s.region ?? '').toLowerCase().includes(q) || s.id.includes(q)) {
-      results.push({ kind: 'spot', id: s.id, name: s.name, detail: s.region ?? 'Surf spot', lat: s.lat, lon: s.lon, rank: rank(s.name) });
+    const keys = keysFor(s, s.name, `${s.region ?? ''} ${s.id}`);
+    if (keys.name.includes(q) || keys.rest.includes(q)) {
+      results.push({
+        kind: 'spot',
+        id: s.id,
+        name: s.name,
+        detail: s.region ?? 'Surf spot',
+        lat: s.lat,
+        lon: s.lon,
+        rank: rank('spot', s.id, keys.name),
+      });
     }
   }
   for (const b of directory.buoys) {
-    if (b.name.toLowerCase().includes(q) || b.stationId.toLowerCase().includes(q)) {
+    const keys = keysFor(b, b.name, b.stationId);
+    if (keys.name.includes(q) || keys.rest.includes(q)) {
       results.push({
         kind: 'buoy',
         id: b.stationId,
@@ -85,7 +121,7 @@ export function searchDirectory(directory: Directory, query: string, limit = 40)
         detail: `Buoy ${b.stationId}`,
         lat: b.latitude,
         lon: b.longitude,
-        rank: rank(b.name),
+        rank: rank('buoy', b.stationId, keys.name),
       });
     }
   }
@@ -94,7 +130,10 @@ export function searchDirectory(directory: Directory, query: string, limit = 40)
 }
 
 /** Resolve saved IDs against the current directory, preserving custom order. */
-export function savedLocations(directory: Pick<Directory, 'spotById' | 'buoyById'>, favorites: { spots: string[]; buoys: string[]; order: string[] }) {
+export function savedLocations(
+  directory: Pick<Directory, 'spotById' | 'buoyById'>,
+  favorites: { spots: string[]; buoys: string[]; order: string[] },
+) {
   const results = new Map<string, SearchResult>();
   for (const id of favorites.spots) {
     const spot = directory.spotById.get(id);
@@ -102,10 +141,16 @@ export function savedLocations(directory: Pick<Directory, 'spotById' | 'buoyById
   }
   for (const id of favorites.buoys) {
     const buoy = directory.buoyById.get(id);
-    if (buoy) results.set(`buoy:${id}`, {
-      kind: 'buoy', id, name: buoy.name, detail: `Buoy ${id}`, lat: buoy.latitude, lon: buoy.longitude,
-    });
+    if (buoy)
+      results.set(`buoy:${id}`, {
+        kind: 'buoy',
+        id,
+        name: buoy.name,
+        detail: `Buoy ${id}`,
+        lat: buoy.latitude,
+        lon: buoy.longitude,
+      });
   }
   const keys = new Set([...favorites.order, ...results.keys()]);
-  return Array.from(keys, key => results.get(key)).filter(item => item !== undefined);
+  return Array.from(keys, (key) => results.get(key)).filter((item) => item !== undefined);
 }

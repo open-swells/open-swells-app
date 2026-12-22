@@ -1,8 +1,11 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ago, useNow } from '@/lib/format';
 import { colors, floatShadow, fonts, mapColors, radius, SWELL_BANDS } from '@/lib/theme';
 import { useUnits } from '@/lib/units';
+
+import { Icon } from './Icon';
+import { Text } from './Text';
 
 const layers = [
   ['spot', 'Surf spots'],
@@ -22,10 +25,12 @@ export function Legend({
   visible,
   onChange,
   updated,
+  onShare,
 }: {
   visible: Layers;
   onChange: (layers: Layers) => void;
   updated?: number;
+  onShare: () => void;
 }) {
   const { units } = useUnits();
   const now = useNow();
@@ -58,7 +63,14 @@ export function Legend({
           </View>
         </Pressable>
       ))}
-      {updated ? <Text style={styles.label}>Updated {ago(updated, now)}</Text> : null}
+      <Pressable
+        style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.hoverTint }]}
+        accessibilityRole="button"
+        onPress={onShare}>
+        <Icon name="share" size={13} color={colors.text2} />
+        <Text style={styles.name}>Share this view</Text>
+      </Pressable>
+      {updated ? <Text style={[styles.label, styles.foot]}>Updated {ago(updated, now)}</Text> : null}
     </View>
   );
 }
@@ -91,6 +103,7 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderColor: colors.line,
   },
+  foot: { borderTopWidth: 1, borderColor: colors.line, paddingTop: 10 },
   dot: { width: 11, height: 11, borderRadius: 6, borderWidth: 1.5, borderColor: '#fff' },
   name: { flex: 1, fontSize: 14, color: colors.text1 },
   toggle: { width: 34, padding: 3, borderRadius: 11, backgroundColor: colors.lineStrong },

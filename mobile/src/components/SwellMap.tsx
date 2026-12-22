@@ -9,12 +9,15 @@ import {
   type GeoJSONSourceRef,
   type LngLat,
   type PressEventWithFeatures,
+  type ViewStateChangeEvent,
+  UserLocation,
 } from '@maplibre/maplibre-react-native';
 import { useEffect, useRef, useState, type Ref } from 'react';
-import { Pressable, StyleSheet, View, type NativeSyntheticEvent } from 'react-native';
+import { StyleSheet, View, type NativeSyntheticEvent } from 'react-native';
 
 import type { BeachListItem, BuoyListItem, SpotListItem } from '@/lib/api';
 import type { ForecastRun } from '@/lib/forecastRun';
+import type { MapView } from '@/lib/mapView';
 import { LAND_MASK_ID, loadMapStyle, type PreparedStyle } from '@/lib/mapStyle';
 import { colors, mapColors } from '@/lib/theme';
 
@@ -39,12 +42,15 @@ type Props = {
   beachOutline: GeoJSON.Geometry | null;
   onSelect: (place: Place | null) => void;
   cameraRef: Ref<CameraRef>;
+  /** Where the map opens; read once. */
+  initialView: MapView;
+  onView: (view: MapView) => void;
+  /** Draw the device's position (location permission granted). */
+  showUser: boolean;
   /** Space the bottom controls cover, so attribution stays visible. */
   bottomInset: number;
 };
 
-// As on the web map: the Southern California Bight at zoom 5.
-const INITIAL_VIEW = { center: [-121.157227, 33.800832] as LngLat, zoom: 5 };
 const HEATMAP_OPACITY = 0.85;
 const EMPTY: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
 
@@ -60,10 +66,11 @@ function pointFC<T>(items: T[], toFeature: (item: T) => GeoJSON.Feature | null):
 }
 
 export function SwellMap(props: Props) {
-  const { run, heatmapUri, nwps, selected, onSelect, cameraRef, bottomInset } = props;
+  const { run, heatmapUri, nwps, selected, onSelect, cameraRef, bottomInset, initialView, onView } = props;
   const [style, setStyle] = useState<PreparedStyle | null>(null);
   const spotSource = useRef<GeoJSONSourceRef>(null);
   const localCamera = useRef<CameraRef>(null);
+  const favoritePressedAt = useRef(0);
 
   useEffect(() => {
     loadMapStyle().then(setStyle);
@@ -87,7 +94,10 @@ export function SwellMap(props: Props) {
     properties: { id: z.zoneId, name: z.zoneName, office: z.office },
   }));
   const selectedFC: GeoJSON.FeatureCollection = selected
-    ? { type: 'FeatureCollection', features: [{ type: 'Feature', geometry: { type: 'Point', coordinates: selected.lngLat }, properties: {} }] }
+    ? {
+        type: 'FeatureCollection',
+        features: [{ type: 'Feature', geometry: { type: 'Point', coordinates: selected.lngLat }, properties: {} }],
+      }
     : EMPTY;
   const outlineFC: GeoJSON.FeatureCollection = props.beachOutline
     ? { type: 'FeatureCollection', features: [{ type: 'Feature', geometry: props.beachOutline, properties: {} }] }
@@ -116,7 +126,13 @@ export function SwellMap(props: Props) {
       camera()?.easeTo({ center: coordinates, zoom, duration: 500 });
       return;
     }
-    onSelect({ kind: 'spot', id: String(p.id), name: String(p.name), detail: String(p.region || 'Surf spot'), lngLat: coordinates });
+    onSelect({
+      kind: 'spot',
+      id: String(p.id),
+      name: String(p.name),
+      detail: String(p.region || 'Surf spot'),
+      lngLat: coordinates,
+    });
   }
 
   function onPointPress(kind: 'buoy' | 'beach') {
@@ -146,11 +162,21 @@ export function SwellMap(props: Props) {
       attribution
       attributionPosition={{ bottom: bottomInset + 4, right: 8 }}
       touchPitch={false}
-      onPress={() => onSelect(null)}>
-      <Camera ref={cameraRef ?? localCamera} initialViewState={INITIAL_VIEW} />
+      onRegionDidChange={({ nativeEvent }: NativeSyntheticEvent<ViewStateChangeEvent>) =>
+        onView({ lat: nativeEvent.center[1], lng: nativeEvent.center[0], zoom: nativeEvent.zoom })
+      }
+      onPress={() => {
+        // A press on a favorite's star can reach the map as well, which would close the card it just opened.
+        if (Date.now() - favoritePressedAt.current > 400) onSelect(null);
+      }}>
+      <Camera
+        ref={cameraRef ?? localCamera}
+        initialViewState={{ center: [initialView.lng, initialView.lat], zoom: initialView.zoom }}
+      />
 
       {run?.heatmap && heatmapUri ? (
-        <ImageSource id="heatmap" url={heatmapUri} coordinates={run.heatmap}>
+        // Keyed by model: each has its own grid, so its own corners.
+        <ImageSource key={run.model} id="heatmap" url={heatmapUri} coordinates={run.heatmap}>
           <Layer
             id="heatmap-layer"
             type="raster"
@@ -182,7 +208,11 @@ export function SwellMap(props: Props) {
       })}
 
       <GeoJSONSource id="beach-outline" data={outlineFC}>
-        <Layer id="beach-outline-line" type="line" paint={{ 'line-color': mapColors.beach, 'line-width': 2, 'line-opacity': 0.9 }} />
+        <Layer
+          id="beach-outline-line"
+          type="line"
+          paint={{ 'line-color': mapColors.beach, 'line-width': 2, 'line-opacity': 0.9 }}
+        />
       </GeoJSONSource>
 
       {/* ~6k named breaks, clustered as on the web map. */}
@@ -291,16 +321,26 @@ export function SwellMap(props: Props) {
         />
       </GeoJSONSource>
 
+      {props.showUser ? <UserLocation /> : null}
+
       {/* Favorites: a final pass of star markers above everything. */}
       {props.favorites.map((f) => (
-        <Marker key={`${f.kind}:${f.id}`} id={`fav-${f.kind}-${f.id}`} lngLat={f.lngLat} anchor="center">
-          <Pressable
-            hitSlop={8}
+        <Marker
+          key={`${f.kind}:${f.id}`}
+          id={`fav-${f.kind}-${f.id}`}
+          lngLat={f.lngLat}
+          anchor="center"
+          onPress={() => {
+            favoritePressedAt.current = Date.now();
+            onSelect({ kind: f.kind, id: f.id, name: f.name, lngLat: f.lngLat });
+          }}>
+          <View
+            accessible
+            accessibilityRole="button"
             accessibilityLabel={`Favorite: ${f.name}`}
-            onPress={() => onSelect({ kind: f.kind, id: f.id, name: f.name, lngLat: f.lngLat })}
             style={styles.favorite}>
             <Icon name="starFill" size={22} color={f.kind === 'buoy' ? colors.kindBuoy : colors.kindBeach} />
-          </Pressable>
+          </View>
         </Marker>
       ))}
     </Map>

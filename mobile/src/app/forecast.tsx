@@ -1,18 +1,21 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentType, type Ref } from 'react';
-import { ActivityIndicator, BackHandler, Linking, Platform, Pressable, Share, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, BackHandler, Linking, Platform, Pressable, Share, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import WebViewBase, { type WebViewMessageEvent, type WebViewProps } from 'react-native-webview';
 
+import { Mark } from '@/components/Brand';
 import { Icon } from '@/components/Icon';
+import { Text } from '@/components/Text';
 import { forecastPageURL } from '@/lib/api';
 import { API_URL } from '@/lib/config';
 import { useFavorites, type FavoriteKind } from '@/lib/favorites';
+import { useModel } from '@/lib/model';
 import { colors, radius } from '@/lib/theme';
 import { UNITS_STORAGE_KEY, useUnits } from '@/lib/units';
 
 // A spot, buoy or beach forecast: the server-rendered page the web map
-// shows in its modal iframe, here in a WebView. The page's charts (d3),
+// shows in its modal iframe, here in a WebView under a native header. The page's charts (d3),
 // day views and exposure map come along unchanged.
 //
 // The pages already have an "embedded" mode for the map's iframe (close
@@ -32,6 +35,9 @@ function bootstrapScript(units: string): string {
   return `(function () {
   window.OpenSwellsApp = { platform: ${JSON.stringify(Platform.OS)} };
   try { localStorage.setItem(${JSON.stringify(UNITS_STORAGE_KEY)}, ${JSON.stringify(units)}); } catch (e) {}
+  // The site takes this as "already installed", and doesn't offer to add
+  // itself to the Home Screen (app/web/static/pwa.js).
+  try { Object.defineProperty(navigator, 'standalone', { configurable: true, value: true }); } catch (e) {}
   function post(message) { window.ReactNativeWebView.postMessage(JSON.stringify(message)); }
   // The page's close button calls window.parent.closeForecast(); in a
   // top-level WebView, window.parent is window.
@@ -61,7 +67,10 @@ function bootstrapScript(units: string): string {
     document.body.classList.add('embedded');
     // "Open full page" links target the top window: the app is already it.
     var style = document.createElement('style');
-    style.textContent = 'a.popup-only { display: none !important; }';
+    // The native header has the back arrow, so the page's X goes too.
+    style.textContent = 'a.popup-only, .page-close-button { display: none !important; }';
+    // Long names wrap rather than being cut off.
+    style.textContent += ' .station-title { white-space: normal !important; overflow: visible !important; }';
     document.head.appendChild(style);
     var button = document.querySelector('[data-forecast-favorite]');
     if (!button) { post({ type: 'page' }); return; }
@@ -101,11 +110,7 @@ function isTopLevelForecastURL(url: string, origin: string): boolean {
   if (!isSameOrigin(url, origin)) return false;
   try {
     const pathname = new URL(url).pathname;
-    return (
-      pathname.startsWith('/surf-spots/') ||
-      pathname.startsWith('/forecast/') ||
-      pathname.startsWith('/beach/')
-    );
+    return pathname.startsWith('/surf-spots/') || pathname.startsWith('/forecast/') || pathname.startsWith('/beach/');
   } catch {
     return false;
   }
@@ -114,17 +119,26 @@ function isTopLevelForecastURL(url: string, origin: string): boolean {
 const apiOrigin = new URL(API_URL).origin;
 
 export default function ForecastScreen() {
-  const params = useLocalSearchParams<{ kind: 'spot' | 'buoy' | 'beach'; id: string; name?: string }>();
+  const params = useLocalSearchParams<{
+    kind: 'spot' | 'buoy' | 'beach';
+    id: string;
+    name?: string;
+    day?: string;
+    from?: string;
+  }>();
   const favorites = useFavorites();
   const { units, setSystem } = useUnits();
+  const { model } = useModel();
   const webview = useRef<WebViewHandle>(null);
   const [page, setPage] = useState<{ kind: FavoriteKind; id: string; title?: string } | null>(null);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState<string | null>(null);
   const [canGoBack, setCanGoBack] = useState(false);
 
-  // The source is fixed for this screen; units only seed the page's storage.
-  const [source] = useState(() => ({ uri: forecastPageURL(params.kind ?? 'spot', params.id ?? '') }));
+  // The source is fixed for this screen (the page has its own model picker); units only seed the page's storage.
+  const [source] = useState(() => ({
+    uri: forecastPageURL(params.kind ?? 'spot', params.id ?? '', { modelId: model.id, day: params.day }),
+  }));
   const [bootstrap] = useState(() => bootstrapScript(units.system));
 
   const saved = page ? favorites.isFavorite(page.kind, page.id) : false;
@@ -182,7 +196,26 @@ export default function ForecastScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.screen} edges={Platform.OS === 'ios' ? ['bottom'] : ['top', 'bottom']}>
+    <SafeAreaView style={styles.screen} edges={['bottom']}>
+      <Stack.Screen
+        options={{
+          headerBackTitle: params.from,
+          // After following a link inside the page, back retraces that first.
+          gestureEnabled: !canGoBack,
+          headerLeft: canGoBack
+            ? () => (
+                <Pressable
+                  onPress={() => webview.current?.goBack()}
+                  hitSlop={8}
+                  style={styles.back}
+                  accessibilityRole="button"
+                  accessibilityLabel="Back">
+                  <Icon name="previous" size={20} color={colors.text} />
+                </Pressable>
+              )
+            : undefined,
+        }}
+      />
       <WebView
         ref={webview}
         source={source}
@@ -208,7 +241,11 @@ export default function ForecastScreen() {
           // Allow embedded iframes (e.g. YouTube / live surf cams) to load in place.
           if (request.isTopFrame === false) return true;
           // Pages on our server load here; everything else opens outside.
-          if (isSameOrigin(request.url, apiOrigin) || request.url.startsWith('about:') || request.url.startsWith('data:')) {
+          if (
+            isSameOrigin(request.url, apiOrigin) ||
+            request.url.startsWith('about:') ||
+            request.url.startsWith('data:')
+          ) {
             return true;
           }
           Linking.openURL(request.url).catch(() => {});
@@ -217,19 +254,17 @@ export default function ForecastScreen() {
         allowsInlineMediaPlayback
         allowsFullscreenVideo
         mediaPlaybackRequiresUserAction={false}
-        pullToRefreshEnabled
-        allowsBackForwardNavigationGestures
+        // No pullToRefreshEnabled: on iOS its refresh control stops the whole screen taking touches.
+        allowsBackForwardNavigationGestures={canGoBack}
         decelerationRate="normal"
         setSupportMultipleWindows={false}
         webviewDebuggingEnabled={__DEV__}
       />
       {loading && !failed ? (
         <View style={styles.loading}>
+          <Mark />
+          <Text style={[styles.failTitle, { marginTop: 8 }]}>{params.name ?? 'Forecast'}</Text>
           <ActivityIndicator color={colors.text2} />
-          <Text style={styles.loadingText}>Loading forecast…</Text>
-          <Pressable style={({ pressed }) => [styles.button, pressed && { backgroundColor: colors.btnHover }]} onPress={() => router.back()}>
-            <Text style={styles.buttonText}>Cancel</Text>
-          </Pressable>
         </View>
       ) : null}
       {failed ? (
@@ -237,12 +272,11 @@ export default function ForecastScreen() {
           <Text style={styles.failTitle}>{params.name ?? 'Forecast'}</Text>
           <Text style={styles.loadingText}>{failed}</Text>
           <View style={styles.failActions}>
-            <Pressable style={({ pressed }) => [styles.button, pressed && { backgroundColor: colors.btnHover }]} onPress={() => webview.current?.reload()}>
+            <Pressable
+              style={({ pressed }) => [styles.button, pressed && { backgroundColor: colors.btnHover }]}
+              onPress={() => webview.current?.reload()}>
               <Icon name="refresh" size={14} color={colors.btnIcon} />
               <Text style={styles.buttonText}>Retry</Text>
-            </Pressable>
-            <Pressable style={({ pressed }) => [styles.button, pressed && { backgroundColor: colors.btnHover }]} onPress={() => router.back()}>
-              <Text style={styles.buttonText}>Close</Text>
             </Pressable>
           </View>
         </View>
@@ -252,6 +286,7 @@ export default function ForecastScreen() {
 }
 
 const styles = StyleSheet.create({
+  back: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
   screen: { flex: 1, backgroundColor: colors.bg },
   webview: { flex: 1, backgroundColor: colors.bg },
   loading: {

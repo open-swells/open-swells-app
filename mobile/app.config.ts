@@ -5,15 +5,13 @@ import googleIOS from './google-ios.json';
 // registered iOS bundle can use this callback. Signing stays local.
 const iosBundleIdentifier = process.env.IOS_BUNDLE_IDENTIFIER?.trim() || googleIOS.bundleIdentifier;
 const defaultBundle = iosBundleIdentifier === googleIOS.bundleIdentifier;
-const iosClientId = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID?.trim() ||
-  (defaultBundle ? googleIOS.iosClientId : '');
-const webClientId = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID?.trim() ||
-  (defaultBundle ? googleIOS.webClientId : '');
+const iosClientId =
+  process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID?.trim() || (defaultBundle ? googleIOS.iosClientId : '');
+const webClientId =
+  process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID?.trim() || (defaultBundle ? googleIOS.webClientId : '');
 // The iOS URL scheme Google Sign-In redirects to is the reversed iOS client
 // ID: 1234-abc.apps.googleusercontent.com -> com.googleusercontent.apps.1234-abc
-const iosUrlScheme = iosClientId
-  ? iosClientId.split('.').reverse().join('.')
-  : undefined;
+const iosUrlScheme = iosClientId ? iosClientId.split('.').reverse().join('.') : undefined;
 
 const appleTeamId = process.env.APPLE_TEAM_ID?.trim() || undefined;
 const expoOwner = process.env.EXPO_OWNER?.trim() || undefined;
@@ -34,6 +32,10 @@ if (appleTeamId && blockedTeamIds.includes(appleTeamId.toUpperCase())) {
     `Refusing to sign iOS with blocked Apple team "${appleTeamId}". Set APPLE_TEAM_ID in mobile/.env.local to your personal Apple Team ID.`,
   );
 }
+
+const FONTS = ['Inter-Regular', 'Inter-Medium', 'Inter-SemiBold', 'JetBrainsMono-Regular', 'JetBrainsMono-Medium'].map(
+  (name) => `./assets/fonts/${name}.ttf`,
+);
 
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
@@ -59,18 +61,24 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       // Lets development builds reach a Go server on the LAN over plain
       // HTTP. Release builds talk to https://openswells.com.
       NSAppTransportSecurity: { NSAllowsLocalNetworking: true },
+      // The map's locate button (MapLibre). Asked for on first tap only.
+      NSLocationWhenInUseUsageDescription: 'Shows where you are on the swell map. Your location stays on this device.',
     },
   },
   android: {
     package: 'com.openswells.app',
     adaptiveIcon: {
       foregroundImage: './assets/adaptive-icon.png',
-      backgroundColor: '#0e0f12',
+      monochromeImage: './assets/adaptive-icon.png',
+      backgroundColor: '#ffffff',
     },
     predictiveBackGestureEnabled: false,
   },
   plugins: [
     'expo-router',
+    // The brand faces (src/lib/theme.ts), built into the app so text never
+    // reflows. Each file is known by its own name on both platforms.
+    ['expo-font', { fonts: FONTS }],
     'expo-secure-store',
     'expo-status-bar',
     '@maplibre/maplibre-react-native',
@@ -85,9 +93,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     // Android needs no native config for Google Sign-In beyond the OAuth
     // client in Google Cloud; iOS needs the URL scheme registered. (Without
     // options the plugin expects google-services files, which we don't use.)
-    ...(iosUrlScheme
-      ? [['@react-native-google-signin/google-signin', { iosUrlScheme }] as [string, object]]
-      : []),
+    ...(iosUrlScheme ? [['@react-native-google-signin/google-signin', { iosUrlScheme }] as [string, object]] : []),
   ],
   extra: {
     ...config.extra,

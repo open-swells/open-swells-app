@@ -24,6 +24,13 @@ const GLYPHS = {
   previous: { ios: 'chevron.left', android: 'chevron_left' },
   info: { ios: 'info.circle', android: 'info' },
   waves: { ios: 'water.waves', android: 'waves' },
+  locate: { ios: 'location', android: 'my_location' },
+  share: { ios: 'square.and.arrow.up', android: 'share' },
+  reorder: { ios: 'arrow.up.arrow.down', android: 'swap_vert' },
+  filter: { ios: 'line.3.horizontal.decrease', android: 'filter_list' },
+  grip: { ios: 'line.3.horizontal', android: 'drag_handle' },
+  chevronDown: { ios: 'chevron.down', android: 'expand_more' },
+  check: { ios: 'checkmark', android: 'check' },
   wind: { ios: 'wind', android: 'air' },
 } as const;
 

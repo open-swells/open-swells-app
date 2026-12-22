@@ -1,27 +1,29 @@
-import { router } from 'expo-router';
 import Constants from 'expo-constants';
-import { Image, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Logo } from '@/components/Brand';
 import { Icon } from '@/components/Icon';
+import { ModelPicker } from '@/components/ModelPicker';
 import { SignInButton } from '@/components/SignInButton';
+import { Text } from '@/components/Text';
 import { signInConfigured, useAuth } from '@/lib/auth';
-import { API_URL } from '@/lib/config';
+import { API_URL, SITE_URL } from '@/lib/config';
 import { useFavorites } from '@/lib/favorites';
-import { colors, radius } from '@/lib/theme';
+import { colors, column, radius } from '@/lib/theme';
 import { useUnits, type UnitSystem } from '@/lib/units';
 
 export default function AccountScreen() {
   const { user, ready, signOut } = useAuth();
   const favorites = useFavorites();
   const { units, setSystem } = useUnits();
+  const saved = favorites.spots.length + favorites.buoys.length;
 
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.header}>
-          <Text style={styles.title}>Account</Text>
-          <Text style={styles.subtitle}>OpenSwells</Text>
+          <Logo />
         </View>
         <View style={styles.body}>
           <View style={styles.section}>
@@ -57,19 +59,20 @@ export default function AccountScreen() {
                 </Pressable>
               </>
             ) : !signInConfigured ? (
-              <Pressable accessibilityRole="button" onPress={() => router.navigate('/favorites')}>
-                <View style={styles.unitsRow}>
-                  <Text style={styles.sectionTitle}>Favorites on this device</Text>
-                  <Icon name="chevronRight" size={14} />
-                </View>
+              <>
+                <Text style={styles.sectionTitle}>Favorites on this device</Text>
                 <Text style={styles.note}>
-                  Your spots and buoys are saved locally. They won’t sync with openswells.com.
+                  Your spots and buoys are saved here. They won’t sync with openswells.com.
                 </Text>
-              </Pressable>
+              </>
             ) : (
               <>
                 <Text style={styles.sectionTitle}>Sign in</Text>
-                <Text style={styles.note}>Sign in with Google to save favorite beaches and buoys.</Text>
+                <Text style={styles.note}>
+                  {saved
+                    ? `${saved} saved on this device. Sign in to add ${saved === 1 ? 'it' : 'them'} to your openswells.com account.`
+                    : 'See your openswells.com favorites here, and keep them on every device.'}
+                </Text>
                 <View style={{ marginTop: 14 }}>
                   <SignInButton />
                 </View>
@@ -77,7 +80,7 @@ export default function AccountScreen() {
             )}
           </View>
 
-          <Text style={styles.label}>Display</Text>
+          <Text style={styles.label}>Forecasts</Text>
           <View style={styles.section}>
             <View style={styles.unitsRow}>
               <Text style={styles.rowText}>Units</Text>
@@ -99,16 +102,22 @@ export default function AccountScreen() {
                 ))}
               </View>
             </View>
+            <View style={[styles.unitsRow, { marginTop: 10 }]}>
+              <Text style={styles.rowText}>Model</Text>
+              <ModelPicker />
+            </View>
           </View>
 
           <Text style={styles.label}>About</Text>
           <View style={[styles.section, { paddingVertical: 0 }]}>
-            <LinkRow label="About OpenSwells" url="https://openswells.com/about" />
-            <LinkRow label="Surf forecasts by region" url="https://openswells.com/surf-forecasts" />
+            <LinkRow label="About OpenSwells" url={`${SITE_URL}/about`} />
+            <LinkRow label="Model research" url={`${SITE_URL}/research`} />
+            <LinkRow label="Surf forecasts by region" url={`${SITE_URL}/surf-forecasts`} />
+            <LinkRow label="Developers and API" url={`${SITE_URL}/developers`} />
             <LinkRow label="Source code" url="https://github.com/open-swells/open-swells-app" last />
           </View>
           <Text style={styles.footer}>
-            Free, open-source swell forecasts from NOAA’s GFS-Wave and NWPS models.{'\n'}
+            Free, open-source swell forecasts from NOAA’s GFS-Wave and NWPS models and our own SFNO.{'\n'}
             Version {Constants.expoConfig?.version ?? '1.0.0'}
             {__DEV__ ? ` · ${API_URL}` : ''}
           </Text>
@@ -134,10 +143,14 @@ function LinkRow({ label, url, last }: { label: string; url: string; last?: bool
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   content: { paddingBottom: 40 },
-  body: { padding: 16 },
-  header: { paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: 1, borderColor: colors.line },
-  subtitle: { color: colors.text2, fontSize: 12, marginTop: 2 },
-  title: { color: '#fff', fontSize: 22, fontWeight: '600' },
+  body: { padding: 16, ...column },
+  header: {
+    paddingHorizontal: 16,
+    height: 60,
+    justifyContent: 'center',
+    borderBottomWidth: 1,
+    borderColor: colors.line,
+  },
   label: {
     marginTop: 22,
     marginBottom: 8,
