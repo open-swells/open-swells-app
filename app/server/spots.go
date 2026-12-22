@@ -1248,7 +1248,7 @@ func spotPageDataForModel(baseForecastDir string, zones *SurfZoneStore, siteURL 
 		Exposure:        exposure,
 		HasExposure:     hasExposure,
 		ExposureMapURL:  "/surf-spots/" + url.PathEscape(spot.ID) + "/exposure.png",
-		PageHeading:     spotStore.SEOName(spot) + " Surf Forecast",
+		PageHeading:     spot.Name + " Surf Forecast",
 		Coordinates:     coordinateLabel(spot.Lat, spot.Lon),
 		Latitude:        spot.Lat,
 		Longitude:       spot.Lon,
