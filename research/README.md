@@ -9,6 +9,7 @@ The pipeline never imports from here.
 - [docs/approaches.md](docs/approaches.md): model ideas, plan, experiment log
 - [docs/compute.md](docs/compute.md): where to train and monitor, and what it costs
 - [docs/colab-sfno.md](docs/colab-sfno.md): runbook for prepping data, training, and evaluating PyTorch SFNO on Google Colab
+- [docs/sfno-v3-plan.md](docs/sfno-v3-plan.md): SFNO v3 plan, nearshore/granularity upgrades, compute budget, and experiment log
 
 ### Layout
 

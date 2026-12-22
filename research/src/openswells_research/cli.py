@@ -85,7 +85,6 @@ def cmd_fetch_era5(args) -> int:
     import shutil
 
     import pandas as pd
-    import xarray as xr
 
     from .sources import era5
     from .variables import STATIC, WAVE_STATE, WIND_FORCING
@@ -100,7 +99,10 @@ def cmd_fetch_era5(args) -> int:
     static_path = out_dir / "static.zarr"
     if not static_path.exists():
         static = era5.select(ds, STATIC, "2020-01-01T00", "2020-01-01T00", 1, args.resolution)
-        static.isel(time=0, drop=True).compute().to_zarr(static_path, mode="w")
+        static = static.isel(time=0, drop=True).compute()
+        if static.sizes["latitude"] == 721:
+            static = static.isel(latitude=slice(0, 720))
+        static.to_zarr(static_path, mode="w")
         print(f"wrote {static_path}", flush=True)
 
     batch_steps = max(1, args.batch_steps)
@@ -117,21 +119,22 @@ def cmd_fetch_era5(args) -> int:
         )
         n_steps = raw_month.sizes["time"]
         factor = round(args.resolution / 0.25)
-        batches = []
+        tmp = path.with_suffix(".partial")
+        if tmp.exists():
+            shutil.rmtree(tmp)
         for i in range(0, n_steps, batch_steps):
             chunk = raw_month.isel(time=slice(i, i + batch_steps)).compute()
             if factor > 1:
                 chunk = era5.coarsen(chunk, factor)
-            batches.append(chunk)
-        month_ds = xr.concat(batches, dim="time").chunk(
-            {"time": 1, "latitude": -1, "longitude": -1}
-        )
-        for da in month_ds.variables.values():
-            da.encoding = {}
-        tmp = path.with_suffix(".partial")
-        if tmp.exists():
-            shutil.rmtree(tmp)
-        month_ds.to_zarr(tmp, mode="w")
+            elif chunk.sizes["latitude"] == 721:
+                chunk = chunk.isel(latitude=slice(0, 720))
+            chunk = chunk.chunk({"time": 1, "latitude": -1, "longitude": -1})
+            for da in chunk.variables.values():
+                da.encoding = {}
+            if i == 0:
+                chunk.to_zarr(tmp, mode="w")
+            else:
+                chunk.to_zarr(tmp, append_dim="time")
         tmp.rename(path)
         print(f"wrote {path} ({n_steps} steps, {len(names)} vars)", flush=True)
     return 0
@@ -209,6 +212,8 @@ def cmd_pack_era5(args) -> int:
         save_sufficient_stats=args.save_stats,
         dtype=args.dtype,
         include_partitions=args.partitions,
+        coastal_km=args.coastal_km,
+        directional_sheltering=args.directional_sheltering,
     )
     print(f"packed {args.split} ({args.start}..{args.end}) -> {out_dir}")
     return 0
@@ -225,17 +230,23 @@ def cmd_train_sfno(args) -> int:
         embed_dim=args.embed_dim,
         num_layers=args.num_layers,
         lmax=args.lmax,
+        coastal_head_v3=args.coastal_head_v3,
         rollout_steps=args.rollout_steps,
         train_stride=args.train_stride,
         val_rollout_steps=args.val_rollout_steps,
         epochs=args.epochs,
         batch_size=args.batch_size,
+        grad_accum=args.grad_accum,
         lr=args.lr,
         coastal_weight=args.coastal_weight,
         partition_loss_weight=args.partition_loss_weight,
+        hs_l1_weight=args.hs_l1_weight,
         init_noise_std=args.init_noise_std,
         wind_noise_std=args.wind_noise_std,
+        wind_noise_growth=args.wind_noise_growth,
+        calm_dropout_prob=args.calm_dropout_prob,
         grad_checkpoint=args.grad_checkpoint,
+        block_checkpoint=args.block_checkpoint,
         num_workers=args.num_workers,
         init_from=args.init_from,
         max_minutes=args.max_minutes,
@@ -302,7 +313,9 @@ def cmd_export_forecast(args) -> int:
     )
 
     ckpt_meta = torch.load(args.checkpoint, map_location="cpu", weights_only=True)
-    include_parts = int(ckpt_meta["model_config"].get("out_chans", 8)) >= 20
+    mcfg = ckpt_meta["model_config"]
+    include_parts = int(mcfg.get("out_chans", 8)) >= 20
+    resolution = round(180.0 / max(1, int(mcfg.get("nlat", 180))), 2)
     del ckpt_meta
 
     cache_dir = Path(args.cache_dir) if args.cache_dir else DATA_DIR / "bench_cache" / "gfswave_live"
@@ -311,6 +324,7 @@ def cmd_export_forecast(args) -> int:
         max_lead_hours=args.max_lead_hours,
         cache_dir=cache_dir,
         include_partitions=include_parts,
+        resolution=resolution,
     )
     sfno_1deg = rollout_sfno_with_gfs_winds(
         args.checkpoint, args.static_dir, prev_1deg, gfs_1deg, device=args.device
@@ -368,6 +382,10 @@ def main(argv=None) -> int:
     s.add_argument("--dtype", default="float16", choices=["float16", "float32"])
     s.add_argument("--partitions", action="store_true",
                    help="include 3 swell partitions (h1..d3 -> 20 wave channels)")
+    s.add_argument("--coastal-km", type=float, default=None,
+                   help="nearshore loss-mask width in km (scales cleanly across 1/0.5/0.25 deg)")
+    s.add_argument("--directional-sheltering", action="store_true",
+                   help="v3 nearshore static features: 8-compass open-water sheltering + shallow shelf")
     s.set_defaults(func=cmd_pack_era5)
 
     s = sub.add_parser("train-sfno", help="train or resume PyTorch SFNO wave model")
@@ -378,23 +396,35 @@ def main(argv=None) -> int:
     s.add_argument("--embed-dim", type=int, default=128)
     s.add_argument("--num-layers", type=int, default=6)
     s.add_argument("--lmax", type=int, default=None)
+    s.add_argument("--coastal-head-v3", action="store_true",
+                   help="use state- & wind-conditioned multi-scale CoastalRefinementHeadV3")
     s.add_argument("--rollout-steps", type=int, default=1)
     s.add_argument("--train-stride", type=int, default=1,
                    help="stride between training windows (e.g. 4 for non-overlapping 4-step rollouts)")
     s.add_argument("--val-rollout-steps", type=int, default=4)
     s.add_argument("--epochs", type=int, default=20)
     s.add_argument("--batch-size", type=int, default=8)
+    s.add_argument("--grad-accum", type=int, default=1,
+                   help="gradient accumulation micro-steps (keeps effective batch size on 0.5/0.25 deg)")
     s.add_argument("--lr", type=float, default=5e-4)
     s.add_argument("--coastal-weight", type=float, default=2.5,
                    help="loss multiplier for nearshore ocean cells (default: 2.5)")
     s.add_argument("--partition-loss-weight", type=float, default=0.5,
                    help="weight on Hungarian multi-swell partition loss when 20-ch")
+    s.add_argument("--hs-l1-weight", type=float, default=0.0,
+                   help="weight on coastal-weighted Hs L1 term (reduces <1m calm-sea bias)")
     s.add_argument("--init-noise-std", type=float, default=0.05,
                    help="Gaussian init-state noise (normalized units) for GFS-init robustness")
     s.add_argument("--wind-noise-std", type=float, default=0.05,
                    help="Gaussian wind-forcing noise (normalized units) for forecast-wind robustness")
+    s.add_argument("--wind-noise-growth", type=float, default=0.0,
+                   help="per-step growth factor for wind noise during multi-step rollouts (e.g. 0.15)")
+    s.add_argument("--calm-dropout-prob", type=float, default=0.0,
+                   help="probability of zeroing weak hw/h2/h3 cells in init state to mimic GFS f000")
     s.add_argument("--grad-checkpoint", action="store_true",
                    help="enable gradient checkpointing across rollout steps (auto on for >=4 steps)")
+    s.add_argument("--block-checkpoint", action="store_true",
+                   help="enable per-SFNO-block gradient checkpointing (cuts VRAM ~3x on 0.5/0.25 deg)")
     s.add_argument("--num-workers", type=int, default=2)
     s.add_argument("--init-from", default=None, help="pretrained checkpoint for rollout fine-tuning")
     s.add_argument("--max-minutes", type=float, default=None, help="stop cleanly after N minutes")

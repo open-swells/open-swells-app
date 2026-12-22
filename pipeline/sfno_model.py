@@ -70,13 +70,15 @@ class SFNOConfig:
     mlp_ratio: float = 2.0
     drop_rate: float = 0.0
     rollout_land_fill_iters: int = 2
+    coastal_head_v3: bool = False
 
     def to_dict(self) -> dict:
         return asdict(self)
 
     @classmethod
     def from_dict(cls, d: dict) -> SFNOConfig:
-        return cls(**d)
+        valid = {k: v for k, v in d.items() if k in cls.__dataclass_fields__}
+        return cls(**valid)
 
 
 def smooth_land_fill(field: np.ndarray, ocean_mask: np.ndarray, iters: int = 8) -> np.ndarray:
@@ -329,6 +331,39 @@ def _build_sfno_module(cfg: SFNOConfig):
             h = h + self.act(self.dilated(h))
             return delta_n + self.out_proj(h)
 
+    class CoastalRefinementHeadV3(nn.Module):
+        def __init__(
+            self,
+            out_chans: int,
+            static_chans: int,
+            forcing_chans: int = 3,
+            hidden: int = 64,
+        ):
+            super().__init__()
+            in_c = 2 * out_chans + forcing_chans + static_chans
+            groups = 8 if hidden % 8 == 0 else 4
+            self.in_proj = PeriodicConv2d(in_c, hidden, dilation=1)
+            self.norm1 = nn.GroupNorm(groups, hidden)
+            self.d2 = PeriodicConv2d(hidden, hidden, dilation=2)
+            self.norm2 = nn.GroupNorm(groups, hidden)
+            self.d4 = PeriodicConv2d(hidden, hidden, dilation=4)
+            self.norm3 = nn.GroupNorm(groups, hidden)
+            self.act = nn.GELU()
+            self.out_proj = nn.Conv2d(hidden, out_chans, kernel_size=1)
+
+        def forward(
+            self,
+            delta_n: torch.Tensor,
+            s_curr_n: torch.Tensor,
+            f_next_n: torch.Tensor,
+            static_n: torch.Tensor,
+        ) -> torch.Tensor:
+            x = torch.cat([delta_n, s_curr_n, f_next_n, static_n], dim=1)
+            h = self.act(self.norm1(self.in_proj(x)))
+            h = h + self.act(self.norm2(self.d2(h)))
+            h = h + self.act(self.norm3(self.d4(h)))
+            return delta_n + self.out_proj(h)
+
     class SFNOWaveNet(nn.Module):
         def __init__(self, config: SFNOConfig):
             super().__init__()
@@ -363,11 +398,20 @@ def _build_sfno_module(cfg: SFNOConfig):
                 nn.GELU(),
                 nn.Conv2d(config.embed_dim, config.out_chans, kernel_size=1),
             )
-            self.coastal_head = CoastalRefinementHead(
-                config.out_chans,
-                config.static_chans,
-                hidden=min(64, max(16, config.embed_dim // 2)),
-            )
+            head_hidden = min(64, max(16, config.embed_dim // 2))
+            if config.coastal_head_v3:
+                self.coastal_head: nn.Module = CoastalRefinementHeadV3(
+                    config.out_chans,
+                    config.static_chans,
+                    forcing_chans=3,
+                    hidden=head_hidden,
+                )
+            else:
+                self.coastal_head = CoastalRefinementHead(
+                    config.out_chans,
+                    config.static_chans,
+                    hidden=head_hidden,
+                )
 
             self.register_buffer("wave_mean", torch.zeros(1, config.out_chans, 1, 1))
             self.register_buffer("wave_std", torch.ones(1, config.out_chans, 1, 1))
@@ -411,7 +455,10 @@ def _build_sfno_module(cfg: SFNOConfig):
             for blk in self.blocks:
                 h = blk(h)
             delta_n = self.decoder(self.norm_out(h))
-            delta_n = self.coastal_head(delta_n, st_n)
+            if self.cfg.coastal_head_v3:
+                delta_n = self.coastal_head(delta_n, s_curr_n, f_next_n, st_n)
+            else:
+                delta_n = self.coastal_head(delta_n, st_n)
             next_state = self._enforce_physical_bounds(state_curr + delta_n * self.delta_std)
             if ocean_mask is not None and self.cfg.rollout_land_fill_iters > 0:
                 next_state = smooth_land_fill_torch(

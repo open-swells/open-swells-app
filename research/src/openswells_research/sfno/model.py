@@ -56,13 +56,15 @@ class SFNOConfig:
     mlp_ratio: float = 2.0
     drop_rate: float = 0.0
     rollout_land_fill_iters: int = 2
+    coastal_head_v3: bool = False
 
     def to_dict(self) -> dict:
         return asdict(self)
 
     @classmethod
     def from_dict(cls, d: dict) -> SFNOConfig:
-        return cls(**d)
+        valid = {k: v for k, v in d.items() if k in cls.__dataclass_fields__}
+        return cls(**valid)
 
 
 class PeriodicConv2d(nn.Module):
@@ -192,6 +194,51 @@ class CoastalRefinementHead(nn.Module):
         return delta_n + self.out_proj(h)
 
 
+class CoastalRefinementHeadV3(nn.Module):
+    """State- & forcing-conditioned multi-scale nearshore head (SFNO v3).
+
+    Sees the backbone delta, current wave state (incoming swells), target-step
+    wind/ice forcing, and full coastal static geometry (8-direction sheltering,
+    bathymetry, shelf slope, shallow-shelf mask) across dilations 1, 2, and 4
+    so it can model nearshore shoaling, land shadowing, and local wind-sea
+    damping directly at the coast.
+    """
+
+    def __init__(
+        self,
+        out_chans: int,
+        static_chans: int,
+        forcing_chans: int = 3,
+        hidden: int = 64,
+    ):
+        super().__init__()
+        in_c = 2 * out_chans + forcing_chans + static_chans
+        groups = 8 if hidden % 8 == 0 else 4
+        self.in_proj = PeriodicConv2d(in_c, hidden, dilation=1)
+        self.norm1 = nn.GroupNorm(groups, hidden)
+        self.d2 = PeriodicConv2d(hidden, hidden, dilation=2)
+        self.norm2 = nn.GroupNorm(groups, hidden)
+        self.d4 = PeriodicConv2d(hidden, hidden, dilation=4)
+        self.norm3 = nn.GroupNorm(groups, hidden)
+        self.act = nn.GELU()
+        self.out_proj = nn.Conv2d(hidden, out_chans, kernel_size=1)
+        nn.init.zeros_(self.out_proj.weight)
+        nn.init.zeros_(self.out_proj.bias)
+
+    def forward(
+        self,
+        delta_n: torch.Tensor,
+        s_curr_n: torch.Tensor,
+        f_next_n: torch.Tensor,
+        static_n: torch.Tensor,
+    ) -> torch.Tensor:
+        x = torch.cat([delta_n, s_curr_n, f_next_n, static_n], dim=1)
+        h = self.act(self.norm1(self.in_proj(x)))
+        h = h + self.act(self.norm2(self.d2(h)))
+        h = h + self.act(self.norm3(self.d4(h)))
+        return delta_n + self.out_proj(h)
+
+
 class SFNOWaveNet(nn.Module):
     """Autoregressive 6h wave forecast model with nearshore refinement & norm buffers."""
 
@@ -226,9 +273,15 @@ class SFNOWaveNet(nn.Module):
             nn.GELU(),
             nn.Conv2d(cfg.embed_dim, cfg.out_chans, kernel_size=1),
         )
-        self.coastal_head = CoastalRefinementHead(
-            cfg.out_chans, cfg.static_chans, hidden=min(64, max(16, cfg.embed_dim // 2))
-        )
+        head_hidden = min(64, max(16, cfg.embed_dim // 2))
+        if cfg.coastal_head_v3:
+            self.coastal_head: nn.Module = CoastalRefinementHeadV3(
+                cfg.out_chans, cfg.static_chans, forcing_chans=3, hidden=head_hidden
+            )
+        else:
+            self.coastal_head = CoastalRefinementHead(
+                cfg.out_chans, cfg.static_chans, hidden=head_hidden
+            )
 
         # Register normalization stats as buffers so checkpoints are self-contained.
         self.register_buffer("wave_mean", torch.zeros(1, cfg.out_chans, 1, 1))
@@ -268,6 +321,7 @@ class SFNOWaveNet(nn.Module):
         forcing_next: torch.Tensor,
         static: torch.Tensor,
         ocean_mask: torch.Tensor | None = None,
+        block_checkpoint: bool = False,
     ) -> torch.Tensor:
         """Predict next wave state (physical units) from two prior states and forcing."""
         b = state_curr.shape[0]
@@ -283,10 +337,17 @@ class SFNOWaveNet(nn.Module):
 
         x = torch.cat([s_prev_n, s_curr_n, f_prev_n, f_curr_n, f_next_n, st_n], dim=1)
         h = self.encoder(x)
+        use_blk_ckpt = block_checkpoint and self.training and torch.is_grad_enabled()
         for blk in self.blocks:
-            h = blk(h)
+            if use_blk_ckpt:
+                h = checkpoint(blk, h, use_reentrant=False)
+            else:
+                h = blk(h)
         delta_n = self.decoder(self.norm_out(h))
-        delta_n = self.coastal_head(delta_n, st_n)
+        if self.cfg.coastal_head_v3:
+            delta_n = self.coastal_head(delta_n, s_curr_n, f_next_n, st_n)
+        else:
+            delta_n = self.coastal_head(delta_n, st_n)
         next_state = self._enforce_physical_bounds(state_curr + delta_n * self.delta_std)
         if ocean_mask is not None and self.cfg.rollout_land_fill_iters > 0:
             next_state = smooth_land_fill_torch(
@@ -303,6 +364,7 @@ class SFNOWaveNet(nn.Module):
         steps: int | None = None,
         ocean_mask: torch.Tensor | None = None,
         grad_checkpoint: bool = False,
+        block_checkpoint: bool = False,
     ) -> torch.Tensor:
         """Autoregressively roll forward for `steps` 6h intervals.
 
@@ -324,6 +386,7 @@ class SFNOWaveNet(nn.Module):
                     forcing_seq[:, k + 2],
                     static,
                     ocean_mask,
+                    block_checkpoint,
                     use_reentrant=False,
                 )
             else:
@@ -335,6 +398,7 @@ class SFNOWaveNet(nn.Module):
                     forcing_seq[:, k + 2],
                     static,
                     ocean_mask=ocean_mask,
+                    block_checkpoint=block_checkpoint,
                 )
             preds.append(s_next)
             s_prev, s_curr = s_curr, s_next
@@ -434,11 +498,17 @@ def wave_loss(
     coastal_mask: torch.Tensor | None = None,
     coastal_weight: float = 1.0,
     partition_loss_weight: float = 0.5,
+    hs_l1_weight: float = 0.0,
 ) -> torch.Tensor:
-    """Combined integrated + (when 20-ch) Hungarian multi-swell partition loss."""
+    """Combined integrated + (when 20-ch) Hungarian multi-swell partition loss.
+
+    When `hs_l1_weight > 0`, adds a coastal- & cos(lat)-weighted L1 term on
+    normalized significant wave height (`hs`, channel 0) to reduce calm-sea
+    positive bias and preserve sharp swell peaks.
+    """
     n_ch = pred.shape[-3]
     if n_ch <= 8:
-        return ocean_lat_weighted_mse(
+        total = ocean_lat_weighted_mse(
             pred,
             target,
             ocean_mask,
@@ -447,24 +517,40 @@ def wave_loss(
             coastal_mask=coastal_mask,
             coastal_weight=coastal_weight,
         )
-    scale_int = channel_scale.reshape(-1)[:8] if channel_scale is not None else None
-    scale_part = channel_scale.reshape(-1)[8:20] if channel_scale is not None else None
-    loss_int = ocean_lat_weighted_mse(
-        pred[..., :8, :, :],
-        target[..., :8, :, :],
-        ocean_mask,
-        lat_weights,
-        channel_scale=scale_int,
-        coastal_mask=coastal_mask,
-        coastal_weight=coastal_weight,
-    )
-    loss_part = partition_hungarian_mse(
-        pred[..., 8:20, :, :],
-        target[..., 8:20, :, :],
-        ocean_mask,
-        lat_weights,
-        channel_scale=scale_part,
-        coastal_mask=coastal_mask,
-        coastal_weight=coastal_weight,
-    )
-    return loss_int + partition_loss_weight * loss_part
+    else:
+        scale_int = channel_scale.reshape(-1)[:8] if channel_scale is not None else None
+        scale_part = channel_scale.reshape(-1)[8:20] if channel_scale is not None else None
+        loss_int = ocean_lat_weighted_mse(
+            pred[..., :8, :, :],
+            target[..., :8, :, :],
+            ocean_mask,
+            lat_weights,
+            channel_scale=scale_int,
+            coastal_mask=coastal_mask,
+            coastal_weight=coastal_weight,
+        )
+        loss_part = partition_hungarian_mse(
+            pred[..., 8:20, :, :],
+            target[..., 8:20, :, :],
+            ocean_mask,
+            lat_weights,
+            channel_scale=scale_part,
+            coastal_mask=coastal_mask,
+            coastal_weight=coastal_weight,
+        )
+        total = loss_int + partition_loss_weight * loss_part
+
+    if hs_l1_weight > 0.0:
+        hs_diff = (pred[..., 0, :, :] - target[..., 0, :, :]).abs()
+        if channel_scale is not None:
+            hs_diff = hs_diff / channel_scale.reshape(-1)[0]
+        h, w = ocean_mask.shape
+        spatial = ocean_mask.to(dtype=hs_diff.dtype)
+        if coastal_mask is not None and coastal_weight != 1.0:
+            spatial = torch.where(coastal_mask & ocean_mask, spatial * coastal_weight, spatial)
+        mask = spatial.view(*([1] * (hs_diff.ndim - 2)), h, w)
+        lat_w = lat_weights.to(dtype=hs_diff.dtype).view(*([1] * (hs_diff.ndim - 2)), h, 1)
+        weights = mask * lat_w
+        denom = weights.sum().clamp(min=1.0) * (hs_diff.numel() / (h * w))
+        total = total + hs_l1_weight * ((hs_diff * weights).sum() / denom)
+    return total

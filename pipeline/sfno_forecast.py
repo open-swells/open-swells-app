@@ -1,11 +1,11 @@
 """Operational SFNO wave forecast runner and product exporter for the pipeline.
 
-Initializes the trained 1-degree PyTorch SFNOWaveNet (v2 20-ch multi-swell or
-v1 8-ch integrated) from GFS-Wave f000 analyses at t-6h and t=0, forces it with
-6-hourly GFS 10 m winds out to 168 h (7 days), and writes the exact OpenSwells
-forecast product layout into `<files_dir>/models/sfno/`:
+Initializes the trained PyTorch SFNOWaveNet (v3 0.5-deg 20-ch multi-swell,
+v2 1-deg 20-ch, or v1 1-deg 8-ch) from GFS-Wave f000 analyses at t-6h and t=0,
+forces it with 6-hourly GFS 10 m winds out to 384 h (16 days), and writes the
+exact OpenSwells forecast product layout into `<files_dir>/models/sfno/`:
 
-  - heatmap_000.webp .. heatmap_168.webp  (Web Mercator lossless WebP)
+  - heatmap_000.webp .. heatmap_384.webp  (Web Mercator lossless WebP)
   - swell_<run>.bin, wind_<run>.bin       (OSB1 grid bundles via bundle.py)
   - spot_forecasts.json.gz                (per-spot series via spot_forecasts.py)
   - metadata.json                         (written last, atomically)
@@ -52,7 +52,7 @@ logger = logging.getLogger("GFSWaveContours")
 
 MODEL_ID = "sfno"
 MODEL_NAME = "OpenSwells SFNO"
-DEFAULT_MAX_LEAD_HOURS = 168
+DEFAULT_MAX_LEAD_HOURS = int(os.environ.get("SFNO_MAX_LEAD_HOURS", "384"))
 STEP_HOURS = 6
 SFNO_SPOT_MAX_DISTANCE_KM = 150.0
 
@@ -237,19 +237,32 @@ def decode_gfs_0p25_grib(path: str | Path) -> dict[str, np.ndarray]:
     return out
 
 
-def coarsen_0p25_to_1deg(fields: dict[str, np.ndarray], factor: int = 4) -> dict[str, np.ndarray]:
-    """Block-mean 0.25-deg (721x1440) grids to 1-deg (180x360), matching ERA5 training.
+def coarsen_factor_for_grid(nlat: int) -> int:
+    """Return block-coarsening factor from 0.25-deg GFS (720x1440) to model grid.
 
-    Drops the 721st latitude row (south pole) so 720 divides evenly by 4.
+    720 -> 1 (0.25 deg), 360 -> 2 (0.5 deg), 180 -> 4 (1.0 deg).
+    """
+    if nlat <= 0 or 720 % nlat != 0:
+        raise ValueError(f"Unsupported SFNO nlat={nlat}; expected a divisor of 720 (e.g. 180, 360, 720)")
+    return 720 // nlat
+
+
+def coarsen_0p25_to_1deg(fields: dict[str, np.ndarray], factor: int = 4) -> dict[str, np.ndarray]:
+    """Block-mean 0.25-deg (721x1440) grids to model resolution (180x360 or 360x720).
+
+    Drops the 721st latitude row (south pole) so 720 divides evenly by factor.
     Circular direction fields are averaged as unit vectors (sin/cos).
     """
     out: dict[str, np.ndarray] = {}
     for name, arr in fields.items():
         data = np.asarray(arr, dtype=np.float32)
         h, w = data.shape
-        if h % factor == 1:
+        if h == 721 or (factor > 1 and h % factor == 1):
             data = data[:-1, :]
             h -= 1
+        if factor == 1:
+            out[name] = data
+            continue
         if h % factor != 0 or w % factor != 0:
             raise ValueError(f"Grid {name} shape {arr.shape} not divisible by factor {factor}")
         nh, nw = h // factor, w // factor
@@ -287,9 +300,9 @@ def render_sfno_heatmap_webp(
     lat: np.ndarray,
     lon: np.ndarray,
     out_path: Path,
-    rows_scale: float = 4.0,
+    rows_scale: float | None = None,
 ) -> dict[str, float]:
-    """Render a 1-deg Hs field into Web Mercator lossless WebP matching NOAA heatmaps."""
+    """Render an SFNO Hs field into Web Mercator lossless WebP matching NOAA heatmaps."""
     keep = (lat >= -85.0) & (lat <= 85.0)
     lats = lat[keep].astype(np.float64)
     grid = np.asarray(hs_grid[keep, :], dtype=np.float32)
@@ -309,7 +322,8 @@ def render_sfno_heatmap_webp(
     def merc_y(lat_deg: np.ndarray) -> np.ndarray:
         return np.log(np.tan(np.pi / 4.0 + np.radians(lat_deg) / 2.0))
 
-    n_rows = int(grid.shape[0] * rows_scale)
+    scale = rows_scale if rows_scale is not None else max(1.0, 720.0 / max(lat.size, 1))
+    n_rows = int(round(grid.shape[0] * scale))
     y_targets = np.linspace(merc_y(lats[0]), merc_y(lats[-1]), n_rows)
     target_lats = np.degrees(2.0 * np.arctan(np.exp(y_targets)) - np.pi / 2.0)
     src_pos = np.interp(-target_lats, -lats, np.arange(lats.size, dtype=np.float64))
@@ -319,11 +333,14 @@ def render_sfno_heatmap_webp(
     warped = grid[lo] * (1.0 - frac) + grid[hi] * frac
 
     w_src = warped.shape[1]
-    x_dst = np.linspace(0.0, float(w_src), w_src * 2, endpoint=False, dtype=np.float32)
-    warped_wrap = np.concatenate([warped, warped[:, :1]], axis=1)
-    lo_x = np.floor(x_dst).astype(np.intp)
-    fx = (x_dst - lo_x)[None, :]
-    warped_hi = warped_wrap[:, lo_x] * (1.0 - fx) + warped_wrap[:, lo_x + 1] * fx
+    if w_src <= 400:
+        x_dst = np.linspace(0.0, float(w_src), w_src * 2, endpoint=False, dtype=np.float32)
+        warped_wrap = np.concatenate([warped, warped[:, :1]], axis=1)
+        lo_x = np.floor(x_dst).astype(np.intp)
+        fx = (x_dst - lo_x)[None, :]
+        warped_hi = warped_wrap[:, lo_x] * (1.0 - fx) + warped_wrap[:, lo_x + 1] * fx
+    else:
+        warped_hi = warped
 
     colors = np.array([_hex_to_rgb(c) for c in HEATMAP_COLORS], dtype=np.float64)
     ramp_values = np.linspace(HEATMAP_ANCHORS[0], HEATMAP_ANCHORS[-1], HEATMAP_STEPS)
@@ -356,9 +373,10 @@ def _write_sfno_bundles(
     out_dir: Path,
     run_id: str,
 ) -> dict[str, str]:
-    """Write swell_<run>.bin and wind_<run>.bin thinned to 2-deg spacing."""
-    lat_thin = lat[::2]
-    lon_thin = lon[::2]
+    """Write swell_<run>.bin and wind_<run>.bin thinned to ~2-deg spacing."""
+    stride = max(2, int(round(lat.size / 90.0)))
+    lat_thin = lat[::stride]
+    lon_thin = lon[::stride]
     ws, wd = wind_speed_direction(fields["u10"], fields["v10"])
     has_parts = "h1" in fields
 
@@ -368,20 +386,20 @@ def _write_sfno_bundles(
         s_hour: dict[str, bytes] = {}
         for k in (1, 2, 3):
             if has_parts:
-                hk = fields[f"h{k}"][idx, ::2, ::2]
-                pk = fields[f"p{k}"][idx, ::2, ::2]
-                dk = fields[f"d{k}"][idx, ::2, ::2]
+                hk = fields[f"h{k}"][idx, ::stride, ::stride]
+                pk = fields[f"p{k}"][idx, ::stride, ::stride]
+                dk = fields[f"d{k}"][idx, ::stride, ::stride]
                 thresh = 0.10 if k == 1 else 0.20
                 valid = np.isfinite(hk) & np.isfinite(pk) & np.isfinite(dk) & (hk >= thresh)
             elif k == 1:
-                hk = fields["hs"][idx, ::2, ::2]
-                pk = fields["tp"][idx, ::2, ::2]
-                dk = fields["dp"][idx, ::2, ::2]
+                hk = fields["hs"][idx, ::stride, ::stride]
+                pk = fields["tp"][idx, ::stride, ::stride]
+                dk = fields["dp"][idx, ::stride, ::stride]
                 valid = np.isfinite(hk) & np.isfinite(pk) & np.isfinite(dk)
             elif k == 2:
-                hk = fields["hw"][idx, ::2, ::2]
-                pk = fields["pw"][idx, ::2, ::2]
-                dk = fields["dw"][idx, ::2, ::2]
+                hk = fields["hw"][idx, ::stride, ::stride]
+                pk = fields["pw"][idx, ::stride, ::stride]
+                dk = fields["dw"][idx, ::stride, ::stride]
                 valid = np.isfinite(hk) & np.isfinite(pk) & np.isfinite(dk) & (hk >= 0.25)
             else:
                 hk = np.full((lat_thin.size, lon_thin.size), np.nan, dtype=np.float32)
@@ -393,10 +411,10 @@ def _write_sfno_bundles(
             s_hour[f"d{k}"] = pack_grid(np.round(dk) % 360.0, 1, valid)
         swell_chunks[hour] = s_hour
 
-        ws_h = ws[idx, ::2, ::2]
-        wd_h = wd[idx, ::2, ::2]
-        u_h = fields["u10"][idx, ::2, ::2]
-        v_h = fields["v10"][idx, ::2, ::2]
+        ws_h = ws[idx, ::stride, ::stride]
+        wd_h = wd[idx, ::stride, ::stride]
+        u_h = fields["u10"][idx, ::stride, ::stride]
+        v_h = fields["v10"][idx, ::stride, ::stride]
         w_valid = np.isfinite(ws_h) & np.isfinite(wd_h) & np.isfinite(u_h) & np.isfinite(v_h)
         wind_chunks[hour] = {
             "s": pack_grid(ws_h, 0.1, w_valid),
@@ -587,10 +605,14 @@ def run_sfno_for_cycle(
     model = load_checkpoint(resolved / "best.pt", device=device)
     include_parts = model.cfg.out_chans >= 20
     init_keys = GFS_PARTITION_KEYS if include_parts else GFS_INTEGRATED_KEYS
+    coarsen_factor = coarsen_factor_for_grid(model.cfg.nlat)
+    res_deg = 180.0 / model.cfg.nlat
 
     logger.info(
-        "Running SFNO (%d-ch, %s) for cycle %s_%sZ out to f%03d",
+        "Running SFNO (%.2f-deg, %d-ch, v3_head=%s, %s) for cycle %s_%sZ out to f%03d",
+        res_deg,
         model.cfg.out_chans,
+        model.cfg.coastal_head_v3,
         device,
         date_str,
         run_hour,
@@ -605,7 +627,7 @@ def run_sfno_for_cycle(
             gpath = tmp / f"{cyc:%Y%m%d%H}_f{hr:03d}.grib2"
             gpath.write_bytes(blob)
             raw = decode_gfs_0p25_grib(gpath)
-            return coarsen_0p25_to_1deg(raw)
+            return coarsen_0p25_to_1deg(raw, factor=coarsen_factor)
 
         prev_1deg = _fetch_and_coarsen(prev_cycle, 0, init_keys)
         f000_1deg = _fetch_and_coarsen(cycle, 0, init_keys)

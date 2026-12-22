@@ -186,14 +186,87 @@ uv run python scripts/generate_writeup_report.py \
 
 ---
 
+## 5. SFNO v3: 0.5° Native Wave Grid, Nearshore Sheltering & 10–16 Day Curriculum
+
+`--v3` enables the v3 training preset on top of v2's 20-channel multi-swell partitions:
+- **0.5° spatial grid (`360×720`, ~55 km)**: matches ERA5's native ECWAM wave resolution (4× more cells than 1°, cutting spot-to-cell distance in half without 0.25°'s 16× cost). `--resolution 0.25` is also supported.
+- **17-channel nearshore static context (`--directional-sheltering --coastal-km 200`)**: adds 8-compass directional open-water sheltering (`N..NW`), a smooth shallow-shelf shoaling mask (`depth < 200 m`), and a physical 200 km coastal loss band.
+- **State- & wind-conditioned `CoastalRefinementHeadV3` (`--coastal-head-v3`)**: multi-scale dilated residual head (dilations 1/2/4) that sees incoming swells, target wind, and directional sheltering.
+- **Bias & long-lead stabilization**: coastal-weighted Hs L1 term (`--hs-l1-weight 0.1`), GFS calm-sea dropout (`--calm-dropout-prob 0.35`), lead-growing wind noise (`--wind-noise-growth 0.15`), TF32 acceleration on L4/A100, per-block gradient checkpointing (`--block-checkpoint`), and `--grad-accum`.
+
+```sh
+# 1. Resumable year-by-year 0.5° prep on CPU high-mem (~17.4 GB/yr -> ~139 GB for 2017–2024):
+colab new -s prep-v3 --high-mem
+colab drivemount -s prep-v3
+colab exec -s prep-v3 --timeout 0 <<'EOF'
+!git clone --depth 1 https://github.com/open-swells/open-swells-app.git /content/open-swells-app
+!python3 /content/open-swells-app/research/colab/train_sfno.py \
+  --mode prep-yearly --v3 --resolution 0.5 --step 6 --local-era5 \
+  --train-range 2017-01:2022-12 \
+  --val-range 2023-01:2023-12 \
+  --test-range 2024-01:2024-12
+EOF
+colab stop -s prep-v3
+
+# 2. 3-stage curriculum training on A100 (or L4 with --batch-size 2 --grad-accum 4):
+colab new -s sfno-v3 --gpu A100
+colab drivemount -s sfno-v3
+
+# Stage 1: 1-step (6h) pretraining
+colab exec -s sfno-v3 --timeout 0 <<'EOF'
+!git clone --depth 1 https://github.com/open-swells/open-swells-app.git /content/open-swells-app
+!python3 /content/open-swells-app/research/colab/train_sfno.py \
+  --mode train --v3 --resolution 0.5 \
+  --run-name sfno_0p5deg_v3_s1 \
+  --embed-dim 128 --num-layers 6 \
+  --epochs 12 --batch-size 4 --grad-accum 2 --rollout-steps 1 --lr 5e-4
+EOF
+
+# Stage 2: 4-step (24h) rollout fine-tuning
+colab exec -s sfno-v3 --timeout 0 <<'EOF'
+!python3 /content/open-swells-app/research/colab/train_sfno.py \
+  --mode train --skip-install --v3 --resolution 0.5 \
+  --run-name sfno_0p5deg_v3_r4 \
+  --embed-dim 128 --num-layers 6 \
+  --epochs 6 --batch-size 2 --grad-accum 4 --rollout-steps 4 --train-stride 4 --lr 1e-4 \
+  --init-from /content/drive/MyDrive/openswells/runs/sfno_0p5deg_v3_s1/best.pt
+EOF
+
+# Stage 3: 8-step (48h) long-lead rollout fine-tuning (for 10–16 day stability)
+colab exec -s sfno-v3 --timeout 0 <<'EOF'
+!python3 /content/open-swells-app/research/colab/train_sfno.py \
+  --mode train --skip-install --v3 --resolution 0.5 \
+  --run-name sfno_0p5deg_v3_r8 \
+  --embed-dim 128 --num-layers 6 \
+  --epochs 4 --batch-size 1 --grad-accum 8 --rollout-steps 8 --train-stride 8 --lr 5e-5 \
+  --init-from /content/drive/MyDrive/openswells/runs/sfno_0p5deg_v3_r4/best.pt
+EOF
+
+# 3. 10-day (240h) / 16-day (384h) ERA5 eval + operational NDBC buoy benchmark:
+colab exec -s sfno-v3 --timeout 0 <<'EOF'
+!python3 /content/open-swells-app/research/colab/train_sfno.py \
+  --mode eval --skip-install --v3 --resolution 0.5 \
+  --run-name sfno_0p5deg_v3_r8 --max-lead-hours 240
+!python3 /content/open-swells-app/research/colab/train_sfno.py \
+  --mode benchmark --skip-install --v3 --resolution 0.5 \
+  --run-name sfno_0p5deg_v3_r8 --max-lead-hours 240
+EOF
+colab stop -s sfno-v3
+```
+
+---
+
 ## Estimated Compute Units
 
 | Phase | Runtime | Est. Wall Time | Est. Compute Units |
 | --- | --- | --- | --- |
-| Data prep (2022–2024, 9 vars) | CPU | ~1–2 hr | ~0.2 CU |
-| Prototype train (2022–2023, Stage 1 + 2) | L4 / A100 | 15–25 min / 8–12 min | ~1.5–2.5 CU |
-| Full 1° train (2010–2022, Stage 1 + 2) | L4 / A100 | 2–3 hr / 1–1.5 hr | ~10–18 CU |
-| 7-day test evaluation | L4 / A100 | <2 min | <0.2 CU |
+| Data prep (1°, 2022–2024, 9 vars) | CPU | ~1–2 hr | ~0.2 CU |
+| Prototype train (1°, 2022–2023, Stage 1 + 2) | L4 / A100 | 15–25 min / 8–12 min | ~1.5–2.5 CU |
+| Full 1° v2 train (2010–2022, Stage 1 + 2, measured) | T4 | ~16 hr | 23.1 CU |
+| **0.5° v3 prep (2017–2024, 8 yrs, ~139 GB)** | CPU high-mem | ~4–5 hr | ~1–2 CU |
+| **0.5° v3 train (6yr train, 3-stage s1→r4→r8)** | L4 / A100 | ~13–18 hr / ~6.5–9 hr | **~55–80 CU / ~75–110 CU** |
+| **0.25° v3 train (3yr train, 2–3 stages, ~278 GB)** | A100 80GB | ~30–50 hr | **~350–600 CU** |
+| 10–16 day eval + NDBC buoy benchmark | L4 / A100 | 5–15 min | ~0.5–2 CU |
 
 ## Troubleshooting
 
