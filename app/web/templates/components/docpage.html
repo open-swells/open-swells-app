@@ -1,0 +1,113 @@
+{{/* The shared frame of the developers, research and about pages: one site
+     header, one centered 820px column, one heading scale, and the section
+     menu in the left gutter. Load docstyles before the page's own <style>,
+     and pass docheader the current page's name ("research"). */}}
+{{define "docstyles"}}<style>
+    html { scroll-behavior: smooth; }
+    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+    body { min-height: 100vh; display: flex; flex-direction: column; font-size: 14px; line-height: 1.65; }
+
+    .brand-mark { width: 18px; height: 18px; flex: none; }
+    .site-header {
+        position: sticky; top: 0; z-index: 40;
+        border-bottom: 1px solid var(--line); background: var(--bg);
+    }
+    /* 820px plus its own padding, so the logo lines up with the column. The
+       longer selector overrides the landing page width set in theme.css. */
+    .site-header .site-header-inner {
+        max-width: 868px; margin: 0 auto; padding: 0 24px; height: 56px;
+        display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .site-logo { display: inline-flex; align-items: center; gap: 8px; color: #fff; font-size: 14px; font-weight: 600; }
+    .site-nav { display: flex; align-items: center; gap: 4px; }
+    .nav-link {
+        height: 32px; display: inline-flex; align-items: center; padding: 0 10px;
+        font-size: 13px; color: var(--text-2); transition: color 120ms ease;
+    }
+    .nav-link:hover, .nav-link[aria-current="page"] { color: #fff; }
+    .site-logo:hover, .nav-link:hover { text-decoration: none; }
+
+    /* Equal gutters keep the column centered on the page; the section menu
+       sits in the left one. */
+    .doc-main { flex: 1; padding: 40px 24px 80px; }
+    .doc-layout {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 820px) minmax(0, 1fr);
+        grid-template-areas: ". intro ." "nav content .";
+        column-gap: 32px; align-items: start;
+    }
+    .doc-intro { grid-area: intro; margin-bottom: 32px; }
+    .doc-content { grid-area: content; min-width: 0; }
+    .doc-nav {
+        grid-area: nav; justify-self: end; width: 180px;
+        position: sticky; top: 80px;
+        display: flex; flex-direction: column; gap: 2px;
+    }
+    /* Section menu: flat rows, the current one a step lighter. */
+    .doc-nav a {
+        display: flex; align-items: center; height: var(--control-h); padding: 0 10px;
+        border-radius: var(--radius-control);
+        color: var(--text-2); font-size: 13px; font-weight: 500; white-space: nowrap;
+        transition: background 120ms ease, color 120ms ease;
+    }
+    .doc-nav a:hover { color: #fff; background: var(--hover-tint); text-decoration: none; }
+    .doc-nav a[aria-current] { color: #fff; background: var(--seg-active); }
+
+    /* Headings: page title, section, subsection, minor. */
+    h1 { margin: 0; font-size: 26px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.3; color: #fff; }
+    h2 { margin: 48px 0 8px; font-size: 20px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.35; color: #fff; }
+    h3 { margin: 32px 0 8px; font-size: 16px; font-weight: 600; line-height: 1.4; color: #fff; }
+    h4 { margin: 24px 0 6px; font-size: 14px; font-weight: 600; color: var(--text); }
+    .doc-content > h2:first-child { margin-top: 0; }
+    .doc-intro .subtitle { margin: 6px 0 0; font-size: 13px; color: var(--text-2); }
+
+    /* Narrow laptops: a slimmer menu, so the column still centers. */
+    @media (max-width: 1310px) {
+        .doc-main { padding-left: 16px; padding-right: 16px; }
+        .doc-layout { column-gap: 20px; }
+        .doc-nav { width: 150px; }
+    }
+    /* No gutter left: the menu becomes a switcher pinned under the header. */
+    @media (max-width: 1210px) {
+        .doc-main { padding-left: 24px; padding-right: 24px; }
+        .doc-layout {
+            grid-template-columns: minmax(0, 820px); justify-content: center;
+            grid-template-areas: "intro" "nav" "content";
+        }
+        .doc-intro { margin-bottom: 16px; }
+        .doc-nav {
+            top: 57px; z-index: 20; justify-self: stretch; width: auto;
+            flex-direction: row; gap: 0;
+            margin-bottom: 24px; padding: 8px 0;
+            background: var(--bg); border-bottom: 1px solid var(--line);
+        }
+        .doc-nav a { justify-content: center; padding: 0 16px; background: var(--track); border-radius: 0; }
+        .doc-nav a:first-child { border-radius: var(--radius-control) 0 0 var(--radius-control); }
+        .doc-nav a:last-child { border-radius: 0 var(--radius-control) var(--radius-control) 0; }
+    }
+    @media (max-width: 760px) {
+        .doc-main { padding: 24px 16px 64px; }
+        .site-header .site-header-inner { padding: 0 16px; }
+        .doc-nav { margin-left: -16px; margin-right: -16px; padding: 8px 16px; }
+        .doc-nav a { flex: 1; }
+        h1 { font-size: 22px; }
+    }
+</style>{{end}}
+
+{{define "docheader"}}<header class="site-header">
+    <div class="site-header-inner">
+        <a href="/" class="site-logo" aria-label="OpenSwells home">
+            <img class="brand-mark" src="/favicon.svg" alt="" width="18" height="18">
+            <span class="site-logo-text wordmark">OpenSwells</span>
+        </a>
+        <nav class="site-nav" aria-label="Primary">
+            <a href="/map" class="nav-link">Map</a>
+            <a href="/favorites" class="nav-link nav-wide">Favorites</a>
+            <a href="/developers" class="nav-link nav-wide"{{if eq . "developers"}} aria-current="page"{{end}}>Developers</a>
+            <a href="/research" class="nav-link nav-wide"{{if eq . "research"}} aria-current="page"{{end}}>Research</a>
+            <a href="/about" class="nav-link nav-wide"{{if eq . "about"}} aria-current="page"{{end}}>About</a>
+            {{template "sitenavgithub"}}
+            {{template "sitenavmenu" .}}
+        </nav>
+    </div>
+</header>{{end}}

@@ -8,43 +8,12 @@
         <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Familjen+Grotesk:wght@700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
         <link rel="stylesheet" href="{{themecss}}">
         <script src="{{unitsjs}}"></script>
+        {{template "docstyles"}}
         <style>
-            body { min-height: 100vh; display: flex; flex-direction: column; line-height: 1.72; font-size: 15px; }
-
-            /* Site header: shared with the research page. */
-            .brand-mark { width: 18px; height: 18px; flex: none; }
-            .site-header { border-bottom: 1px solid var(--line); background: var(--bg); }
-            .site-header-inner {
-                max-width: 780px; margin: 0 auto; padding: 0 24px; height: 56px;
-                display: flex; align-items: center; justify-content: space-between; gap: 12px;
-            }
-            .site-logo { display: inline-flex; align-items: center; gap: 8px; color: #fff; font-size: 14px; font-weight: 600; }
-            .site-nav { display: flex; align-items: center; gap: 4px; }
-            .nav-link {
-                height: 32px; display: inline-flex; align-items: center; padding: 0 10px;
-                font-size: 13px; color: var(--text-2); transition: color 120ms ease;
-            }
-            .nav-link:hover, .nav-link[aria-current="page"] { color: #fff; }
-
-            main { max-width: 780px; width: 100%; margin: 0 auto; padding: 48px 24px 88px; flex: 1; }
-            .page-header { padding-bottom: 24px; border-bottom: 1px solid var(--line); }
-            h1 {
-                margin: 0; font-size: clamp(24px, 3.6vw, 32px); font-weight: 600;
-                letter-spacing: -0.02em; line-height: 1.22; color: #fff;
-            }
-            .subtitle {
-                margin-top: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px;
-                font-size: 13px; color: var(--text-2);
-            }
             .subtitle a { color: var(--accent-soft); text-decoration: underline; text-underline-offset: 2px; }
             .subtitle a:hover { color: #fff; }
 
-            h2 {
-                margin: 42px 0 12px; font-size: 19px; font-weight: 600;
-                letter-spacing: -0.015em; color: #fff;
-            }
             p { margin: 12px 0 0; color: var(--text-1); }
-            h2 + p { margin-top: 0; }
             a { color: var(--accent-soft); text-decoration: none; transition: color 120ms ease; }
             p a, li a { text-decoration: underline; text-underline-offset: 2px; }
             a:hover { color: #fff; }
@@ -59,48 +28,26 @@
             /* Flat grey panel with no border, like the research abstract. */
             .panel {
                 margin-top: 14px; padding: 16px 20px;
-                background: var(--btn-bg); border-radius: var(--radius-float);
+                background: var(--panel); border-radius: var(--radius-float);
             }
-            .panel code { background: var(--btn-bg-hover); }
+            .panel code { background: var(--btn-bg-hover); overflow-wrap: anywhere; }
             .panel ol, .panel ul { margin-top: 0; }
-
-            @media (max-width: 640px) {
-                main { padding: 32px 16px 64px; }
-                .site-header-inner { padding: 0 16px; }
-            }
         </style>
         {{template "pwameta"}}
     </head>
     <body>
-        <header class="site-header">
-            <div class="site-header-inner">
-                <a href="/" class="site-logo" aria-label="OpenSwells home">
-                    <img class="brand-mark" src="/favicon.svg" alt="" width="18" height="18">
-                    <span class="site-logo-text wordmark">OpenSwells</span>
-                </a>
-                <nav class="site-nav" aria-label="Primary">
-                    <a href="/map" class="nav-link">Map</a>
-                    <a href="/favorites" class="nav-link nav-wide">Favorites</a>
-                    <a href="/developers" class="nav-link nav-wide">Developers</a>
-                    <a href="/research" class="nav-link nav-wide">Research</a>
-                    <a href="/about" class="nav-link nav-wide" aria-current="page">About</a>
-                    {{template "sitenavgithub"}}
-                    {{template "sitenavmenu" "about"}}
-                </nav>
-            </div>
-        </header>
-        <main>
-            <header class="page-header">
+        {{template "docheader" "about"}}
+        <main class="doc-main">
+            <div class="doc-layout">
+            <div class="doc-intro">
                 <h1>About OpenSwells</h1>
-                <div class="subtitle">
-                    <span>Free, open-source surf reports and swell forecasts</span>
-                    <span>&middot;</span>
-                    <a href="/developers">Widgets &amp; API</a>
-                    <span>&middot;</span>
+                <p class="subtitle">
+                    Free, open-source surf reports and swell forecasts &middot;
+                    <a href="/developers">Widgets &amp; API</a> &middot;
                     <a href="https://github.com/open-swells/open-swells-app">GitHub</a>
-                </div>
-            </header>
-
+                </p>
+            </div>
+            <div class="doc-content">
             <h2>Overview</h2>
             <p>
                 A free, open-source <strong>surf report</strong> and <strong>16-day swell forecast</strong> worldwide.
@@ -176,6 +123,8 @@
                         at each spot (taken from the nearest ocean grid point where a spot falls on land), and shifts them
                         from mean sea level to a modeled MLLW computed from one year of predictions.</li>
                 </ul>
+            </div>
+            </div>
             </div>
         </main>
     </body>
