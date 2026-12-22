@@ -1,6 +1,8 @@
 import { buoySummary, spotSummary } from './publicReports';
 import { API_URL } from './config';
 import { viewerTimeZone } from './format';
+import { NOAA, withModel } from './models';
+import type { TideTable } from './tides';
 
 // Shapes of the Go server's JSON (app/server/mobile_api.go and the
 // existing /api routes). Heights in feet, speeds in mph, degrees true.
@@ -72,6 +74,7 @@ export type SpotSummary = {
   days: Day[];
   today: { t: number; score: number; condition: string }[];
   outlook: OutlookHour[];
+  tide?: TideTable;
   error?: string;
 };
 
@@ -145,21 +148,38 @@ export const api = {
   buoys: () => getJSON<BuoyListItem[]>('/api/buoys'),
   beaches: () => getJSON<BeachListItem[]>('/api/beaches'),
   beach: (zoneId: string) => getJSON<BeachDetail>(`/api/beach/${encodeURIComponent(zoneId)}`),
-  spotReport: (id: string) =>
-    report(`/api/spot-report/${encodeURIComponent(id)}?tz=${encodeURIComponent(viewerTimeZone())}`,
-      `/api/v1/spots/${encodeURIComponent(id)}/report`, spotSummary),
+  spotReport: (id: string, modelId?: string) =>
+    report(
+      withModel(`/api/spot-report/${encodeURIComponent(id)}?tz=${encodeURIComponent(viewerTimeZone())}`, modelId),
+      withModel(`/api/v1/spots/${encodeURIComponent(id)}/report`, modelId),
+      spotSummary,
+    ),
   buoyReport: (id: string) =>
     report(`/api/buoy-report/${encodeURIComponent(id)}`, `/api/v1/buoys/${encodeURIComponent(id)}/report`, buoySummary),
-  metadata: () => getJSON<ForecastMetadata>('/static/metadata.json', { cache: 'no-store' } as RequestInit),
+  // The forecast route carries the whole tide table; one hour of the rest keeps it small.
+  tides: (spotId: string) =>
+    getJSON<{ tide?: TideTable }>(`/api/v1/spots/${encodeURIComponent(spotId)}/forecast?hours=1`).then(
+      (forecast) => forecast.tide ?? null,
+    ),
+  metadata: (staticPrefix = NOAA.staticPrefix) =>
+    getJSON<ForecastMetadata>(`${staticPrefix}/metadata.json`, { cache: 'no-store' } as RequestInit),
 };
 
-/** Page URLs the forecast WebView opens: the same pages the web map embeds. */
-export function forecastPageURL(kind: 'spot' | 'buoy' | 'beach', id: string): string {
+/**
+ * Page URLs the forecast WebView opens: the same pages the web map embeds.
+ * `day` (YYYY-MM-DD) opens on that day; only spot pages take a model.
+ */
+export function forecastPageURL(
+  kind: 'spot' | 'buoy' | 'beach',
+  id: string,
+  { modelId, day }: { modelId?: string; day?: string } = {},
+): string {
+  const query = day ? `?day=${encodeURIComponent(day)}` : '';
   switch (kind) {
     case 'spot':
-      return `${API_URL}/surf-spots/${encodeURIComponent(id)}`;
+      return withModel(`${API_URL}/surf-spots/${encodeURIComponent(id)}${query}`, modelId);
     case 'buoy':
-      return `${API_URL}/forecast/${encodeURIComponent(id)}`;
+      return `${API_URL}/forecast/${encodeURIComponent(id)}${query}`;
     case 'beach':
       return `${API_URL}/beach/${encodeURIComponent(id)}`;
   }

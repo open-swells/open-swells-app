@@ -70,7 +70,9 @@ type apiSpotSummary struct {
 	Days    []apiDay      `json:"days"`
 	Today   []apiCandle   `json:"today"`
 	Outlook []OutlookHour `json:"outlook"`
-	Error   string        `json:"error,omitempty"`
+	// The tide around now, when a station covers the spot.
+	Tide  *SpotTide `json:"tide,omitempty"`
+	Error string    `json:"error,omitempty"`
 }
 
 type apiBuoyNow struct {
@@ -187,6 +189,18 @@ func spotSummaryJSON(entry SpotFavorite) apiSpotSummary {
 	return out
 }
 
+// tideAround is the spot's tide for the day after now: enough for a card to
+// show the height and the next turn, and to stay right while it's on screen.
+// Tides are astronomical, so they come from the base forecast dir whatever
+// the model.
+func tideAround(forecastDir, spotID string, now time.Time) *SpotTide {
+	tide, ok := spotTide(forecastDir, spotID, now, now.Add(24*time.Hour))
+	if !ok {
+		return nil
+	}
+	return &tide
+}
+
 // nearestOutlookHour is the outlook hour closest to unixMs (now when 0),
 // within three hours.
 func nearestOutlookHour(hours []OutlookHour, unixMs int64) (OutlookHour, bool) {
@@ -257,9 +271,12 @@ func favoritesSummaryHandler(cache *Cache, db *sql.DB, forecastDir string) gin.H
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to load favorites"})
 			return
 		}
+		now := time.Now()
 		outSpots := make([]apiSpotSummary, 0, len(spots))
 		for _, s := range spots {
-			outSpots = append(outSpots, spotSummaryJSON(s))
+			summary := spotSummaryJSON(s)
+			summary.Tide = tideAround(forecastDir, s.ID, now)
+			outSpots = append(outSpots, summary)
 		}
 		outBuoys := make([]apiBuoySummary, 0, len(buoys))
 		for _, b := range buoys {
@@ -287,7 +304,9 @@ func spotSummaryHandler(forecastDir string) gin.HandlerFunc {
 		staticDir := modelForecastDir(forecastDir, model.ID)
 		entry := spotFavoriteEntry(staticDir, spot, viewerLocation(c.Query("tz")))
 		c.Header("Cache-Control", "public, max-age=300")
-		c.JSON(http.StatusOK, spotSummaryJSON(entry))
+		summary := spotSummaryJSON(entry)
+		summary.Tide = tideAround(forecastDir, spot.ID, time.Now())
+		c.JSON(http.StatusOK, summary)
 	}
 }
 

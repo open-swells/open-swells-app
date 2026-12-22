@@ -1,11 +1,13 @@
 import { useLayoutEffect, useRef, useState, type ComponentRef } from 'react';
-import { PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
+import { PanResponder, Pressable, StyleSheet, View } from 'react-native';
 
 import { clockFormatter, dayFormatter, tickFormatter, useNow } from '@/lib/format';
 import { nearestHourIndex, type ForecastRun } from '@/lib/forecastRun';
+import { tick } from '@/lib/haptics';
 import { colors, floatShadow, fonts, radius } from '@/lib/theme';
 
 import { Icon } from './Icon';
+import { Text } from './Text';
 
 // The web map's forecast scrubber: a 16-day track with day ticks and a
 // playhead positioned by forecast hour (not index, since hours go hourly
@@ -54,7 +56,11 @@ export function Timeline({ run, index, onIndex, playing, onTogglePlay }: Props) 
     const x = Math.max(0, Math.min(w, pageX - trackX.current));
     const last = r.hours[r.hours.length - 1];
     const next = indexForHour(r.hours, (x / w) * last);
-    if (next !== current) set(next);
+    if (next === current) return;
+    // A tick under the finger as each day goes by.
+    const day = (i: number) => new Date(r.start + r.hours[i] * 3600e3).getDate();
+    if (day(next) !== day(current)) tick();
+    set(next);
   };
 
   const [pan] = useState(() =>

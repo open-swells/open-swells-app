@@ -1,31 +1,35 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import { api, type BeachDetail, type BuoySummary, type SpotSummary } from '@/lib/api';
 import { useFavorites } from '@/lib/favorites';
 import { ago, useNow } from '@/lib/format';
+import { useModel } from '@/lib/model';
 import { colors, floatShadow, fonts, radius } from '@/lib/theme';
 import { useUnits, type Units } from '@/lib/units';
 
 import { Icon } from './Icon';
 import type { Place } from './SwellMap';
-import { DayStrip, KindBadge, RatingHeadline, Stat, trainText, windText } from './report';
+import { BuoyNow, DayOutlook, KindBadge, SpotNow, Stat } from './report';
+import { Text } from './Text';
 
 // The map's popup, as a card above the timeline: the place, its current
 // report, and the web popup's two actions (open the forecast, favorite).
 // Render it with a key per place, so a new place starts from a clean state.
 
 type Detail =
-  | { kind: 'spot'; data: SpotSummary }
-  | { kind: 'buoy'; data: BuoySummary }
-  | { kind: 'beach'; data: BeachDetail };
+  { kind: 'spot'; data: SpotSummary } | { kind: 'buoy'; data: BuoySummary } | { kind: 'beach'; data: BeachDetail };
 
 const RIP_COLORS: Record<string, string> = { low: '#6fcf97', moderate: '#e2b86b', high: '#e06c75' };
 const ripColor = (risk?: string) => RIP_COLORS[(risk || '').toLowerCase().split(' ')[0]] || colors.text2;
 
-export function openForecast(place: { kind: Place['kind']; id: string; name: string }) {
-  router.push({ pathname: '/forecast', params: { kind: place.kind, id: place.id, name: place.name } });
+/** Opens the full forecast page; `from` names the screen its back arrow returns to. */
+export function openForecast(
+  place: { kind: Place['kind']; id: string; name: string },
+  { from, day }: { from: string; day?: string },
+) {
+  router.push({ pathname: '/forecast', params: { kind: place.kind, id: place.id, name: place.name, from, day } });
 }
 
 export function PlaceCard({
@@ -39,6 +43,7 @@ export function PlaceCard({
 }) {
   const { units } = useUnits();
   const favorites = useFavorites();
+  const { model } = useModel();
   const [detail, setDetail] = useState<Detail | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -46,7 +51,7 @@ export function PlaceCard({
     let cancelled = false;
     const load: Promise<Detail> =
       place.kind === 'spot'
-        ? api.spotReport(place.id).then((data) => ({ kind: 'spot', data }))
+        ? api.spotReport(place.id, model.id).then((data) => ({ kind: 'spot', data }))
         : place.kind === 'buoy'
           ? api.buoyReport(place.id).then((data) => ({ kind: 'buoy', data }))
           : api.beach(place.id).then((data) => ({ kind: 'beach', data }));
@@ -75,13 +80,29 @@ export function PlaceCard({
             {place.name}
           </Text>
           <View style={styles.meta}>
-            <KindBadge kind={place.kind} />
+            {place.kind === 'spot' ? null : <KindBadge kind={place.kind} />}
             <Text style={styles.metaText} numberOfLines={1}>
               {place.detail ?? (place.kind === 'buoy' ? place.id : '')}
             </Text>
           </View>
         </View>
-        <Pressable onPress={onClose} hitSlop={10} style={styles.close} accessibilityLabel="Close">
+        {favoriteKind ? (
+          <Pressable
+            hitSlop={5}
+            onPress={() => favorites.toggle(favoriteKind, place.id)}
+            style={({ pressed }) => [styles.star, pressed && { backgroundColor: colors.btnHover }]}
+            accessibilityRole="button"
+            accessibilityState={{ selected: saved }}
+            accessibilityLabel={saved ? 'Remove from favorites' : 'Add to favorites'}>
+            <Icon name={saved ? 'starFill' : 'star'} size={16} color={saved ? colors.positive : colors.btnIcon} />
+          </Pressable>
+        ) : null}
+        <Pressable
+          onPress={onClose}
+          hitSlop={5}
+          style={styles.star}
+          accessibilityRole="button"
+          accessibilityLabel="Close">
           <Icon name="close" size={16} color={colors.text2} />
         </Pressable>
       </View>
@@ -102,21 +123,11 @@ export function PlaceCard({
 
       <View style={styles.actions}>
         <Pressable
-          onPress={() => openForecast(place)}
+          onPress={() => openForecast(place, { from: 'Map' })}
           style={({ pressed }) => [styles.open, pressed && { backgroundColor: colors.btnHover }]}>
           <Text style={styles.openText}>{place.kind === 'beach' ? 'Full forecast' : 'View forecast'}</Text>
           <Icon name="openForecast" size={13} color={colors.btnIcon} />
         </Pressable>
-        {favoriteKind ? (
-          <Pressable
-            onPress={() => favorites.toggle(favoriteKind, place.id)}
-            style={({ pressed }) => [styles.star, pressed && { backgroundColor: colors.btnHover }]}
-            accessibilityRole="button"
-            accessibilityState={{ selected: saved }}
-            accessibilityLabel={saved ? 'Remove from favorites' : 'Add to favorites'}>
-            <Icon name={saved ? 'starFill' : 'star'} size={18} color={saved ? colors.positive : colors.btnIcon} />
-          </Pressable>
-        ) : null}
       </View>
     </View>
   );
@@ -124,18 +135,10 @@ export function PlaceCard({
 
 function SpotBody({ data, units }: { data: SpotSummary; units: Units }) {
   if (data.error || !data.now) return <Text style={styles.muted}>{data.error ?? 'No current report.'}</Text>;
-  const now = data.now;
   return (
     <>
-      <View style={styles.row}>
-        <RatingHeadline condition={now.condition} height={units.surf(now.surf) || units.height(now.primary?.heightFt)} caption="Surf now" />
-        <View style={styles.stats}>
-          <Stat label={now.primaryIsWindSea ? 'Wind sea' : now.swellFt != null ? 'Seas' : 'Swell'} value={trainText(units, now.primary)} />
-          {now.secondary ? <Stat label="Secondary" value={trainText(units, now.secondary)} /> : null}
-          <Stat label="Wind" value={windText(units, now.wind)} />
-        </View>
-      </View>
-      <DayStrip days={data.days} units={units} max={7} />
+      <SpotNow spot={data} now={data.now} units={units} />
+      {data.days.length ? <DayOutlook days={data.days} hours={data.outlook} units={units} /> : null}
     </>
   );
 }
@@ -145,20 +148,11 @@ function BuoyBody({ data, units }: { data: BuoySummary; units: Units }) {
   const now = data.now;
   if (!now) return <Text style={styles.muted}>{data.error ?? 'No recent observations.'}</Text>;
   return (
-    <>
-      <View style={styles.row}>
-        <RatingHeadline
-          height={units.height(now.seasFt)}
-          caption={`Seas · ${data.offline ? `offline since ${data.offlineSince}` : ago(now.observedMs, clock)}`}
-        />
-        <View style={styles.stats}>
-          <Stat label="Swell" value={trainText(units, now.swell)} />
-          {now.windSea ? <Stat label="Wind sea" value={trainText(units, now.windSea)} /> : null}
-          {now.wind ? <Stat label="Wind" value={windText(units, now.wind)} /> : null}
-          {now.waterTempC != null ? <Stat label="Water" value={units.tempC(now.waterTempC)} /> : null}
-        </View>
-      </View>
-    </>
+    <BuoyNow
+      now={now}
+      units={units}
+      caption={data.offline ? `Offline since ${data.offlineSince}` : ago(now.observedMs, clock)}
+    />
   );
 }
 
@@ -175,7 +169,9 @@ function BeachBody({ data }: { data: BeachDetail }) {
         <View style={{ gap: 6 }}>
           <Text style={styles.periodName}>{period.name}</Text>
           <View style={styles.stats}>
-            {period.ripRisk ? <Stat label="Rip current" value={period.ripRisk} color={ripColor(period.ripRisk)} /> : null}
+            {period.ripRisk ? (
+              <Stat label="Rip current" value={period.ripRisk} color={ripColor(period.ripRisk)} />
+            ) : null}
             {period.waterTemp ? <Stat label="Water" value={period.waterTemp} /> : null}
           </View>
           {period.surfHeight ? <Text style={styles.surfText}>{period.surfHeight}</Text> : null}
@@ -196,13 +192,11 @@ const styles = StyleSheet.create({
     padding: 12,
     ...floatShadow,
   },
-  head: { flexDirection: 'row', gap: 8 },
+  head: { flexDirection: 'row', gap: 6 },
   name: { color: '#fff', fontSize: 17, fontWeight: '600', lineHeight: 20 },
-  meta: { flexDirection: 'row', alignItems: 'center', gap: 7, marginTop: 5 },
-  metaText: { flex: 1, color: colors.text2, fontSize: 12, fontFamily: fonts.mono },
-  close: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center', marginTop: -4, marginRight: -4 },
-  body: { marginTop: 12, gap: 10 },
-  row: { flexDirection: 'row', gap: 16, alignItems: 'flex-start' },
+  meta: { flexDirection: 'row', alignItems: 'center', gap: 7, marginTop: 2 },
+  metaText: { flex: 1, color: colors.text2, fontSize: 11, fontFamily: fonts.mono },
+  body: { marginTop: 8, gap: 10 },
   stats: { flex: 1, gap: 8 },
   muted: { color: colors.text2, fontSize: 12 },
   headline: {
@@ -216,12 +210,18 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     textTransform: 'uppercase',
   },
-  periodName: { color: colors.text2, fontSize: 10, fontWeight: '600', fontFamily: fonts.mono, textTransform: 'uppercase' },
+  periodName: {
+    color: colors.text2,
+    fontSize: 10,
+    fontWeight: '600',
+    fontFamily: fonts.mono,
+    textTransform: 'uppercase',
+  },
   surfText: { color: colors.text1, fontSize: 12, lineHeight: 17 },
-  actions: { flexDirection: 'row', gap: 8, marginTop: 12 },
+  actions: { flexDirection: 'row', gap: 8, marginTop: 10 },
   open: {
     flex: 1,
-    minHeight: 44,
+    minHeight: 38,
     flexDirection: 'row',
     gap: 6,
     alignItems: 'center',
@@ -229,10 +229,10 @@ const styles = StyleSheet.create({
     backgroundColor: colors.btn,
     borderRadius: radius.control,
   },
-  openText: { color: '#fff', fontSize: 15, fontWeight: '500' },
+  openText: { color: '#fff', fontSize: 14, fontWeight: '500' },
   star: {
-    width: 44,
-    minHeight: 44,
+    width: 34,
+    height: 34,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.btn,

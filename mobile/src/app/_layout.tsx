@@ -7,6 +7,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { DirectoryProvider } from '@/lib/directory';
 import { FavoritesProvider } from '@/lib/favorites';
+import { ModelProvider } from '@/lib/model';
 import { colors } from '@/lib/theme';
 import { UnitsProvider } from '@/lib/units';
 
@@ -39,17 +40,28 @@ export default function RootLayout() {
         <UnitsProvider>
           <AuthProvider>
             <HideSplashWhenReady />
-            <FavoritesProvider>
-              <DirectoryProvider>
-                <StatusBar style="light" />
-                <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
-                  <Stack.Screen name="(tabs)" />
-                  {/* A station's full forecast: the page the web map opens
-                      in its modal, in a native sheet. */}
-                  <Stack.Screen name="forecast" options={{ presentation: 'modal' }} />
-                </Stack>
-              </DirectoryProvider>
-            </FavoritesProvider>
+            <ModelProvider>
+              <FavoritesProvider>
+                <DirectoryProvider>
+                  <StatusBar style="light" />
+                  <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
+                    <Stack.Screen name="(tabs)" />
+                    {/* A station's full forecast: the web's page, pushed
+                      as a screen of its own under a native back arrow. */}
+                    <Stack.Screen
+                      name="forecast"
+                      options={{
+                        headerShown: true,
+                        title: '',
+                        headerStyle: { backgroundColor: colors.bg },
+                        headerShadowVisible: false,
+                        headerTintColor: colors.text,
+                      }}
+                    />
+                  </Stack>
+                </DirectoryProvider>
+              </FavoritesProvider>
+            </ModelProvider>
           </AuthProvider>
         </UnitsProvider>
       </ThemeProvider>

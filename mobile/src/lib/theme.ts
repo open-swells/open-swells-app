@@ -1,5 +1,3 @@
-import { Platform } from 'react-native';
-
 // The web design system's tokens (app/web/static/theme.css), so native
 // screens and the forecast pages they embed read as one app.
 export const colors = {
@@ -37,8 +35,10 @@ export const colors = {
   accentSoft: '#bfdbfe',
 
   wind: '#94a3b8',
+  swell: '#3b82f6',
   swell2: '#e2b86b',
   windSea: '#b98ad6',
+  tide: '#2ec2c2',
 
   kindBuoy: '#60a5fa',
   kindBeach: '#f4a967',
@@ -75,10 +75,20 @@ export const floatShadow = {
   elevation: 8,
 } as const;
 
-export const fonts = {
-  // System fonts stand in for Inter / JetBrains Mono.
-  mono: Platform.select({ ios: 'Menlo', android: 'monospace', default: 'monospace' }),
-};
+// The brand faces: Inter for the interface, JetBrains Mono for data. Set
+// `fontFamily: fonts.mono` for data; <Text> (components/Text.tsx) picks the
+// file for the weight. Names match the files in assets/fonts, which is what
+// both platforms know them by (see expo-font in app.config.ts).
+export const fonts = { sans: 'Inter-Regular', mono: 'JetBrainsMono-Regular' } as const;
+
+export function fontFace(mono: boolean, weight?: string | number | null): string {
+  const w = weight === 'bold' ? 700 : Number(weight) || 400;
+  if (mono) return w >= 500 ? 'JetBrainsMono-Medium' : fonts.mono;
+  return w >= 600 ? 'Inter-SemiBold' : w >= 500 ? 'Inter-Medium' : fonts.sans;
+}
+
+// Holds content to a readable width on tablets; phones never reach it.
+export const column = { width: '100%', maxWidth: 640, alignSelf: 'center' } as const;
 
 // Map marker colors, as on the web map.
 export const mapColors = {

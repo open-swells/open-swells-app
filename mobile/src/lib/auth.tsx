@@ -2,6 +2,7 @@ import { GoogleSignin, isErrorWithCode, statusCodes } from '@react-native-google
 import * as SecureStore from 'expo-secure-store';
 import { createContext, use, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Platform } from 'react-native';
+import Constants from 'expo-constants';
 
 import { API_URL, FIREBASE_API_KEY, GOOGLE_IOS_CLIENT_ID, GOOGLE_WEB_CLIENT_ID } from './config';
 
@@ -23,7 +24,8 @@ const SESSION_KEY = 'openswells.session';
 const IDENTITY_TOOLKIT = 'https://identitytoolkit.googleapis.com/v1';
 const SECURE_TOKEN = 'https://securetoken.googleapis.com/v1';
 
-export const signInConfigured = Boolean(GOOGLE_WEB_CLIENT_ID) && (Platform.OS !== 'ios' || Boolean(GOOGLE_IOS_CLIENT_ID));
+export const signInConfigured =
+  Boolean(GOOGLE_WEB_CLIENT_ID) && (Platform.OS !== 'ios' || Boolean(GOOGLE_IOS_CLIENT_ID));
 
 // Without client IDs, configure() rejects on iOS (no GoogleService-Info.plist
 // to fall back on), so skip it; signIn() explains what's missing instead.
@@ -36,10 +38,18 @@ if (signInConfigured) {
 }
 
 async function firebaseRequest<T>(url: string, init: RequestInit): Promise<T> {
-  const response = await fetch(url, init);
+  const headers = new Headers(init.headers);
+  // What an API key restricted to our iOS app is checked against. Google's
+  // own SDKs send it; plain REST calls have to add it.
+  const bundleId = Constants.expoConfig?.ios?.bundleIdentifier;
+  if (Platform.OS === 'ios' && bundleId) headers.set('X-Ios-Bundle-Identifier', bundleId);
+  const response = await fetch(url, { ...init, headers });
   const body = await response.json().catch(() => ({}));
   if (!response.ok) {
-    const message: string = body?.error?.message || `HTTP ${response.status}`;
+    let message: string = body?.error?.message || `HTTP ${response.status}`;
+    if (response.status === 403) {
+      message = `This app's Firebase API key was refused (${message}) Set EXPO_PUBLIC_FIREBASE_API_KEY to a key that allows this app; see mobile/README.md.`;
+    }
     throw new FirebaseAuthError(response.status, message);
   }
   return body as T;
@@ -218,9 +228,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return response;
   }
 
-  return (
-    <AuthContext value={{ user, ready, signingIn, signIn, signOut, authFetch }}>{children}</AuthContext>
-  );
+  return <AuthContext value={{ user, ready, signingIn, signIn, signOut, authFetch }}>{children}</AuthContext>;
 }
 
 export function useAuth(): AuthContextValue {

@@ -8,6 +8,12 @@ export function cardinal(degrees: number | null | undefined): string {
   return CARDINALS[Math.round((((degrees % 360) + 360) % 360) / 22.5) % 16];
 }
 
+/** "WNW 291°": a bearing as the forecast pages write it. */
+export function bearing(degrees: number | null | undefined): string {
+  const point = cardinal(degrees);
+  return point && `${point} ${Math.round(degrees as number)}°`;
+}
+
 /** The viewer's IANA time zone, for server-side day bucketing. */
 export function viewerTimeZone(): string {
   try {

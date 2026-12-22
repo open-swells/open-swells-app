@@ -1,7 +1,9 @@
-import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from 'react-native';
 
 import { useAuth } from '@/lib/auth';
 import { colors, radius } from '@/lib/theme';
+
+import { Text } from './Text';
 
 /** Google's "G" in its four colors, drawn with views (no image asset). */
 function GoogleMark() {
@@ -44,6 +46,13 @@ const styles = StyleSheet.create({
     borderRadius: radius.control,
   },
   text: { color: colors.btnText, fontSize: 14, fontWeight: '500' },
-  mark: { width: 20, height: 20, borderRadius: 10, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
+  mark: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: '#fff',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   markText: { color: '#4285F4', fontWeight: '700', fontSize: 13, marginTop: -1 },
 });

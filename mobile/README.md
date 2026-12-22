@@ -6,12 +6,13 @@ Google account, in three bottom tabs, talking to the Go server in
 
 | Tab | What it shows |
 | --- | --- |
-| **Map** | The web map's swell heatmap and NWPS nearshore frames with the 16-day timeline (scrub or play), ~6k surf spots (clustered), NDBC buoys and NWS beach forecasts. Tap a place for its current report; open its full forecast in a sheet. Search spots and buoys from the top bar. |
-| **Favorites** | Saved beaches and buoys in your custom order with the current report, 16-day outlook and day cards: the website's favorites page. Pull to refresh, add from search, remove with the star. |
-| **Account** | Sign in with Google (the only sign-in), units (ft/m), links. Favorites are the same account as openswells.com. |
+| **Map** | The web map's swell heatmap and NWPS nearshore frames with the 16-day timeline (scrub or play), ~6k surf spots (clustered), NDBC buoys and NWS beach forecasts. Tap a place for its current report; open its full forecast page. Search spots and buoys from the top bar, switch forecast model (NOAA GFS-Wave or OpenSwells SFNO), or jump to where you are. |
+| **Favorites** | Saved beaches and buoys in your custom order with the current report, 16-day outlook and day cards: the website's favorites page. Filter by kind, sort, pull to refresh, drag into order. Search finds any spot or buoy, favorites first, to open or star. Works signed out: the list then lives on the device. |
+| **Account** | Sign in with Google (the only sign-in), units (ft/m), forecast model, links. Favorites are the same account as openswells.com. |
 
-The app opens on the map. Layers shows the swell scale and controls for
-surf spots, buoys and beach zones. Step through forecast times with the
+The app opens on the map where you left it, or near you by time zone the
+first time. Layers shows the swell scale, controls for surf spots, buoys and
+beach zones, and a link to share the view. Step through forecast times with the
 arrows, drag the timeline or tap Now to return to current conditions.
 Search also lists saved locations before you type.
 
@@ -42,6 +43,9 @@ test runner.
   app sets `window.OpenSwellsApp` before the page loads; the page then shows
   its close button, leaves the favorite button to the app, plays live cams
   inline, and opens the native Share sheet (`src/app/forecast.tsx`).
+- **Forecast model**: the choice is kept on the device (`src/lib/model.tsx`)
+  and sent as `?model=` to reports, favorites and spot pages. Map frames come
+  from the model's own `staticPrefix`, as `/api/models` lists it.
 - **Sign-in**: the native Google SDK returns a Google ID token, which
   Firebase's Identity Toolkit REST API exchanges for a Firebase session in
   the website's project (`open-swells-89714`). The server's existing
@@ -148,9 +152,9 @@ Both public client IDs are in `google-ios.json`. No OAuth secret or Firebase
 service account belongs in the app. The app uses the website’s favorites
 API and falls back to individual reports if the summary route returns 404.
 
-The map, search, and full forecast sheets work signed out. Builds without
-Google client IDs store favorites on the device. This list stays separate
-from account favorites and is not uploaded when sign-in is configured.
+The map, search, favorites and full forecast pages work signed out.
+Favorites saved signed out stay on the device; signing in adds them to the
+account, as on the website (`src/lib/deviceFavorites.ts`).
 For Android, custom bundle IDs, or your own server, check these settings:
 
 1. **Server**: run it with Firebase credentials (`/etc/open-swells/firebase.json`
@@ -163,7 +167,14 @@ For Android, custom bundle IDs, or your own server, check these settings:
      the signing key (`keytool -list -v -keystore android/app/debug.keystore ...`).
    - **iOS client**: type iOS, bundle ID matching your `IOS_BUNDLE_IDENTIFIER`
      (default `com.openswells.app`).
-3. Fill in `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` and
+3. **Firebase API key**: the website's key only accepts calls from the
+   website, so sign-in fails with "Permission denied on the service" until
+   the app has its own. On the same Credentials page: Create credentials →
+   API key; under Application restrictions choose iOS apps and add
+   `com.openswells.app`; under API restrictions allow Identity Toolkit API and
+   Token Service API. Set it as `EXPO_PUBLIC_FIREBASE_API_KEY` in
+   `mobile/.env.local` and restart the dev server.
+4. Fill in `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` and
    `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID` in `mobile/.env.local` and rebuild
    (`bun run ios:device` or `bun run android`).
 
@@ -204,6 +215,16 @@ personal `EXPO_TOKEN` repository secret.
 
 ---
 
+### Logo and fonts
+
+The icon, splash screen and in-app logos are drawn from [`../brand`](../brand)
+by `sh scripts/brand-assets.sh` (needs `rsvg-convert`). Text is Inter and data
+is JetBrains Mono, from `assets/fonts` (the server's Latin subsets). Use
+`Text` from `src/components/Text.tsx`, not React Native's, so text gets them.
+Icons and fonts are built into the app: rebuild after changing them.
+
+---
+
 ### Checks
 
 ```sh
@@ -217,14 +238,15 @@ Pull requests touching `mobile/` automatically run `.github/workflows/mobile-che
 
 ```
 src/app/                 routes (Expo Router)
-  _layout.tsx            providers + root stack (tabs, forecast sheet)
+  _layout.tsx            providers + root stack (tabs, forecast page)
   (tabs)/_layout.tsx     native bottom tabs
   (tabs)/index.tsx       Map
   (tabs)/favorites.tsx   Favorites
   (tabs)/account.tsx     Account
-  forecast.tsx           forecast page in a WebView (modal)
+  forecast.tsx           forecast page in a WebView, under a native back arrow
 src/components/          map, timeline, cards, search, legend
 src/lib/                 API client, auth, favorites, units, map style, frame cache
 scripts/mobile.mjs       setup, personal signing guard, iPhone & EAS helpers
+scripts/brand-assets.sh  redraws the icon, splash and logos from ../brand
 test/                    bun tests
 ```
