@@ -717,8 +717,17 @@ export function createMapEngine(opts) {
   }
   let swellRenderMode = storedChoice(SHADING_KEY) === 'contours' ? 'contours' : 'heatmap';
 
+  // SFNO has no height bands, so it is always drawn smooth. The
+  // stored choice is kept for when the viewer switches back.
+  function hasBands() {
+      return activeModel.id !== 'sfno';
+  }
+  function shadingMode() {
+      return hasBands() ? swellRenderMode : 'heatmap';
+  }
+
   function wantsHeatmap() {
-      return swellRenderMode === 'heatmap' && heatmapReady;
+      return shadingMode() === 'heatmap' && heatmapReady;
   }
 
   // A global frame's bounds are its first and last columns'
@@ -1331,11 +1340,18 @@ export function createMapEngine(opts) {
   const shadingButtons = document.querySelectorAll('[data-shading]');
   function syncShadingButtons() {
       renderLegend();
-      shadingButtons.forEach(btn => btn.setAttribute('aria-checked', String(btn.dataset.shading === swellRenderMode)));
+      shadingButtons.forEach(btn => {
+          btn.setAttribute('aria-checked', String(btn.dataset.shading === shadingMode()));
+          if (btn.dataset.shading !== 'contours') return;
+          btn.disabled = !hasBands();
+          btn.title = hasBands()
+              ? 'Stepped height bands, one per legend color'
+              : 'Height bands are not available for OpenSwells SFNO';
+      });
   }
   syncShadingButtons();
   shadingButtons.forEach(btn => btn.addEventListener('click', () => {
-      if (btn.dataset.shading === swellRenderMode) return;
+      if (btn.dataset.shading === shadingMode()) return;
       swellRenderMode = btn.dataset.shading;
       storeChoice(SHADING_KEY, swellRenderMode);
       syncShadingButtons();
@@ -1514,6 +1530,7 @@ export function createMapEngine(opts) {
       const prevHour = forecastHours[currentIndex] || 0;
       activeModel = next;
       viewTouched = true;
+      syncShadingButtons();
 
       const url = new URL(window.location.href);
       if (next.id !== 'noaa') url.searchParams.set('model', next.id);
