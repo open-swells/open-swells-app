@@ -1,0 +1,327 @@
+{
+  "split": "test",
+  "n_inits": 89,
+  "step_hours": 6,
+  "by_lead_hours": {
+    "6": {
+      "hs_rmse_m": 0.0739,
+      "tp_rmse_s": 0.6223,
+      "dp_mae_deg": 2.53,
+      "coastal_hs_rmse_m": 0.0881,
+      "coastal_tp_rmse_s": 0.7442,
+      "coastal_dp_mae_deg": 4.92
+    },
+    "12": {
+      "hs_rmse_m": 0.0873,
+      "tp_rmse_s": 0.7842,
+      "dp_mae_deg": 3.67,
+      "coastal_hs_rmse_m": 0.1005,
+      "coastal_tp_rmse_s": 0.8859,
+      "coastal_dp_mae_deg": 6.49
+    },
+    "18": {
+      "hs_rmse_m": 0.0994,
+      "tp_rmse_s": 0.8953,
+      "dp_mae_deg": 4.52,
+      "coastal_hs_rmse_m": 0.11,
+      "coastal_tp_rmse_s": 0.9779,
+      "coastal_dp_mae_deg": 7.53
+    },
+    "24": {
+      "hs_rmse_m": 0.1088,
+      "tp_rmse_s": 0.9735,
+      "dp_mae_deg": 5.17,
+      "coastal_hs_rmse_m": 0.1173,
+      "coastal_tp_rmse_s": 1.048,
+      "coastal_dp_mae_deg": 8.18
+    },
+    "30": {
+      "hs_rmse_m": 0.1178,
+      "tp_rmse_s": 1.0358,
+      "dp_mae_deg": 5.72,
+      "coastal_hs_rmse_m": 0.1296,
+      "coastal_tp_rmse_s": 1.105,
+      "coastal_dp_mae_deg": 8.74
+    },
+    "36": {
+      "hs_rmse_m": 0.1241,
+      "tp_rmse_s": 1.0879,
+      "dp_mae_deg": 6.15,
+      "coastal_hs_rmse_m": 0.1336,
+      "coastal_tp_rmse_s": 1.1504,
+      "coastal_dp_mae_deg": 9.15
+    },
+    "42": {
+      "hs_rmse_m": 0.1305,
+      "tp_rmse_s": 1.1384,
+      "dp_mae_deg": 6.54,
+      "coastal_hs_rmse_m": 0.1377,
+      "coastal_tp_rmse_s": 1.1857,
+      "coastal_dp_mae_deg": 9.62
+    },
+    "48": {
+      "hs_rmse_m": 0.1361,
+      "tp_rmse_s": 1.1847,
+      "dp_mae_deg": 6.89,
+      "coastal_hs_rmse_m": 0.1413,
+      "coastal_tp_rmse_s": 1.2182,
+      "coastal_dp_mae_deg": 10.0
+    },
+    "54": {
+      "hs_rmse_m": 0.1422,
+      "tp_rmse_s": 1.232,
+      "dp_mae_deg": 7.25,
+      "coastal_hs_rmse_m": 0.1491,
+      "coastal_tp_rmse_s": 1.2681,
+      "coastal_dp_mae_deg": 10.33
+    },
+    "60": {
+      "hs_rmse_m": 0.1476,
+      "tp_rmse_s": 1.2796,
+      "dp_mae_deg": 7.59,
+      "coastal_hs_rmse_m": 0.1514,
+      "coastal_tp_rmse_s": 1.2976,
+      "coastal_dp_mae_deg": 10.61
+    },
+    "66": {
+      "hs_rmse_m": 0.153,
+      "tp_rmse_s": 1.3271,
+      "dp_mae_deg": 7.94,
+      "coastal_hs_rmse_m": 0.1546,
+      "coastal_tp_rmse_s": 1.3305,
+      "coastal_dp_mae_deg": 11.05
+    },
+    "72": {
+      "hs_rmse_m": 0.1587,
+      "tp_rmse_s": 1.3737,
+      "dp_mae_deg": 8.27,
+      "coastal_hs_rmse_m": 0.1588,
+      "coastal_tp_rmse_s": 1.3646,
+      "coastal_dp_mae_deg": 11.36
+    },
+    "78": {
+      "hs_rmse_m": 0.1646,
+      "tp_rmse_s": 1.4248,
+      "dp_mae_deg": 8.61,
+      "coastal_hs_rmse_m": 0.1657,
+      "coastal_tp_rmse_s": 1.3975,
+      "coastal_dp_mae_deg": 11.65
+    },
+    "84": {
+      "hs_rmse_m": 0.1709,
+      "tp_rmse_s": 1.4734,
+      "dp_mae_deg": 8.94,
+      "coastal_hs_rmse_m": 0.1701,
+      "coastal_tp_rmse_s": 1.43,
+      "coastal_dp_mae_deg": 11.9
+    },
+    "90": {
+      "hs_rmse_m": 0.1768,
+      "tp_rmse_s": 1.522,
+      "dp_mae_deg": 9.28,
+      "coastal_hs_rmse_m": 0.1744,
+      "coastal_tp_rmse_s": 1.4766,
+      "coastal_dp_mae_deg": 12.33
+    },
+    "96": {
+      "hs_rmse_m": 0.183,
+      "tp_rmse_s": 1.5598,
+      "dp_mae_deg": 9.55,
+      "coastal_hs_rmse_m": 0.1788,
+      "coastal_tp_rmse_s": 1.5058,
+      "coastal_dp_mae_deg": 12.66
+    },
+    "102": {
+      "hs_rmse_m": 0.1906,
+      "tp_rmse_s": 1.6066,
+      "dp_mae_deg": 9.84,
+      "coastal_hs_rmse_m": 0.1853,
+      "coastal_tp_rmse_s": 1.5486,
+      "coastal_dp_mae_deg": 12.98
+    },
+    "108": {
+      "hs_rmse_m": 0.1978,
+      "tp_rmse_s": 1.6517,
+      "dp_mae_deg": 10.14,
+      "coastal_hs_rmse_m": 0.1901,
+      "coastal_tp_rmse_s": 1.5858,
+      "coastal_dp_mae_deg": 13.26
+    },
+    "114": {
+      "hs_rmse_m": 0.2047,
+      "tp_rmse_s": 1.6978,
+      "dp_mae_deg": 10.47,
+      "coastal_hs_rmse_m": 0.1936,
+      "coastal_tp_rmse_s": 1.6321,
+      "coastal_dp_mae_deg": 13.71
+    },
+    "120": {
+      "hs_rmse_m": 0.2122,
+      "tp_rmse_s": 1.7423,
+      "dp_mae_deg": 10.78,
+      "coastal_hs_rmse_m": 0.199,
+      "coastal_tp_rmse_s": 1.6756,
+      "coastal_dp_mae_deg": 14.07
+    },
+    "126": {
+      "hs_rmse_m": 0.2197,
+      "tp_rmse_s": 1.7897,
+      "dp_mae_deg": 11.09,
+      "coastal_hs_rmse_m": 0.2049,
+      "coastal_tp_rmse_s": 1.7279,
+      "coastal_dp_mae_deg": 14.46
+    },
+    "132": {
+      "hs_rmse_m": 0.2283,
+      "tp_rmse_s": 1.8388,
+      "dp_mae_deg": 11.4,
+      "coastal_hs_rmse_m": 0.21,
+      "coastal_tp_rmse_s": 1.7759,
+      "coastal_dp_mae_deg": 14.82
+    },
+    "138": {
+      "hs_rmse_m": 0.2351,
+      "tp_rmse_s": 1.8843,
+      "dp_mae_deg": 11.72,
+      "coastal_hs_rmse_m": 0.2136,
+      "coastal_tp_rmse_s": 1.8162,
+      "coastal_dp_mae_deg": 15.32
+    },
+    "144": {
+      "hs_rmse_m": 0.2431,
+      "tp_rmse_s": 1.9259,
+      "dp_mae_deg": 12.01,
+      "coastal_hs_rmse_m": 0.2192,
+      "coastal_tp_rmse_s": 1.8411,
+      "coastal_dp_mae_deg": 15.72
+    },
+    "150": {
+      "hs_rmse_m": 0.2502,
+      "tp_rmse_s": 1.9706,
+      "dp_mae_deg": 12.27,
+      "coastal_hs_rmse_m": 0.2241,
+      "coastal_tp_rmse_s": 1.8933,
+      "coastal_dp_mae_deg": 16.09
+    },
+    "156": {
+      "hs_rmse_m": 0.2571,
+      "tp_rmse_s": 2.0151,
+      "dp_mae_deg": 12.55,
+      "coastal_hs_rmse_m": 0.2274,
+      "coastal_tp_rmse_s": 1.9282,
+      "coastal_dp_mae_deg": 16.35
+    },
+    "162": {
+      "hs_rmse_m": 0.2636,
+      "tp_rmse_s": 2.0614,
+      "dp_mae_deg": 12.86,
+      "coastal_hs_rmse_m": 0.2306,
+      "coastal_tp_rmse_s": 1.9619,
+      "coastal_dp_mae_deg": 16.88
+    },
+    "168": {
+      "hs_rmse_m": 0.2709,
+      "tp_rmse_s": 2.1036,
+      "dp_mae_deg": 13.15,
+      "coastal_hs_rmse_m": 0.235,
+      "coastal_tp_rmse_s": 1.9922,
+      "coastal_dp_mae_deg": 17.26
+    },
+    "174": {
+      "hs_rmse_m": 0.2773,
+      "tp_rmse_s": 2.1479,
+      "dp_mae_deg": 13.42,
+      "coastal_hs_rmse_m": 0.239,
+      "coastal_tp_rmse_s": 2.0166,
+      "coastal_dp_mae_deg": 17.58
+    },
+    "180": {
+      "hs_rmse_m": 0.2839,
+      "tp_rmse_s": 2.1882,
+      "dp_mae_deg": 13.68,
+      "coastal_hs_rmse_m": 0.2441,
+      "coastal_tp_rmse_s": 2.046,
+      "coastal_dp_mae_deg": 17.76
+    },
+    "186": {
+      "hs_rmse_m": 0.29,
+      "tp_rmse_s": 2.2258,
+      "dp_mae_deg": 13.95,
+      "coastal_hs_rmse_m": 0.2477,
+      "coastal_tp_rmse_s": 2.083,
+      "coastal_dp_mae_deg": 18.16
+    },
+    "192": {
+      "hs_rmse_m": 0.2958,
+      "tp_rmse_s": 2.2497,
+      "dp_mae_deg": 14.16,
+      "coastal_hs_rmse_m": 0.2522,
+      "coastal_tp_rmse_s": 2.0981,
+      "coastal_dp_mae_deg": 18.44
+    },
+    "198": {
+      "hs_rmse_m": 0.3023,
+      "tp_rmse_s": 2.2789,
+      "dp_mae_deg": 14.36,
+      "coastal_hs_rmse_m": 0.2557,
+      "coastal_tp_rmse_s": 2.1277,
+      "coastal_dp_mae_deg": 18.73
+    },
+    "204": {
+      "hs_rmse_m": 0.3076,
+      "tp_rmse_s": 2.3033,
+      "dp_mae_deg": 14.57,
+      "coastal_hs_rmse_m": 0.2594,
+      "coastal_tp_rmse_s": 2.1496,
+      "coastal_dp_mae_deg": 18.88
+    },
+    "210": {
+      "hs_rmse_m": 0.3122,
+      "tp_rmse_s": 2.3276,
+      "dp_mae_deg": 14.8,
+      "coastal_hs_rmse_m": 0.2605,
+      "coastal_tp_rmse_s": 2.1762,
+      "coastal_dp_mae_deg": 19.2
+    },
+    "216": {
+      "hs_rmse_m": 0.3173,
+      "tp_rmse_s": 2.3478,
+      "dp_mae_deg": 14.99,
+      "coastal_hs_rmse_m": 0.2636,
+      "coastal_tp_rmse_s": 2.1913,
+      "coastal_dp_mae_deg": 19.39
+    },
+    "222": {
+      "hs_rmse_m": 0.3221,
+      "tp_rmse_s": 2.3708,
+      "dp_mae_deg": 15.18,
+      "coastal_hs_rmse_m": 0.2655,
+      "coastal_tp_rmse_s": 2.2175,
+      "coastal_dp_mae_deg": 19.63
+    },
+    "228": {
+      "hs_rmse_m": 0.3275,
+      "tp_rmse_s": 2.3918,
+      "dp_mae_deg": 15.37,
+      "coastal_hs_rmse_m": 0.2682,
+      "coastal_tp_rmse_s": 2.2401,
+      "coastal_dp_mae_deg": 19.79
+    },
+    "234": {
+      "hs_rmse_m": 0.3309,
+      "tp_rmse_s": 2.4078,
+      "dp_mae_deg": 15.58,
+      "coastal_hs_rmse_m": 0.2691,
+      "coastal_tp_rmse_s": 2.2606,
+      "coastal_dp_mae_deg": 20.16
+    },
+    "240": {
+      "hs_rmse_m": 0.3355,
+      "tp_rmse_s": 2.4217,
+      "dp_mae_deg": 15.75,
+      "coastal_hs_rmse_m": 0.2729,
+      "coastal_tp_rmse_s": 2.2603,
+      "coastal_dp_mae_deg": 20.38
+    }
+  }
+}

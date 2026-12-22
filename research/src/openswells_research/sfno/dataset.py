@@ -111,6 +111,8 @@ def pack_era5_split(
     save_sufficient_stats: bool = False,
     dtype: str = "float16",
     include_partitions: bool = False,
+    coastal_km: float | None = None,
+    directional_sheltering: bool = False,
 ) -> Path:
     """Pack monthly ERA5 zarrs into fast memmap-friendly .npy files for a split.
 
@@ -131,7 +133,11 @@ def pack_era5_split(
     if not static_path.exists():
         raise FileNotFoundError(f"Expected {static_path}; run fetch-era5 first.")
     static_ds = xr.open_zarr(static_path)
-    static_arr, ocean_mask, coastal_mask = encode_static(static_ds)
+    static_arr, ocean_mask, coastal_mask = encode_static(
+        static_ds,
+        coastal_km=coastal_km,
+        directional_sheltering=directional_sheltering,
+    )
     lat = static_ds["latitude"].values.astype(np.float32)
     lon = static_ds["longitude"].values.astype(np.float32)
 
@@ -210,13 +216,16 @@ def pack_era5_split(
             },
         )
 
+        # Scale time chunk size inversely with grid area so smooth_land_fill stays
+        # <500 MB RAM even on 0.5 deg (360x720) and 0.25 deg (720x1440) grids.
+        grid_scale = max(1, (h * w_dim) // (180 * 360))
+        chunk_steps = max(1, 16 // grid_scale)
+
         for m_idx, path in enumerate(month_paths):
             with xr.open_zarr(path) as ds:
                 n_t = ds.sizes["time"]
-                # Process 16 steps at a time so smooth_land_fill stays <500 MB RAM
-                # even for 20-channel multi-swell grids.
-                for t0 in range(0, n_t, 16):
-                    sub = ds.isel(time=slice(t0, t0 + 16)).load()
+                for t0 in range(0, n_t, chunk_steps):
+                    sub = ds.isel(time=slice(t0, t0 + chunk_steps)).load()
                     w_arr = encode_wave_state(
                         sub,
                         ocean_mask,
@@ -314,6 +323,10 @@ def pack_era5_split(
     meta["step_hours"] = round(step_ns / (3600 * 10**9))
     meta["ocean_cells"] = int(ocean_mask.sum())
     meta["coastal_cells"] = int(coastal_mask.sum())
+    meta["static_chans"] = int(static_arr.shape[0])
+    meta["directional_sheltering"] = bool(directional_sheltering)
+    if coastal_km is not None:
+        meta["coastal_km"] = float(coastal_km)
     meta["wave_chans"] = n_wave_chans
     meta["include_partitions"] = include_partitions
     meta["splits"][split_name] = {

@@ -10,8 +10,10 @@ import xarray as xr
 from openswells_research import eval as eval_mod
 from openswells_research.sfno.dataset import pack_era5_split
 from openswells_research.sfno.features import (
+    STATIC_CHANNELS_V3,
     NormStats,
     compute_coastal_features,
+    compute_directional_sheltering,
     decode_wave_state,
     encode_forcing,
     encode_static,
@@ -327,6 +329,116 @@ def test_multiswell_20ch_pack_train_and_eval(tmp_path):
         init_noise_std=0.05,
         wind_noise_std=0.05,
         grad_checkpoint=True,
+        num_workers=0,
+        device="cpu",
+    )
+    metrics = train(cfg)
+    assert np.isfinite(metrics["train_loss"])
+    assert (ckpt_dir / "best.pt").exists()
+
+    report = eval_mod.evaluate_sfno_rollout(
+        checkpoint_path=ckpt_dir / "best.pt",
+        packed_dir=packed_dir,
+        split_name="val",
+        max_lead_hours=24,
+        stride=2,
+        device="cpu",
+    )
+    assert np.isfinite(report["by_lead_hours"]["24"]["coastal_hs_rmse_m"])
+
+
+def test_v3_directional_sheltering_and_static_features(tmp_path):
+    # Land strip on columns 0..3 -> column 4 is open to the East (idx 2) and blocked to the West (idx 6).
+    ocean = np.ones((12, 24), dtype=bool)
+    ocean[:, :4] = False
+    shelter = compute_directional_sheltering(ocean, radius_cells=3)
+    assert shelter.shape == (8, 12, 24)
+    assert shelter[2, 6, 4] == pytest.approx(1.0)  # East is open ocean
+    assert shelter[6, 6, 4] == pytest.approx(0.0)  # West is blocked by land strip
+    # Column 23 wraps across 0/360 to land on columns 0..2 -> blocked to the East (idx 2), open West (idx 6).
+    assert shelter[2, 6, 23] == pytest.approx(0.0)
+    assert shelter[6, 6, 23] == pytest.approx(1.0)
+
+    era5_dir = _synthetic_era5(tmp_path)
+    static_ds = xr.open_zarr(era5_dir / "static.zarr")
+    static_v3, ocean_mask, coastal_mask = encode_static(
+        static_ds, coastal_km=1500.0, directional_sheltering=True
+    )
+    assert static_v3.shape == (len(STATIC_CHANNELS_V3), 16, 32)
+    assert static_v3.shape[0] == 17
+    assert np.isfinite(static_v3).all()
+    assert 0 < coastal_mask.sum() <= ocean_mask.sum()
+
+    packed_dir = tmp_path / "packed_v3"
+    pack_era5_split(
+        era5_dir,
+        packed_dir,
+        "2024-01",
+        "2024-01",
+        "train",
+        fit_stats=True,
+        include_partitions=True,
+        coastal_km=1500.0,
+        directional_sheltering=True,
+    )
+    import json
+
+    meta = json.loads((packed_dir / "meta.json").read_text())
+    assert meta["static_chans"] == 17
+    assert meta["directional_sheltering"] is True
+    assert meta["coastal_km"] == 1500.0
+
+
+def test_sfno_v3_coastal_head_grad_accum_and_augmentations(tmp_path):
+    pytest.importorskip("torch")
+    pytest.importorskip("torch_harmonics")
+    from openswells_research.sfno.train import TrainConfig, train
+
+    era5_dir = _synthetic_era5(tmp_path)
+    packed_dir = tmp_path / "packed_v3_train"
+    pack_era5_split(
+        era5_dir,
+        packed_dir,
+        "2024-01",
+        "2024-01",
+        "train",
+        fit_stats=True,
+        include_partitions=True,
+        coastal_km=1500.0,
+        directional_sheltering=True,
+    )
+    pack_era5_split(
+        era5_dir,
+        packed_dir,
+        "2024-02",
+        "2024-02",
+        "val",
+        fit_stats=False,
+        include_partitions=True,
+        coastal_km=1500.0,
+        directional_sheltering=True,
+    )
+
+    ckpt_dir = tmp_path / "ckpt_v3"
+    cfg = TrainConfig(
+        packed_dir=str(packed_dir),
+        checkpoint_dir=str(ckpt_dir),
+        embed_dim=16,
+        num_layers=2,
+        lmax=8,
+        coastal_head_v3=True,
+        rollout_steps=2,
+        val_rollout_steps=2,
+        epochs=1,
+        batch_size=2,
+        grad_accum=2,
+        hs_l1_weight=0.1,
+        init_noise_std=0.05,
+        wind_noise_std=0.05,
+        wind_noise_growth=0.15,
+        calm_dropout_prob=0.5,
+        grad_checkpoint=True,
+        block_checkpoint=True,
         num_workers=0,
         device="cpu",
     )

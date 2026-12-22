@@ -35,11 +35,13 @@ class TrainConfig:
     embed_dim: int = 128
     num_layers: int = 6
     lmax: int | None = None
+    coastal_head_v3: bool = False
     rollout_steps: int = 1
     train_stride: int = 1
     val_rollout_steps: int = 4
     epochs: int = 20
     batch_size: int = 8
+    grad_accum: int = 1
     lr: float = 5e-4
     min_lr: float = 1e-5
     weight_decay: float = 1e-4
@@ -47,9 +49,13 @@ class TrainConfig:
     grad_clip: float = 1.0
     coastal_weight: float = 2.5
     partition_loss_weight: float = 0.5
+    hs_l1_weight: float = 0.0
     init_noise_std: float = 0.05
     wind_noise_std: float = 0.05
+    wind_noise_growth: float = 0.0
+    calm_dropout_prob: float = 0.0
     grad_checkpoint: bool = False
+    block_checkpoint: bool = False
     num_workers: int = 2
     seed: int = 42
     init_from: str | None = None
@@ -98,6 +104,8 @@ def evaluate_split(
     coastal_weight: float,
     device: torch.device,
     amp_dtype: torch.dtype | None,
+    partition_loss_weight: float = 0.5,
+    hs_l1_weight: float = 0.0,
 ) -> dict[str, float]:
     """Compute ocean-masked normalized loss plus global & coastal Hs RMSE (m)."""
     model.eval()
@@ -138,6 +146,8 @@ def evaluate_split(
                 channel_scale=model.delta_std,
                 coastal_mask=coastal_mask,
                 coastal_weight=coastal_weight,
+                partition_loss_weight=partition_loss_weight,
+                hs_l1_weight=hs_l1_weight,
             )
 
         total_loss += float(loss.item())
@@ -198,6 +208,30 @@ def load_model_from_checkpoint(
     return model.to(device)
 
 
+def _apply_calm_gfs_dropout(state: torch.Tensor, prob: float) -> torch.Tensor:
+    """Simulate GFS-Wave f000 calm-sea NaN->0 masking on weak wind-sea & partitions.
+
+    In ERA5, hw/pw and secondary swell partitions h2/h3 are small nonzero values
+    almost everywhere, whereas GFS-Wave leaves calm cells NaN (encoded as 0 at
+    operational inference). Randomly zeroing weak cells in the initial state
+    reduces the +0.2-0.3m positive bias seen in <1m nearshore seas.
+    """
+    if prob <= 0.0 or torch.rand((), device=state.device).item() >= prob:
+        return state
+    out = state.clone()
+    # Zero weak wind-sea cells (hw < 0.30 m): channels 4..7 = (hw, pw, dw_sin, dw_cos).
+    weak_ws = out[:, 4:5] < 0.30
+    out[:, 4:8] = torch.where(weak_ws, torch.zeros_like(out[:, 4:8]), out[:, 4:8])
+    if out.shape[1] >= 20:
+        # Zero weak secondary & tertiary swell partitions (<0.25 m).
+        for base in (12, 16):
+            weak_p = out[:, base : base + 1] < 0.25
+            out[:, base : base + 4] = torch.where(
+                weak_p, torch.zeros_like(out[:, base : base + 4]), out[:, base : base + 4]
+            )
+    return out
+
+
 def train(cfg: TrainConfig) -> dict[str, float]:
     """Run (or resume) SFNO training and return final metrics."""
     torch.manual_seed(cfg.seed)
@@ -208,6 +242,11 @@ def train(cfg: TrainConfig) -> dict[str, float]:
     ckpt_dir.mkdir(parents=True, exist_ok=True)
 
     device = _select_device(cfg.device)
+    if device.type == "cuda":
+        # Enable TF32 on Ampere/Hopper (L4/A100/H100) for 2-4x faster fp32 SHT/einsum.
+        torch.backends.cuda.matmul.allow_tf32 = True
+        torch.backends.cudnn.allow_tf32 = True
+        torch.set_float32_matmul_precision("high")
     amp_dtype = _select_amp_dtype(device)
     use_scaler = amp_dtype == torch.float16
 
@@ -232,6 +271,7 @@ def train(cfg: TrainConfig) -> dict[str, float]:
         embed_dim=cfg.embed_dim,
         num_layers=cfg.num_layers,
         lmax=cfg.lmax,
+        coastal_head_v3=cfg.coastal_head_v3,
     )
     model = SFNOWaveNet(model_cfg, stats=stats).to(device)
     n_params = sum(p.numel() for p in model.parameters())
@@ -294,14 +334,18 @@ def train(cfg: TrainConfig) -> dict[str, float]:
     coastal_mask_t = torch.from_numpy(coastal_mask_np).to(device)
     lat_weights_t = make_lat_weights(lat_np).to(device)
 
-    total_steps = max(1, cfg.epochs * max(1, len(train_loader)))
+    grad_accum = max(1, int(cfg.grad_accum))
+    steps_per_epoch = max(1, math.ceil(len(train_loader) / grad_accum))
+    total_steps = max(1, cfg.epochs * steps_per_epoch)
     history_path = ckpt_dir / "history.jsonl"
     t0_run = time.monotonic()
 
     print(
         f"[sfno] device={device} amp={amp_dtype} grid={nlat}x{nlon} "
+        f"static={static_chans}ch head={'v3' if cfg.coastal_head_v3 else 'v2'} "
         f"params={n_params / 1e6:.2f}M train_samples={len(train_ds)} "
-        f"val_samples={len(val_ds)} rollout={cfg.rollout_steps}"
+        f"val_samples={len(val_ds)} rollout={cfg.rollout_steps} "
+        f"batch={cfg.batch_size}x{grad_accum}"
     )
 
     last_metrics: dict[str, float] = {"best_val_loss": best_val_loss}
@@ -311,29 +355,42 @@ def train(cfg: TrainConfig) -> dict[str, float]:
         running_loss = 0.0
         n_batches = 0
         n_samples = 0
+        optimizer.zero_grad(set_to_none=True)
 
-        for state_prev, state_curr, forcing_seq, target_seq in train_loader:
-            lr = _lr_for_step(global_step, total_steps, cfg.lr, cfg.min_lr, cfg.warmup_steps)
-            for pg in optimizer.param_groups:
-                pg["lr"] = lr
+        for batch_idx, (state_prev, state_curr, forcing_seq, target_seq) in enumerate(train_loader):
+            if batch_idx % grad_accum == 0:
+                lr = _lr_for_step(global_step, total_steps, cfg.lr, cfg.min_lr, cfg.warmup_steps)
+                for pg in optimizer.param_groups:
+                    pg["lr"] = lr
 
             state_prev = state_prev.to(device, non_blocking=True)
             state_curr = state_curr.to(device, non_blocking=True)
             forcing_seq = forcing_seq.to(device, non_blocking=True)
             target_seq = target_seq.to(device, non_blocking=True)
 
-            # Light init-state & wind-forcing noise makes SFNO robust to GFS-Wave
-            # f000 analysis offsets and forecast wind errors during operational rollouts.
+            # Simulate GFS-Wave f000 calm-sea NaN->0 masking on weak wind-sea/partitions.
+            if cfg.calm_dropout_prob > 0.0:
+                state_prev = _apply_calm_gfs_dropout(state_prev, cfg.calm_dropout_prob)
+                state_curr = _apply_calm_gfs_dropout(state_curr, cfg.calm_dropout_prob)
+
+            # Light init-state & lead-growing wind-forcing noise makes SFNO robust to
+            # GFS-Wave f000 analysis offsets and growing multi-day forecast wind errors.
             if cfg.init_noise_std > 0.0:
                 w_scale = model.wave_std * cfg.init_noise_std
                 state_prev = state_prev + torch.randn_like(state_prev) * w_scale
                 state_curr = state_curr + torch.randn_like(state_curr) * w_scale
             if cfg.wind_noise_std > 0.0:
                 f_scale = model.forcing_std.unsqueeze(1) * cfg.wind_noise_std
+                if cfg.wind_noise_growth > 0.0 and forcing_seq.shape[1] > 2:
+                    t_len = forcing_seq.shape[1]
+                    lead_idx = torch.arange(t_len, device=device, dtype=forcing_seq.dtype)
+                    lead_ramp = (1.0 + cfg.wind_noise_growth * (lead_idx - 1.0).clamp(min=0.0)).view(
+                        1, t_len, 1, 1, 1
+                    )
+                    f_scale = f_scale * lead_ramp
                 forcing_seq = forcing_seq + torch.randn_like(forcing_seq) * f_scale
 
             use_ckpt = cfg.grad_checkpoint or (cfg.rollout_steps >= 4 and device.type == "cuda")
-            optimizer.zero_grad(set_to_none=True)
             with torch.amp.autocast(
                 device_type=device.type,
                 dtype=amp_dtype,
@@ -346,6 +403,7 @@ def train(cfg: TrainConfig) -> dict[str, float]:
                     static_t,
                     ocean_mask=ocean_mask_t,
                     grad_checkpoint=use_ckpt,
+                    block_checkpoint=cfg.block_checkpoint,
                 )
                 loss = wave_loss(
                     preds,
@@ -356,23 +414,31 @@ def train(cfg: TrainConfig) -> dict[str, float]:
                     coastal_mask=coastal_mask_t,
                     coastal_weight=cfg.coastal_weight,
                     partition_loss_weight=cfg.partition_loss_weight,
+                    hs_l1_weight=cfg.hs_l1_weight,
                 )
+                scaled_loss = loss / float(grad_accum)
 
             if use_scaler:
-                scaler.scale(loss).backward()
-                scaler.unscale_(optimizer)
-                torch.nn.utils.clip_grad_norm_(model.parameters(), cfg.grad_clip)
-                scaler.step(optimizer)
-                scaler.update()
+                scaler.scale(scaled_loss).backward()
             else:
-                loss.backward()
-                torch.nn.utils.clip_grad_norm_(model.parameters(), cfg.grad_clip)
-                optimizer.step()
+                scaled_loss.backward()
+
+            is_step = ((batch_idx + 1) % grad_accum == 0) or ((batch_idx + 1) == len(train_loader))
+            if is_step:
+                if use_scaler:
+                    scaler.unscale_(optimizer)
+                    torch.nn.utils.clip_grad_norm_(model.parameters(), cfg.grad_clip)
+                    scaler.step(optimizer)
+                    scaler.update()
+                else:
+                    torch.nn.utils.clip_grad_norm_(model.parameters(), cfg.grad_clip)
+                    optimizer.step()
+                optimizer.zero_grad(set_to_none=True)
+                global_step += 1
 
             running_loss += float(loss.item())
             n_batches += 1
             n_samples += state_prev.shape[0]
-            global_step += 1
 
         ep_sec = time.monotonic() - t0_ep
         train_loss = running_loss / max(1, n_batches)
@@ -386,6 +452,8 @@ def train(cfg: TrainConfig) -> dict[str, float]:
             cfg.coastal_weight,
             device,
             amp_dtype,
+            partition_loss_weight=cfg.partition_loss_weight,
+            hs_l1_weight=cfg.hs_l1_weight,
         )
 
         vram_gb = (

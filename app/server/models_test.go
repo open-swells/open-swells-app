@@ -143,8 +143,8 @@ func TestSpotPageDataSwitchesBetweenNOAAAndSFNO(t *testing.T) {
 	if sfnoPage.ForecastData.Forecast[0].PrimaryWaveHeight != "2.4" {
 		t.Errorf("sfno primary height = %q, want 2.4", sfnoPage.ForecastData.Forecast[0].PrimaryWaveHeight)
 	}
-	if sfnoPage.Model.HorizonLabel != "7 day forecast" {
-		t.Errorf("sfno horizon label = %q, want 7 day forecast", sfnoPage.Model.HorizonLabel)
+	if sfnoPage.Model.HorizonLabel != "16 day forecast" {
+		t.Errorf("sfno horizon label = %q, want 16 day forecast", sfnoPage.Model.HorizonLabel)
 	}
 	if sfnoPage.ModelQuery != "?model=sfno" {
 		t.Errorf("sfno modelQuery = %q, want ?model=sfno", sfnoPage.ModelQuery)
@@ -219,6 +219,12 @@ func TestTemplatesRenderModelDropdownAndResearchPage(t *testing.T) {
 	}
 	for _, want := range []string{
 		`OpenSwells SFNO`,
+		`SFNO v3`,
+		`SFNO v2`,
+		`id="panel-v3"`,
+		`id="panel-v2"`,
+		`0.352 m`,
+		`0.274 m`,
 		`0.193 m`,
 		`0.459 m`,
 		`2.95 s`,

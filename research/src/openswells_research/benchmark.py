@@ -72,18 +72,30 @@ def _fetch_gfs_step(
     return gfswave.decode(path)
 
 
+def _coarsen_for_resolution(raw: xr.Dataset, resolution: float) -> xr.Dataset:
+    """Coarsen a 0.25 deg GFS-Wave grid to `resolution` (0.25, 0.5, or 1.0 deg)."""
+    factor = round(resolution / 0.25)
+    if factor <= 1:
+        # Drop the 721st south-pole row so latitude count is 720 (even for SHT).
+        if raw.sizes["latitude"] == 721:
+            return raw.isel(latitude=slice(0, 720))
+        return raw
+    return era5.coarsen(raw, factor)
+
+
 def fetch_gfs_cycle_1deg(
     cycle: datetime,
     max_lead_hours: int = 168,
     step_hours: int = 6,
     cache_dir: str | Path | None = None,
     include_partitions: bool = False,
+    resolution: float = 1.0,
 ) -> tuple[xr.Dataset, xr.Dataset]:
-    """Fetch a GFS-Wave forecast cycle (0..max_lead_hours) + prior t-6h analysis.
+    """Fetch a GFS-Wave forecast cycle (0..max_lead_hours) + prior t-step analysis.
 
     Returns:
-      - ds_prev_1deg: 1 deg (180x360) analysis at cycle - 6h (for SFNO state_prev & forcing_prev)
-      - ds_fcst_1deg: 1 deg (hour, 180, 360) GFS-Wave forecast + GFS winds at 0..max_lead_hours
+      - ds_prev: analysis at cycle - step_hours at `resolution` deg (for SFNO state_prev)
+      - ds_fcst: (hour, H, W) GFS-Wave forecast + GFS winds at 0..max_lead_hours
     """
     session = requests.Session()
     tmp_ctx = tempfile.TemporaryDirectory() if cache_dir is None else None
@@ -94,16 +106,16 @@ def fetch_gfs_cycle_1deg(
         prev_raw = _fetch_gfs_step(
             prev_cycle, 0, cdir, session, include_partitions=include_partitions
         )
-        prev_1deg = era5.coarsen(prev_raw, 4)
+        prev_grid = _coarsen_for_resolution(prev_raw, resolution)
 
         hours = list(range(0, max_lead_hours + 1, step_hours))
-        steps_1deg = []
+        steps_grid = []
         for h in hours:
             raw = _fetch_gfs_step(cycle, h, cdir, session, include_partitions=include_partitions)
-            steps_1deg.append(era5.coarsen(raw, 4))
-        fcst_1deg = xr.concat(steps_1deg, dim=pd.Index(hours, name="hour"))
-        fcst_1deg.attrs["cycle"] = f"{cycle:%Y%m%d_%HZ}"
-        return prev_1deg, fcst_1deg
+            steps_grid.append(_coarsen_for_resolution(raw, resolution))
+        fcst_grid = xr.concat(steps_grid, dim=pd.Index(hours, name="hour"))
+        fcst_grid.attrs["cycle"] = f"{cycle:%Y%m%d_%HZ}"
+        return prev_grid, fcst_grid
     finally:
         if tmp_ctx is not None:
             tmp_ctx.cleanup()
@@ -235,16 +247,23 @@ def benchmark_vs_gfswave_at_buoys(
     import torch
 
     ckpt_meta = torch.load(checkpoint_path, map_location="cpu", weights_only=True)
-    include_parts = int(ckpt_meta["model_config"].get("out_chans", 8)) >= 20
+    mcfg = ckpt_meta["model_config"]
+    include_parts = int(mcfg.get("out_chans", 8)) >= 20
+    nlat = int(mcfg.get("nlat", 180))
+    resolution = round(180.0 / max(1, nlat), 2)
     del ckpt_meta
 
     for cycle in cycles:
-        print(f"[bench] fetching & rolling out cycle {cycle:%Y-%m-%d %HZ}...", flush=True)
+        print(
+            f"[bench] fetching & rolling out cycle {cycle:%Y-%m-%d %HZ} ({resolution:g} deg)...",
+            flush=True,
+        )
         prev_1deg, gfs_1deg = fetch_gfs_cycle_1deg(
             cycle,
             max_lead_hours=max_lead_hours,
             cache_dir=gfs_cache,
             include_partitions=include_parts,
+            resolution=resolution,
         )
         sfno_1deg = rollout_sfno_with_gfs_winds(
             checkpoint_path, static_dir, prev_1deg, gfs_1deg, device=device

@@ -67,6 +67,30 @@ class SFNOFeatureAndExportTests(unittest.TestCase):
         ang = float(out["dp"][0, 0])
         self.assertLess(min(ang, 360.0 - ang), 0.1)
 
+    def test_coarsen_factor_and_0p5deg_coarsening(self):
+        self.assertEqual(sfno_forecast.coarsen_factor_for_grid(180), 4)
+        self.assertEqual(sfno_forecast.coarsen_factor_for_grid(360), 2)
+        self.assertEqual(sfno_forecast.coarsen_factor_for_grid(720), 1)
+        hs = np.ones((9, 8), dtype=np.float32) * 1.75
+        out = sfno_forecast.coarsen_0p25_to_1deg({"hs": hs}, factor=2)
+        self.assertEqual(out["hs"].shape, (4, 4))
+        self.assertTrue(np.allclose(out["hs"], 1.75))
+
+    def test_sfno_config_from_dict_supports_v3_and_ignores_unknown_keys(self):
+        cfg = sfno_model.SFNOConfig.from_dict(
+            {
+                "nlat": 360,
+                "nlon": 720,
+                "in_chans": 66,
+                "out_chans": 20,
+                "static_chans": 17,
+                "coastal_head_v3": True,
+                "future_extra_key": 123,
+            }
+        )
+        self.assertEqual((cfg.nlat, cfg.nlon, cfg.static_chans), (360, 720, 17))
+        self.assertTrue(cfg.coastal_head_v3)
+
     def test_parse_idx(self):
         idx = (
             "1:0:d=2026120700:HTSGW:surface:anl:\n"

@@ -12,7 +12,7 @@
         .brand-mark { width: 18px; height: 18px; flex: none; }
         .site-header { border-bottom: 1px solid var(--line); background: var(--bg); }
         .site-header-inner {
-            max-width: 780px; margin: 0 auto; padding: 0 24px; height: 56px;
+            max-width: 1020px; margin: 0 auto; padding: 0 24px; height: 56px;
             display: flex; align-items: center; justify-content: space-between; gap: 12px;
         }
         .site-logo { display: inline-flex; align-items: center; gap: 8px; color: #fff; font-size: 14px; font-weight: 600; }
@@ -29,9 +29,61 @@
             .nav-link { padding: 0 8px; }
         }
 
-        article.paper {
-            max-width: 780px; width: 100%; margin: 0 auto; padding: 48px 24px 88px; flex: 1;
+        .research-layout {
+            max-width: 1020px; width: 100%; margin: 0 auto; padding: 40px 24px 88px; flex: 1;
+            display: grid; grid-template-columns: 184px minmax(0, 780px); gap: 36px; align-items: start;
         }
+        .model-sidebar {
+            position: sticky; top: 28px;
+            display: flex; flex-direction: column; gap: 4px;
+        }
+        .sidebar-label {
+            font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase;
+            color: var(--text-3); padding: 0 10px 6px;
+        }
+        .model-tab {
+            display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+            width: 100%; padding: 9px 11px; border: 1px solid transparent;
+            border-radius: var(--radius-float); background: transparent; cursor: pointer;
+            text-align: left; color: var(--text-2); font-family: inherit;
+            transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
+        }
+        .model-tab:hover { background: var(--btn-bg); color: #fff; }
+        .model-tab[aria-selected="true"] {
+            background: color-mix(in srgb, var(--accent) 14%, var(--btn-bg));
+            border-color: color-mix(in srgb, var(--accent) 42%, transparent);
+            color: #fff;
+        }
+        .model-tab-title {
+            display: inline-flex; align-items: center; gap: 6px;
+            font-size: 13.5px; font-weight: 600; line-height: 1.25;
+        }
+        .model-tab-badge {
+            font-family: var(--font-mono); font-size: 10px; font-weight: 500;
+            padding: 1px 5px; border-radius: 3px;
+            background: color-mix(in srgb, var(--accent) 28%, transparent);
+            color: var(--accent-soft);
+        }
+        .model-tab-sub { font-family: var(--font-mono); font-size: 11px; color: var(--text-3); }
+        .model-tab[aria-selected="true"] .model-tab-sub { color: var(--accent-soft); }
+
+        .model-panel[hidden] { display: none; }
+        article.paper { width: 100%; min-width: 0; }
+        .v3-kpis {
+            display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px;
+            margin: 22px 0;
+        }
+        .v3-kpi {
+            background: var(--panel); border: 1px solid var(--edge);
+            border-radius: var(--radius); padding: 12px 14px;
+        }
+        .v3-kpi-label { font-size: 11.5px; color: var(--text-3); }
+        .v3-kpi-val {
+            margin-top: 4px; font-family: var(--font-mono); font-size: 19px;
+            font-weight: 600; color: #fff; line-height: 1.2;
+        }
+        .v3-kpi-sub { margin-top: 3px; font-size: 11.5px; color: var(--text-2); }
+        .delta-good { color: #6fcf97; }
         .paper-header {
             padding-bottom: 24px;
             border-bottom: 1px solid var(--line);
@@ -173,14 +225,25 @@
             font-size: 12px; color: var(--text-3);
         }
         .site-footer-inner {
-            max-width: 780px; margin: 0 auto; padding: 20px 24px;
+            max-width: 1020px; margin: 0 auto; padding: 20px 24px;
             display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
         }
         .site-footer a { color: var(--text-2); }
         .site-footer a:hover { color: #fff; }
 
+        @media (max-width: 860px) {
+            .research-layout {
+                grid-template-columns: 1fr; gap: 24px; padding: 28px 16px 64px;
+            }
+            .model-sidebar {
+                position: static; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px;
+                padding-bottom: 14px; border-bottom: 1px solid var(--line);
+            }
+            .sidebar-label { padding: 0 4px 0 0; }
+            .model-tab { width: auto; padding: 7px 12px; }
+        }
         @media (max-width: 640px) {
-            article.paper { padding: 32px 16px 64px; }
+            .v3-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
             .nav-hide-sm { display: none; }
         }
     </style>
@@ -203,7 +266,248 @@
         </div>
     </header>
 
-    <article class="paper">
+    <div class="research-layout">
+        <aside class="model-sidebar" aria-label="SFNO model versions">
+            <div class="sidebar-label">Models</div>
+            <div role="tablist" aria-label="SFNO versions" style="display:contents;">
+                <button type="button" class="model-tab" id="tab-v3" role="tab" aria-selected="true" aria-controls="panel-v3" data-model-tab="v3">
+                    <span class="model-tab-title">SFNO v3 <span class="model-tab-badge">Live</span></span>
+                    <span class="model-tab-sub">0.5&deg; &middot; 16-day</span>
+                </button>
+                <button type="button" class="model-tab" id="tab-v2" role="tab" aria-selected="false" aria-controls="panel-v2" data-model-tab="v2">
+                    <span class="model-tab-title">SFNO v2</span>
+                    <span class="model-tab-sub">1.0&deg; &middot; 7-day</span>
+                </button>
+            </div>
+        </aside>
+
+        <article class="paper model-panel" id="panel-v3" role="tabpanel" aria-labelledby="tab-v3">
+            <header class="paper-header">
+                <h1>OpenSwells SFNO v3: 0.5&deg; Nearshore &amp; 16-Day Wave Forecasting</h1>
+                <div class="paper-meta">
+                    <span>OpenSwells</span>
+                    <span>&middot;</span>
+                    <span>December 2026</span>
+                    <span>&middot;</span>
+                    <a href="/map?model=sfno">View live SFNO forecast</a>
+                    <span>&middot;</span>
+                    <a href="https://github.com/open-swells/open-swells-app/tree/main/research">Source code</a>
+                </div>
+            </header>
+
+            <section class="abstract" aria-label="Summary">
+                <div class="abstract-label">Summary</div>
+                <p>
+                    SFNO v3 upgrades OpenSwells&rsquo; neural wave model from 1&deg; to native <strong>0.5&deg; global resolution</strong> (<code>360 &times; 720</code>, 36.1M parameters) and extends the forecast horizon from 7 days to <strong>16 days</strong>. In operational verification against 40 nearshore NDBC buoys (initialized from GFS <code>f000</code> and forced by GFS forecast winds, zero ERA5 at inference), v3 cuts overall wave height RMSE by <strong>23.3%</strong> over SFNO v2 (<code>0.459 m &rarr; 0.352 m</code>), removes the small-sea high bias (<code>+0.267 m &rarr; +0.011 m</code>), and cuts peak direction error by 8.0&deg;. <strong>NOAA GFS-Wave is still better overall</strong> (<code>0.274 m</code> RMSE, <code>28.7&deg;</code> direction MAE), and remains our default model&mdash;but we are getting meaningfully closer.
+                </p>
+            </section>
+
+            <div class="v3-kpis" aria-label="Key SFNO v3 metrics">
+                <div class="v3-kpi">
+                    <div class="v3-kpi-label">Operational Hs RMSE</div>
+                    <div class="v3-kpi-val">0.352 m</div>
+                    <div class="v3-kpi-sub"><span class="delta-good">&minus;23.3%</span> vs v2 (GFS: 0.274 m)</div>
+                </div>
+                <div class="v3-kpi">
+                    <div class="v3-kpi-label">&lt;1 m Coastal Bias</div>
+                    <div class="v3-kpi-val">+0.011 m</div>
+                    <div class="v3-kpi-sub"><span class="delta-good">&minus;95.8%</span> vs v2 (+0.267 m)</div>
+                </div>
+                <div class="v3-kpi">
+                    <div class="v3-kpi-label">Direction MAE</div>
+                    <div class="v3-kpi-val">36.6&deg;</div>
+                    <div class="v3-kpi-sub"><span class="delta-good">&minus;8.0&deg;</span> vs v2 (GFS: 28.7&deg;)</div>
+                </div>
+                <div class="v3-kpi">
+                    <div class="v3-kpi-label">Forecast Horizon</div>
+                    <div class="v3-kpi-val">16 days</div>
+                    <div class="v3-kpi-sub">384 h &middot; 0.5&deg; global grid</div>
+                </div>
+            </div>
+
+            <h2>What changed in v3</h2>
+            <ul>
+                <li><strong>4&times; finer global grid (0.5&deg;, 360 &times; 720):</strong> Trained directly on native 0.5&deg; ERA5 wave fields (2017&ndash;2022 train, 2023 val, 2024 test) instead of coarsening to 1&deg;, sharpening coastlines, headlands, and island shadowing.</li>
+                <li><strong>Nearshore directional sheltering &amp; Coastal Head v3:</strong> Expanded static coastal inputs from 8 to 17 channels&mdash;adding 8-compass directional land sheltering and a shallow-shelf indicator&mdash;paired with a deeper state- and wind-conditioned dilated refinement head (<code>dilations 1, 2, 4</code>).</li>
+                <li><strong>Calm-sea bias fix:</strong> Added random calm-sea wind-sea/partition dropout during training (matching GFS-Wave&rsquo;s sparse calm cells) plus an explicit <code>Hs</code> L1 loss term, eliminating the <code>+0.27 m</code> small-sea over-prediction seen in v2.</li>
+                <li><strong>3-stage rollout curriculum (<code>s1 &rarr; r4 &rarr; r8</code>):</strong> Progressive 1-step, 4-step, and 8-step autoregressive fine-tuning keeps 16-day (<code>384 h</code>) held-out ERA5 coastal <code>Hs</code> RMSE at <code>0.260 m</code>, while beating v2 at day 7 (<code>0.181 m</code> vs <code>0.193 m</code>).</li>
+            </ul>
+
+            <h2>Model comparison: SFNO v3 vs. SFNO v2 vs. NOAA GFS-Wave</h2>
+            <p>
+                Evaluated operationally across four spring 2024 cycles (<code>2024-03-15</code>, <code>04-01</code>, <code>04-15</code>, <code>05-01</code> 00Z) against <strong>40 nearshore NDBC wave buoys</strong> (6&ndash;168&nbsp;h leads, GFS forecast winds only). NOAA GFS-Wave remains ahead across most overall metrics, while SFNO v3 closes roughly half of the RMSE gap from v2 and achieves lower bias in small coastal seas (<code>&lt;1 m</code>) and solid swells (<code>2&ndash;4 m</code>).
+            </p>
+
+            <div class="table-block">
+                <div class="table-caption"><strong>Table 1.</strong> Operational NDBC buoy benchmark comparing SFNO v3, SFNO v2, SFNO v1, and NOAA GFS-Wave (0.5&deg;).</div>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Metric</th>
+                                <th class="model-col dim">SFNO v1<span class="th-sub">1.0&deg; &middot; 7d</span></th>
+                                <th class="model-col">SFNO v2<span class="th-sub">1.0&deg; &middot; 7d</span></th>
+                                <th class="model-col highlight">SFNO v3<span class="th-sub">0.5&deg; &middot; 16d</span></th>
+                                <th class="model-col">NOAA GFS-Wave<span class="th-sub">0.5&deg; &middot; 16d</span></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>Overall Hs RMSE</td>
+                                <td class="num dim">0.491 m</td>
+                                <td class="num">0.459 m</td>
+                                <td class="num highlight"><strong>0.352 m</strong></td>
+                                <td class="num"><strong>0.274 m</strong></td>
+                            </tr>
+                            <tr>
+                                <td>Overall Hs Bias</td>
+                                <td class="num dim">+0.261 m</td>
+                                <td class="num">+0.208 m</td>
+                                <td class="num highlight">&minus;0.040 m</td>
+                                <td class="num"><strong>&minus;0.020 m</strong></td>
+                            </tr>
+                            <tr>
+                                <td>Hs Correlation (r)</td>
+                                <td class="num dim">0.660</td>
+                                <td class="num">0.679</td>
+                                <td class="num highlight">0.732</td>
+                                <td class="num"><strong>0.788</strong></td>
+                            </tr>
+                            <tr>
+                                <td>Peak Period (Tp) RMSE</td>
+                                <td class="num dim">3.02 s</td>
+                                <td class="num"><strong>2.95 s</strong></td>
+                                <td class="num highlight">3.10 s</td>
+                                <td class="num">3.03 s</td>
+                            </tr>
+                            <tr>
+                                <td>Peak Direction (Dp) MAE</td>
+                                <td class="num dim">43.1&deg;</td>
+                                <td class="num">44.6&deg;</td>
+                                <td class="num highlight">36.6&deg;</td>
+                                <td class="num"><strong>28.7&deg;</strong></td>
+                            </tr>
+                            <tr>
+                                <td>Small seas (<code>&lt;1 m</code>) Bias</td>
+                                <td class="num dim">+0.338 m</td>
+                                <td class="num">+0.267 m</td>
+                                <td class="num highlight"><strong>+0.011 m</strong></td>
+                                <td class="num">+0.047 m</td>
+                            </tr>
+                            <tr>
+                                <td>Small seas (<code>&lt;1 m</code>) RMSE</td>
+                                <td class="num dim">0.484 m</td>
+                                <td class="num">0.421 m</td>
+                                <td class="num highlight">0.268 m</td>
+                                <td class="num"><strong>0.225 m</strong></td>
+                            </tr>
+                            <tr>
+                                <td>Solid swells (<code>2&ndash;4 m</code>) Bias</td>
+                                <td class="num dim">&minus;0.005 m</td>
+                                <td class="num">&minus;0.051 m</td>
+                                <td class="num highlight"><strong>&minus;0.225 m</strong></td>
+                                <td class="num">&minus;0.499 m</td>
+                            </tr>
+                            <tr>
+                                <td>24h Lead Hs RMSE</td>
+                                <td class="num dim">0.326 m</td>
+                                <td class="num">0.371 m</td>
+                                <td class="num highlight">0.217 m</td>
+                                <td class="num"><strong>0.201 m</strong></td>
+                            </tr>
+                            <tr>
+                                <td>120h (Day 5) Hs RMSE</td>
+                                <td class="num dim">0.466 m</td>
+                                <td class="num">0.450 m</td>
+                                <td class="num highlight">0.309 m</td>
+                                <td class="num"><strong>0.236 m</strong></td>
+                            </tr>
+                            <tr>
+                                <td>168h (Day 7) Hs RMSE</td>
+                                <td class="num dim">0.519 m</td>
+                                <td class="num">0.502 m</td>
+                                <td class="num highlight">0.487 m</td>
+                                <td class="num"><strong>0.377 m</strong></td>
+                            </tr>
+                            <tr>
+                                <td>Forecast Horizon</td>
+                                <td class="num dim">7 days</td>
+                                <td class="num">7 days</td>
+                                <td class="num highlight"><strong>16 days</strong></td>
+                                <td class="num"><strong>16 days</strong></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="table-block">
+                <div class="table-caption"><strong>Table 2.</strong> Held-out 2024 ERA5 16-day rollout skill for SFNO v3 (0.5&deg;, Stage 3 <code>r8</code>) vs. SFNO v2 (1.0&deg;).</div>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Lead Time</th>
+                                <th class="num">SFNO v2 Coastal Hs</th>
+                                <th class="num highlight">SFNO v3 Global Hs</th>
+                                <th class="num highlight">SFNO v3 Coastal Hs</th>
+                                <th class="num">SFNO v3 Coastal Tp</th>
+                                <th class="num">SFNO v3 Coastal Dp</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>24h (Day 1)</td>
+                                <td class="num">0.104 m</td>
+                                <td class="num highlight">0.108 m</td>
+                                <td class="num highlight">0.116 m</td>
+                                <td class="num">1.04 s</td>
+                                <td class="num">8.2&deg;</td>
+                            </tr>
+                            <tr>
+                                <td>72h (Day 3)</td>
+                                <td class="num">0.141 m</td>
+                                <td class="num highlight">0.141 m</td>
+                                <td class="num highlight">0.144 m</td>
+                                <td class="num">1.24 s</td>
+                                <td class="num">10.1&deg;</td>
+                            </tr>
+                            <tr>
+                                <td>168h (Day 7)</td>
+                                <td class="num">0.193 m</td>
+                                <td class="num highlight">0.180 m</td>
+                                <td class="num highlight"><strong>0.181 m</strong></td>
+                                <td class="num">1.49 s</td>
+                                <td class="num">12.8&deg;</td>
+                            </tr>
+                            <tr>
+                                <td>240h (Day 10)</td>
+                                <td class="num dim">&mdash;</td>
+                                <td class="num highlight">0.226 m</td>
+                                <td class="num highlight">0.214 m</td>
+                                <td class="num">1.66 s</td>
+                                <td class="num">15.2&deg;</td>
+                            </tr>
+                            <tr>
+                                <td>384h (Day 16)</td>
+                                <td class="num dim">&mdash;</td>
+                                <td class="num highlight">0.284 m</td>
+                                <td class="num highlight">0.260 m</td>
+                                <td class="num">1.89 s</td>
+                                <td class="num">18.1&deg;</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="paper-actions">
+                <a href="/map?model=sfno" class="cta-button">Try SFNO v3 on the map &rarr;</a>
+                <button type="button" class="ghost-button" data-model-tab="v2">Read full SFNO v2 write-up</button>
+            </div>
+        </article>
+
+        <article class="paper model-panel" id="panel-v2" role="tabpanel" aria-labelledby="tab-v2" hidden>
         <header class="paper-header">
             <h1>Global Multi-Swell Ocean Wave Forecasting with Spherical Fourier Neural Operators</h1>
             <div class="paper-meta">
@@ -735,7 +1039,8 @@
             <a href="/map?model=sfno" class="cta-button">Try SFNO on the map &rarr;</a>
             <a href="/" class="ghost-button">Back to home</a>
         </div>
-    </article>
+        </article>
+    </div>
 
     <footer class="site-footer">
         <div class="site-footer-inner">
@@ -756,6 +1061,33 @@
 
     <script>
     (function () {
+        const tabs = document.querySelectorAll('.model-tab[data-model-tab]');
+        const panels = {
+            v3: document.getElementById('panel-v3'),
+            v2: document.getElementById('panel-v2'),
+        };
+        function selectModelTab(id, updateHash) {
+            const target = panels[id] ? id : 'v3';
+            tabs.forEach((btn) => {
+                btn.setAttribute('aria-selected', btn.dataset.modelTab === target ? 'true' : 'false');
+            });
+            Object.entries(panels).forEach(([key, el]) => {
+                if (el) el.hidden = key !== target;
+            });
+            if (updateHash && history.replaceState) {
+                history.replaceState(null, '', target === 'v3' ? '#v3' : '#v2');
+            }
+        }
+        document.querySelectorAll('[data-model-tab]').forEach((el) => {
+            el.addEventListener('click', () => {
+                selectModelTab(el.dataset.modelTab, true);
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            });
+        });
+        if (window.location.hash === '#v2') {
+            selectModelTab('v2', false);
+        }
+
         const LEADS = [6, 12, 18, 24, 30, 36, 42, 48, 54, 60, 66, 72, 78, 84, 90, 96, 102, 108, 114, 120, 126, 132, 138, 144, 150, 156, 162, 168];
 
         function bindHover(hitId, lineId, readoutId, series) {

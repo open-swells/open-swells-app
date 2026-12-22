@@ -57,7 +57,7 @@ PARTITION_CHANNELS: tuple[str, ...] = (
 MULTI_SWELL_CHANNELS: tuple[str, ...] = WAVE_CHANNELS + PARTITION_CHANNELS
 # Per-timestep atmospheric/ice forcing channels (3 total).
 FORCING_CHANNELS: tuple[str, ...] = ("u10", "v10", "siconc")
-# Static geographic, coastal, and bathymetric channels (8 total).
+# Static geographic, coastal, and bathymetric channels (8 total — v1/v2).
 STATIC_CHANNELS: tuple[str, ...] = (
     "lsm",
     "log_depth",
@@ -68,6 +68,20 @@ STATIC_CHANNELS: tuple[str, ...] = (
     "cos_lat",
     "sin_lat",
 )
+# Additional v3 nearshore channels: 8-compass directional open-water sheltering
+# (N, NE, E, SE, S, SW, W, NW) + shallow-shelf shoaling indicator (depth < 200m).
+SHELTER_CHANNELS: tuple[str, ...] = (
+    "shelter_n",
+    "shelter_ne",
+    "shelter_e",
+    "shelter_se",
+    "shelter_s",
+    "shelter_sw",
+    "shelter_w",
+    "shelter_nw",
+    "shallow_shelf",
+)
+STATIC_CHANNELS_V3: tuple[str, ...] = STATIC_CHANNELS + SHELTER_CHANNELS
 
 # Inputs per autoregressive step: state[t-1], state[t], forcing[t-1, t, t+1], static.
 IN_CHANNELS = 2 * len(WAVE_CHANNELS) + 3 * len(FORCING_CHANNELS) + len(STATIC_CHANNELS)
@@ -271,38 +285,104 @@ def encode_forcing(ds: xr.Dataset) -> np.ndarray:
     return np.stack([u10, v10, np.clip(siconc, 0.0, 1.0)], axis=1)
 
 
+def compute_directional_sheltering(
+    ocean_mask: np.ndarray,
+    radius_cells: int = 5,
+) -> np.ndarray:
+    """Compute 8-compass directional open-water fraction (N, NE, E, SE, S, SW, W, NW).
+
+    For each cell and compass direction, averages `ocean_mask` over steps
+    1..`radius_cells` along that ray (periodic in longitude, clamped at poles).
+    Gives nearshore cells explicit directional shadowing context (e.g. islands,
+    headlands, and bays blocking specific swell bearings).
+
+    Returns: (8, H, W) float32 in [0, 1].
+    """
+    h, w = ocean_mask.shape
+    oc = ocean_mask.astype(np.float32)
+    r = max(1, int(radius_cells))
+    # (d_lat_idx, d_lon_idx) assuming latitude decreases with row index (N -> S).
+    dirs = (
+        (-1, 0),   # N
+        (-1, 1),   # NE
+        (0, 1),    # E
+        (1, 1),    # SE
+        (1, 0),    # S
+        (1, -1),   # SW
+        (0, -1),   # W
+        (-1, -1),  # NW
+    )
+    out = np.zeros((8, h, w), dtype=np.float32)
+    rows = np.arange(h, dtype=np.intp)
+    for d_idx, (dr, dc) in enumerate(dirs):
+        acc = np.zeros((h, w), dtype=np.float32)
+        for step in range(1, r + 1):
+            src_rows = np.clip(rows + dr * step, 0, h - 1)
+            shifted = oc[src_rows, :]
+            if dc != 0:
+                shifted = np.roll(shifted, shift=-dc * step, axis=1)
+            acc += shifted
+        out[d_idx] = acc / float(r)
+    return out
+
+
 def encode_static(
     static_ds: xr.Dataset,
-    coastal_cells: float = 3.0,
+    coastal_cells: float | None = 3.0,
+    *,
+    coastal_km: float | None = None,
+    directional_sheltering: bool = False,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Encode static.zarr into ((8, H, W) float32, ocean_mask bool, coastal_mask bool)."""
+    """Encode static.zarr into ((8 or 17, H, W) float32, ocean_mask bool, coastal_mask bool).
+
+    When `coastal_km` is provided (e.g. 200.0 for v3), `coastal_cells` is derived
+    from the grid's latitude spacing so the nearshore loss band has a consistent
+    physical width across 1.0 deg, 0.5 deg, and 0.25 deg grids.
+    """
     lsm = np.nan_to_num(static_ds["lsm"].values.astype(np.float32), nan=1.0)
     depth_raw = static_ds["depth"].values.astype(np.float32)
+    lat = static_ds["latitude"].values.astype(np.float32)
+    lon = static_ds["longitude"].values.astype(np.float32)
+
+    deg_spacing = float(np.median(np.abs(np.diff(lat)))) if len(lat) >= 2 else 1.0
+    if coastal_km is not None:
+        eff_coastal_cells = max(1.0, float(coastal_km) / max(1e-3, deg_spacing * 111.19))
+    else:
+        eff_coastal_cells = 3.0 if coastal_cells is None else float(coastal_cells)
+
     # Ocean cell: mostly water (lsm < 0.5) and valid bathymetry.
     ocean_mask = (lsm < 0.5) & np.isfinite(depth_raw) & (depth_raw > 0.0)
     log_depth = np.where(ocean_mask, np.log1p(np.clip(depth_raw, 0.0, None)), 0.0).astype(
         np.float32
     )
     dist_to_coast, open_water_frac, grad_lon, grad_lat, coastal_mask = compute_coastal_features(
-        ocean_mask, log_depth, coastal_cells=coastal_cells
+        ocean_mask, log_depth, coastal_cells=eff_coastal_cells
     )
 
-    lat = static_ds["latitude"].values.astype(np.float32)
-    lon = static_ds["longitude"].values.astype(np.float32)
     lat_rad = np.deg2rad(lat)[:, None] * np.ones((1, len(lon)), dtype=np.float32)
-    static = np.stack(
-        [
-            lsm,
-            log_depth,
-            dist_to_coast,
-            open_water_frac,
-            grad_lon,
-            grad_lat,
-            np.cos(lat_rad),
-            np.sin(lat_rad),
-        ],
-        axis=0,
-    )
+    layers: list[np.ndarray] = [
+        lsm,
+        log_depth,
+        dist_to_coast,
+        open_water_frac,
+        grad_lon,
+        grad_lat,
+        np.cos(lat_rad),
+        np.sin(lat_rad),
+    ]
+    if directional_sheltering:
+        # ~250 km ray length scaled to grid resolution (e.g. 3 cells @ 1 deg, 5 @ 0.5 deg, 10 @ 0.25 deg).
+        ray_cells = max(3, round(2.5 / max(0.1, deg_spacing)))
+        shelter = compute_directional_sheltering(ocean_mask, radius_cells=ray_cells)
+        for idx in range(8):
+            layers.append(shelter[idx])
+        # Smooth shallow-shelf indicator (~1 on continental shelf <200 m, ~0 in deep ocean).
+        shallow = np.where(
+            ocean_mask, np.exp(-np.clip(depth_raw, 0.0, 1e5) / 200.0), 0.0
+        ).astype(np.float32)
+        layers.append(shallow)
+
+    static = np.stack(layers, axis=0)
     return static.astype(np.float32), ocean_mask, coastal_mask
 
 
