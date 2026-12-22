@@ -96,7 +96,8 @@
 {{define "docheader"}}<header class="site-header">
     <div class="site-header-inner">
         <a href="/" class="site-logo" aria-label="OpenSwells home">
-            <img class="brand-logo" src="/assets/brand/openswells-white.svg" alt="OpenSwells" width="148" height="24">
+            {{if eq . "research"}}<img class="brand-logo" src="/assets/brand/openswells-research-white.svg" alt="OpenSwells Research" width="241" height="24">
+            {{- else}}<img class="brand-logo" src="/assets/brand/openswells-white.svg" alt="OpenSwells" width="148" height="24">{{end}}
         </a>
         <nav class="site-nav" aria-label="Primary">
             <a href="/map" class="nav-link">Map</a>
