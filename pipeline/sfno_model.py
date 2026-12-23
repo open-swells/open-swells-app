@@ -495,12 +495,21 @@ def _build_sfno_module(cfg: SFNOConfig):
     return SFNOWaveNet(cfg)
 
 
+def load_config(path: str | Path) -> SFNOConfig:
+    """Read only a checkpoint's model configuration."""
+    import torch
+
+    ckpt = torch.load(path, map_location="cpu", weights_only=True, mmap=True)
+    return SFNOConfig.from_dict(ckpt["model_config"])
+
+
 def load_checkpoint(path: str | Path, device: str = "cpu"):
     """Load a trained SFNOWaveNet checkpoint in eval mode."""
     import torch
 
     dev = torch.device(device)
-    ckpt = torch.load(path, map_location=dev, weights_only=True)
+    # Mapped, so the optimizer state (2/3 of the file) is never read.
+    ckpt = torch.load(path, map_location="cpu", weights_only=True, mmap=True)
     cfg = SFNOConfig.from_dict(ckpt["model_config"])
     model = _build_sfno_module(cfg)
     model.load_state_dict(ckpt["model_state"])

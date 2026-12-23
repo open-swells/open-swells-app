@@ -54,10 +54,15 @@ results live in research:
 
 - **Code.** `sfno_model.py` is the inference model and feature encoding,
   rewritten from `research/` because the pipeline never imports from there.
-  `sfno_forecast.py` runs it and exports products.
+  `sfno_forecast.py` loads its inputs and exports products. The rollout runs
+  in a child process (`sfno_rollout.py`) that pins one thread per physical
+  core, on a faster CPU version of the same network (`sfno_fast.py`, tested
+  against `sfno_model.py`). A 16-day forecast at 0.5° takes about 16 minutes
+  on the pipeline host, whose CPU drops from 3.7 to 1.2-2.5 GHz during it.
 - **Inputs.** GFS-Wave `global.0p25` analyses (f000) from the previous cycle
-  and the current one, fetched by `.idx` byte ranges from NOMADS (AWS NODD
-  as a fallback) and coarsened to 1°: combined sea, wind sea, and for
+  and the current one, coarsened to the model grid. The current cycle's files
+  are the ones the NOAA stage downloaded; anything else is fetched by `.idx`
+  byte ranges from NOMADS (AWS NODD as a fallback). Fields: combined sea, wind sea, and for
   20-channel checkpoints the three swell partitions. GFS-Wave 10 m winds every
   6 hours to f168 force the rollout.
 - **Outputs.** 1° fields every 6 hours out to 168 h (7 days), written to
@@ -108,9 +113,9 @@ server; a `--local` run works without it):
 ```
 DEST_PATH=<user>@<app-server>:/var/lib/open-swells/forecast/
 SSH_KEY_PATH=...../.ssh/openswells_deploy_ed25519
-PARALLEL_HOURS=3               # optional: worker processes for forecast hours
-                               # (default: cores-1, capped at 4; each worker
-                               # holds a few hundred MB of grids)
+PARALLEL_HOURS=4               # optional: worker processes for forecast hours
+                               # (default: one per logical CPU, capped at 8;
+                               # each worker holds about 600 MB of grids)
 NWPS_DOMAINS=wr/lox,wr/sgx     # optional: NWPS nearshore domains as
                                # region/wfo pairs (this is the default;
                                # set empty to disable nearshore layers)

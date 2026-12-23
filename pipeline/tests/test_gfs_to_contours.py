@@ -152,11 +152,14 @@ class FakeGribFile:
         self.messages = messages
         self.closed = False
 
-    def select(self, *, name):
-        # pygrib raises ValueError for a name with no messages.
-        if name not in self.messages:
-            raise ValueError(f"no matches found for {name}")
-        return self.messages[name]
+    def seek(self, position):
+        pass
+
+    def __iter__(self):
+        for name, messages in self.messages.items():
+            for message in messages:
+                message.name = name
+                yield message
 
     def close(self):
         self.closed = True
