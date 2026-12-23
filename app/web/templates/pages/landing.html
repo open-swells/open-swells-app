@@ -196,9 +196,9 @@
             .live-card { padding: 16px 14px 18px; }
             .live-head h2 { font-size: 22px; }
         }
-        /* --- Headline and the trust points under the search --------------- */
+        /* --- Headline and the trust points, centred between search and spotlight */
         .hero-title { font-family: var(--font-brand); font-weight: 700; font-size: clamp(36px, 5vw, 58px); line-height: 1.05; letter-spacing: -.03em; color: #fff; }
-        .hero-proof { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 22px; margin: 18px 0 0; padding: 0; list-style: none; font-size: 13px; color: var(--text-2); }
+        .hero-proof { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 22px; margin: 48px 0 0; padding: 0; list-style: none; font-size: 13px; color: var(--text-2); }
         .hero-proof li { display: flex; align-items: center; gap: 7px; }
         .hero-proof svg { flex: none; color: var(--positive); }
         .hero-proof a:hover { color: #fff; }
@@ -208,12 +208,12 @@
         @media (max-width: 640px) {
             .wide-label { display: none; }
             .phone-label { display: inline; }
-            .hero-proof { gap: 8px 12px; }
+            .hero-proof { gap: 8px 12px; margin-top: 36px; }
             .hero-proof li { gap: 6px; }
         }
         /* --- Other breaks, above the spotlight, and its folded hourly charts */
-        .also { display: flex; align-items: center; gap: 6px; margin: 80px 0 -36px; text-align: left; font-size: 13px; overflow-x: auto; scrollbar-width: none; }
-        @media (max-width: 640px) { .also { margin: 52px 0 -24px; } }
+        .also { display: flex; align-items: center; gap: 6px; margin: 48px 0 -36px; text-align: left; font-size: 13px; overflow-x: auto; scrollbar-width: none; }
+        @media (max-width: 640px) { .also { margin: 36px 0 -24px; } }
         .also > span { flex: none; margin-right: 8px; font-weight: 600; color: var(--text-1); }
         .also a { position: relative; flex: none; display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 11px; border-radius: var(--radius-control); background: var(--btn-bg); color: var(--btn-text); font-weight: 500; }
         .also a:hover { background: var(--btn-bg-hover); color: #fff; }
