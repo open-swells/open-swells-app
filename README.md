@@ -33,8 +33,6 @@ your local app's data directory.
 `pipeline/spots.json` is a copy of `app/data/spots.json`; update both
 together when spots change.
 
-Deployment is covered separately in [DEPLOYING.md](DEPLOYING.md).
-
 ### Data and config layout
 
 Config and data live outside the git checkout. The checkout holds only code
