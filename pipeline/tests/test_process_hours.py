@@ -141,7 +141,7 @@ class ProcessForecastHoursTests(unittest.TestCase):
 
             os.environ.pop("PARALLEL_HOURS", None)
             self.assertGreaterEqual(gfs_to_contours.default_workers(), 1)
-            self.assertLessEqual(gfs_to_contours.default_workers(), 4)
+            self.assertLessEqual(gfs_to_contours.default_workers(), 8)
 
 
 if __name__ == "__main__":

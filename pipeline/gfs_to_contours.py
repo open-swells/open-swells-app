@@ -28,7 +28,14 @@ from scipy.ndimage import distance_transform_edt, gaussian_filter
 
 from bundle import bundle_name, pack_document, pack_grid, prune_bundles, write_bundle
 from composite import composite_swell, composite_wind
-from gribio import GRID_CACHE as _GRID_CACHE, decode, lat_lon_grid, retry_wait
+from cpus import default_workers
+from gribio import (
+    GRID_CACHE as _GRID_CACHE,
+    decode,
+    lat_lon_grid,
+    retry_wait,
+    select_messages,
+)
 from nwps import process_nwps_domains
 from spot_forecasts import load_spots, sample_spots, write_spot_forecasts
 from fes_tides import resolve_config as resolve_fes_config
@@ -338,7 +345,7 @@ WIND_SEA_FIELDS = {
 }
 
 
-def _extract_wind_sea(grbs, valid_date) -> dict | None:
+def _extract_wind_sea(messages: dict[str, list], valid_date) -> dict | None:
     """The locally generated wind sea, separate from the three swells.
 
     Where the wind is blowing, much of the sea state is wind sea rather
@@ -348,11 +355,10 @@ def _extract_wind_sea(grbs, valid_date) -> dict | None:
     """
     wind_sea = {}
     for key, name in WIND_SEA_FIELDS.items():
-        try:
-            message = grbs.select(name=name)[0]
-        except (KeyError, IndexError, ValueError):
+        if not messages[name]:
             logger.warning("Wind sea field %r missing; spot wind sea omitted", name)
             return None
+        message = messages[name][0]
         if message.validDate != valid_date:
             raise ValueError("Mismatched valid times between GRIB fields")
         wind_sea[key], _ = decode(message)
@@ -367,13 +373,22 @@ def extract_from_grib2_to_np(filepath: str) -> dict:
         direction_param_name = "Direction of swell waves"
         combined_param_name = "Significant height of combined wind waves and swell"
 
-        try:
-            height_msgs = grbs.select(name=height_param_name)
-            period_msgs = grbs.select(name=period_param_name)
-            direction_msgs = grbs.select(name=direction_param_name)
-            combined_msg = grbs.select(name=combined_param_name)[0]
-        except (IndexError, ValueError) as exc:
-            raise RuntimeError(f"Missing required fields in {filepath}") from exc
+        messages = select_messages(
+            grbs,
+            (
+                height_param_name,
+                period_param_name,
+                direction_param_name,
+                combined_param_name,
+                *WIND_SEA_FIELDS.values(),
+            ),
+        )
+        height_msgs = messages[height_param_name]
+        period_msgs = messages[period_param_name]
+        direction_msgs = messages[direction_param_name]
+        if not messages[combined_param_name]:
+            raise RuntimeError(f"Missing required fields in {filepath}")
+        combined_msg = messages[combined_param_name][0]
 
         if not (len(height_msgs) == len(period_msgs) == len(direction_msgs) == 3):
             raise RuntimeError(f"Expected three swell partitions in {filepath}")
@@ -421,7 +436,7 @@ def extract_from_grib2_to_np(filepath: str) -> dict:
             "period": partitions[0]["period"],
             "direction": partitions[0]["direction"],
             "swell_partitions": partitions,
-            "wind_sea": _extract_wind_sea(grbs, combined_msg.validDate),
+            "wind_sea": _extract_wind_sea(messages, combined_msg.validDate),
             "valid_date": height_msg.validDate,
         }
     finally:
@@ -804,18 +819,6 @@ def _worker_init() -> None:
         setup_logging(log_dir)
 
 
-def default_workers() -> int:
-    """Worker count from PARALLEL_HOURS, else a memory-conscious default.
-
-    Each worker holds a few hundred MB of grids, so cap the default at 4
-    even on wide machines; set PARALLEL_HOURS explicitly to go higher.
-    """
-    env_value = os.environ.get("PARALLEL_HOURS")
-    if env_value:
-        return max(1, int(env_value))
-    return max(1, min(4, (os.cpu_count() or 2) - 1))
-
-
 def process_forecast_hours(
     hour_sequence,
     date_str: str,
@@ -1117,7 +1120,6 @@ def main() -> None:
         # blocks publishing the NOAA GFS-Wave run).
         try:
             run_sfno_for_cycle(
-                session,
                 date_str,
                 hour,
                 files_dir,

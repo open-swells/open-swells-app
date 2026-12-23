@@ -22,8 +22,11 @@ import json
 import logging
 import os
 import tempfile
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
+from functools import partial
+from itertools import repeat
 from pathlib import Path
 
 import numpy as np
@@ -32,15 +35,17 @@ import requests
 from PIL import Image as PILImage
 
 from bundle import bundle_name, pack_grid, prune_bundles, write_bundle
+from cpus import default_workers
 from gribio import decode as decode_grib, retry_wait
 from paths import pipeline_dir, reference_dir
 from sfno_model import (
     decode_wave_state,
     encode_forcing,
     encode_wave_state,
-    load_checkpoint,
+    load_config,
     smooth_land_fill,
 )
+from sfno_rollout import rollout
 from spot_forecasts import (
     FIELDS as SPOT_FIELDS,
     load_spots,
@@ -105,6 +110,7 @@ GFS_PARTITION_KEYS = (
     "SWDIR:3 in sequence",
 )
 GFS_WIND_ONLY_KEYS = ("UGRD:surface", "VGRD:surface")
+WIND_FIELDS = frozenset({"u10", "v10"})
 
 _CIRCULAR_FIELDS = frozenset({"dp", "dw", "d1", "d2", "d3", "wd"})
 _REQUIRED_MODEL_FILES = ("best.pt", "static.npy", "ocean_mask.npy", "lat.npy", "lon.npy")
@@ -217,21 +223,29 @@ def fetch_grib_fields(
     )
 
 
-def decode_gfs_0p25_grib(path: str | Path) -> dict[str, np.ndarray]:
-    """Decode a GFS-Wave 0p25 GRIB2 file into canonical float32 (H, W) arrays."""
+def decode_gfs_0p25_grib(
+    path: str | Path, wanted: frozenset[str] | None = None
+) -> dict[str, np.ndarray]:
+    """Decode a GFS-Wave 0p25 GRIB2 file into canonical float32 (H, W) arrays.
+
+    wanted limits it to those canonical names; decoding is the slow part.
+    """
     out: dict[str, np.ndarray] = {}
     grbs = pygrib.open(str(path))
     try:
         for msg in grbs:
             short = getattr(msg, "shortName", "")
             if short in _SHORTNAME_MAP:
-                vals, _ = decode_grib(msg)
-                out[_SHORTNAME_MAP[short]] = vals
+                name = _SHORTNAME_MAP[short]
             elif short in _PARTITION_SHORTNAME_MAP:
                 seq = int(getattr(msg, "level", 0) or 0)
-                if 1 <= seq <= 3:
-                    vals, _ = decode_grib(msg)
-                    out[f"{_PARTITION_SHORTNAME_MAP[short]}{seq}"] = vals
+                if not 1 <= seq <= 3:
+                    continue
+                name = f"{_PARTITION_SHORTNAME_MAP[short]}{seq}"
+            else:
+                continue
+            if wanted is None or name in wanted:
+                out[name], _ = decode_grib(msg)
     finally:
         grbs.close()
     return out
@@ -281,6 +295,41 @@ def coarsen_0p25_to_1deg(fields: dict[str, np.ndarray], factor: int = 4) -> dict
             with np.errstate(invalid="ignore"):
                 out[name] = np.nanmean(blocks, axis=(1, 3)).astype(np.float32)
     return out
+
+
+def load_gfs_fields(
+    cycle: datetime,
+    hour: int,
+    keys: tuple[str, ...],
+    factor: int,
+    files_dir: str | Path,
+    tmp_dir: str | Path,
+    wanted: frozenset[str] | None = None,
+) -> dict[str, np.ndarray]:
+    """One GFS-Wave hour's fields on the model grid; runs in a worker process.
+
+    The NOAA stage has usually left this cycle's 0p25 file in files_dir.
+    Only what it hasn't (the previous cycle, a failed hour) is downloaded.
+    """
+    path = Path(files_dir) / Path(gfs_0p25_urls(cycle, hour)[0]).name
+    # File names carry the cycle's hour but not its date.
+    if not (path.is_file() and _grib_cycle(path) == cycle):
+        path = Path(tmp_dir) / f"{cycle:%Y%m%d%H}_f{hour:03d}.grib2"
+        with requests.Session() as session:
+            path.write_bytes(fetch_grib_fields(session, cycle, hour, keys))
+    return coarsen_0p25_to_1deg(decode_gfs_0p25_grib(path, wanted), factor=factor)
+
+
+def _grib_cycle(path: Path) -> datetime | None:
+    """The reference time in a GRIB2 file's first message, if it has one."""
+    with open(path, "rb") as f:
+        head = f.read(35)
+    if len(head) < 35 or head[:4] != b"GRIB" or head[20] != 1:
+        return None
+    try:
+        return datetime(int.from_bytes(head[28:30], "big"), *head[30:35])
+    except ValueError:
+        return None
 
 
 def wind_speed_direction(u: np.ndarray, v: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -525,10 +574,12 @@ def export_sfno_products(
     run_id = f"{cycle:%Y%m%d_%HZ}"
 
     bounds: dict[str, float] | None = None
-    for idx, hour in enumerate(hours):
-        bounds = render_sfno_heatmap_webp(
-            fields["hs"][idx], lat, lon, out_dir / f"heatmap_{hour:03d}.webp"
-        )
+    paths = [out_dir / f"heatmap_{hour:03d}.webp" for hour in hours]
+    with ProcessPoolExecutor(max_workers=default_workers()) as pool:
+        for bounds in pool.map(
+            render_sfno_heatmap_webp, fields["hs"], repeat(lat), repeat(lon), paths
+        ):
+            pass  # the same for every frame
 
     bundles = _write_sfno_bundles(fields, hours, lat, lon, out_dir, run_id)
 
@@ -566,7 +617,6 @@ def export_sfno_products(
 
 
 def run_sfno_for_cycle(
-    session: requests.Session,
     date_str: str,
     run_hour: str,
     files_dir: str | Path,
@@ -583,7 +633,8 @@ def run_sfno_for_cycle(
         return None
 
     try:
-        import torch
+        cfg = load_config(resolved / "best.pt")
+        import torch_harmonics  # noqa: F401  (needed by the rollout process)
     except ImportError:
         logger.warning(
             "SFNO model directory present at %s but torch/torch-harmonics not installed "
@@ -601,76 +652,68 @@ def run_sfno_for_cycle(
     lat = np.load(resolved / "lat.npy")
     lon = np.load(resolved / "lon.npy")
 
-    dev = torch.device(device)
-    model = load_checkpoint(resolved / "best.pt", device=device)
-    include_parts = model.cfg.out_chans >= 20
+    include_parts = cfg.out_chans >= 20
     init_keys = GFS_PARTITION_KEYS if include_parts else GFS_INTEGRATED_KEYS
-    coarsen_factor = coarsen_factor_for_grid(model.cfg.nlat)
-    res_deg = 180.0 / model.cfg.nlat
+    coarsen_factor = coarsen_factor_for_grid(cfg.nlat)
+    res_deg = 180.0 / cfg.nlat
 
     logger.info(
         "Running SFNO (%.2f-deg, %d-ch, v3_head=%s, %s) for cycle %s_%sZ out to f%03d",
         res_deg,
-        model.cfg.out_chans,
-        model.cfg.coastal_head_v3,
+        cfg.out_chans,
+        cfg.coastal_head_v3,
         device,
         date_str,
         run_hour,
         max_lead_hours,
     )
 
-    with tempfile.TemporaryDirectory(prefix="sfno_grib_") as tmp_dir:
-        tmp = Path(tmp_dir)
+    def encode_state(fields: dict[str, np.ndarray]) -> np.ndarray:
+        return encode_wave_state(
+            fields,
+            ocean_mask,
+            land_fill_iters=8,
+            include_partitions=include_parts,
+            zero_missing_ocean=True,
+        )
 
-        def _fetch_and_coarsen(cyc: datetime, hr: int, keys: tuple[str, ...]) -> dict[str, np.ndarray]:
-            blob = fetch_grib_fields(session, cyc, hr, keys)
-            gpath = tmp / f"{cyc:%Y%m%d%H}_f{hr:03d}.grib2"
-            gpath.write_bytes(blob)
-            raw = decode_gfs_0p25_grib(gpath)
-            return coarsen_0p25_to_1deg(raw, factor=coarsen_factor)
+    with tempfile.TemporaryDirectory(prefix="sfno_") as tmp_dir:
+        load = partial(
+            load_gfs_fields, factor=coarsen_factor, files_dir=files_dir, tmp_dir=tmp_dir
+        )
+        with ProcessPoolExecutor(max_workers=default_workers()) as pool:
+            prev = pool.submit(load, prev_cycle, 0, init_keys)
+            first = pool.submit(load, cycle, 0, init_keys)
+            winds = [
+                pool.submit(load, cycle, hr, GFS_WIND_ONLY_KEYS, wanted=WIND_FIELDS)
+                for hr in hours[1:]
+            ]
+            prev_fields, f000_fields = prev.result(), first.result()
+            wind_fields = [f000_fields, *(future.result() for future in winds)]
+        logger.info("SFNO inputs ready; starting the %d-step rollout", len(hours) - 1)
 
-        prev_1deg = _fetch_and_coarsen(prev_cycle, 0, init_keys)
-        f000_1deg = _fetch_and_coarsen(cycle, 0, init_keys)
+        state_curr = encode_state(f000_fields)
+        preds = rollout(
+            resolved / "best.pt",
+            {
+                "state_prev": encode_state(prev_fields),
+                "state_curr": state_curr,
+                # (len(hours) + 1, 3, H, W): the previous cycle's winds lead.
+                "forcing": np.stack([encode_forcing(f) for f in (prev_fields, *wind_fields)]),
+                "static": static_np,
+                "ocean_mask": ocean_mask,
+            },
+            tmp_dir,
+            device=device,
+        )
+        logger.info("SFNO rollout done; exporting products")
+        full_encoded = np.concatenate([state_curr[None, ...], preds], axis=0)
+        del preds
 
-        forcing_steps = [encode_forcing(prev_1deg), encode_forcing(f000_1deg)]
-        u10_seq = [f000_1deg["u10"]]
-        v10_seq = [f000_1deg["v10"]]
-        for hr in hours[1:]:
-            step_wind = _fetch_and_coarsen(cycle, hr, GFS_WIND_ONLY_KEYS)
-            forcing_steps.append(encode_forcing(step_wind))
-            u10_seq.append(step_wind["u10"])
-            v10_seq.append(step_wind["v10"])
-
-    state_prev_np = encode_wave_state(
-        prev_1deg,
-        ocean_mask,
-        land_fill_iters=8,
-        include_partitions=include_parts,
-        zero_missing_ocean=True,
-    )
-    state_curr_np = encode_wave_state(
-        f000_1deg,
-        ocean_mask,
-        land_fill_iters=8,
-        include_partitions=include_parts,
-        zero_missing_ocean=True,
-    )
-    forcing_seq_np = np.stack(forcing_steps, axis=0)  # (N_hours + 1, 3, H, W)
-
-    n_steps = len(hours) - 1
-    with torch.no_grad():
-        s_prev = torch.from_numpy(state_prev_np).unsqueeze(0).to(dev)
-        s_curr = torch.from_numpy(state_curr_np).unsqueeze(0).to(dev)
-        f_seq = torch.from_numpy(forcing_seq_np).unsqueeze(0).to(dev)
-        static_t = torch.from_numpy(static_np).to(dev)
-        ocean_t = torch.from_numpy(ocean_mask).to(dev)
-        preds = model.rollout(s_prev, s_curr, f_seq, static_t, steps=n_steps, ocean_mask=ocean_t)
-        preds_np = preds[0].float().cpu().numpy()
-
-    full_encoded = np.concatenate([state_curr_np[None, ...], preds_np], axis=0)
     phys = decode_wave_state(full_encoded, ocean_mask=ocean_mask)
-    phys["u10"] = np.stack(u10_seq, axis=0).astype(np.float32)
-    phys["v10"] = np.stack(v10_seq, axis=0).astype(np.float32)
+    del full_encoded
+    phys["u10"] = np.stack([f["u10"] for f in wind_fields]).astype(np.float32)
+    phys["v10"] = np.stack([f["v10"] for f in wind_fields]).astype(np.float32)
 
     out_dir = Path(files_dir) / "models" / MODEL_ID
     export_sfno_products(
@@ -703,19 +746,17 @@ def main() -> None:
     args = parser.parse_args()
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    with requests.Session() as session:
-        out = run_sfno_for_cycle(
-            session,
-            args.date,
-            args.hour,
-            args.files_dir,
-            model_dir=args.model_dir,
-            spots_path=args.spots,
-            max_lead_hours=args.max_lead_hours,
-            device=args.device,
-        )
-        if out is None:
-            raise SystemExit("SFNO run skipped: model weights or torch unavailable")
+    out = run_sfno_for_cycle(
+        args.date,
+        args.hour,
+        args.files_dir,
+        model_dir=args.model_dir,
+        spots_path=args.spots,
+        max_lead_hours=args.max_lead_hours,
+        device=args.device,
+    )
+    if out is None:
+        raise SystemExit("SFNO run skipped: model weights or torch unavailable")
 
 
 if __name__ == "__main__":

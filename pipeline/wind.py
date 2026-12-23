@@ -6,24 +6,27 @@ import numpy as np
 import pygrib
 
 from bundle import pack_grid
-from gribio import decode, lat_lon_grid
+from gribio import decode, lat_lon_grid, select_messages
 
 logger = logging.getLogger("GFSWaveContours")
+
+WIND_NAMES = (
+    "Wind speed",
+    "Wind direction",
+    "U component of wind",
+    "V component of wind",
+)
 
 
 def extract_wind(filepath: str) -> dict:
     """Return the surface wind grid from a GFS-Wave GRIB2 file."""
     grbs = pygrib.open(filepath)
     try:
-        try:
-            speed_msg = grbs.select(name="Wind speed")[0]
-            direction_msg = grbs.select(name="Wind direction")[0]
-            u_msg = grbs.select(name="U component of wind")[0]
-            v_msg = grbs.select(name="V component of wind")[0]
-        except (IndexError, ValueError) as exc:
-            raise RuntimeError(f"Missing wind fields in {filepath}") from exc
-
-        messages = (speed_msg, direction_msg, u_msg, v_msg)
+        found = select_messages(grbs, WIND_NAMES)
+        if not all(found.values()):
+            raise RuntimeError(f"Missing wind fields in {filepath}")
+        messages = tuple(found[name][0] for name in WIND_NAMES)
+        speed_msg, direction_msg, u_msg, v_msg = messages
         if len({message.validDate for message in messages}) != 1:
             raise ValueError("Mismatched valid times between wind fields")
 

@@ -2,8 +2,9 @@ import gzip
 import json
 import tempfile
 import unittest
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
+from unittest.mock import patch
 
 import numpy as np
 
@@ -101,6 +102,25 @@ class SFNOFeatureAndExportTests(unittest.TestCase):
         self.assertEqual(len(entries), 3)
         self.assertEqual((entries[0].key, entries[0].start, entries[0].end), ("HTSGW:surface", 0, 1024))
         self.assertEqual((entries[2].key, entries[2].start, entries[2].end), ("SWELL:1 in sequence", 2048, None))
+
+    def test_reuses_the_noaa_stage_file_only_for_the_same_cycle(self):
+        cycle = datetime(2026, 12, 22, 18)
+        head = bytearray(b"GRIB" + bytes(31))
+        head[20] = 1
+        head[28:35] = (2026).to_bytes(2, "big") + bytes([12, 22, 18, 0, 0])
+        winds = {"u10": np.ones((9, 8), dtype=np.float32)}
+        with tempfile.TemporaryDirectory() as work, tempfile.TemporaryDirectory() as tmp:
+            local = Path(work) / "gfswave.t18z.global.0p25.f006.grib2"
+            local.write_bytes(head)
+            with (
+                patch.object(sfno_forecast, "decode_gfs_0p25_grib", return_value=winds) as decode,
+                patch.object(sfno_forecast, "fetch_grib_fields", return_value=b"x") as fetch,
+            ):
+                for day, fetched in ((cycle, 0), (cycle - timedelta(days=1), 1)):
+                    out = sfno_forecast.load_gfs_fields(day, 6, ("UGRD:surface",), 2, work, tmp)
+                    self.assertEqual(out["u10"].shape, (4, 4))
+                    self.assertEqual(fetch.call_count, fetched)
+                    self.assertEqual(decode.call_args.args[0] == local, not fetched)
 
     def test_resolve_sfno_dir(self):
         self.assertIsNone(sfno_forecast.resolve_sfno_dir(""))

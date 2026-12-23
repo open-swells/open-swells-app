@@ -1,7 +1,14 @@
+import struct
 import unittest
 from unittest.mock import patch
 
 import numpy as np
+import pygrib
+
+try:
+    import imagecodecs
+except ImportError:
+    imagecodecs = None
 
 import gribio
 import wind
@@ -51,12 +58,74 @@ class DecodeTests(unittest.TestCase):
         self.assertEqual(values.dtype, np.float32)
 
 
+def jpeg2000_message(coded, bitmap, shape, *, reference=1.5, binary=-1, decimal=2, scan=0):
+    """A minimal GRIB2 message packed the way NOAA's wave model packs one:
+    the unmasked cells as a one-row JPEG2000 image."""
+    nj, ni = shape
+    image = imagecodecs.jpeg2k_encode(
+        np.asarray(coded, dtype=np.uint16)[None, :], codecformat="j2k", reversible=True, level=0
+    )
+
+    def signed(value):
+        return abs(value) | (0x8000 if value < 0 else 0)
+
+    def section(number, body):
+        return struct.pack(">IB", len(body) + 5, number) + body
+
+    grid = bytearray(72 - 5)
+    struct.pack_into(">I", grid, 6 - 5, ni * nj)
+    struct.pack_into(">II", grid, 30 - 5, ni, nj)
+    grid[71 - 5] = scan
+    sections = (
+        section(1, struct.pack(">HHBBBHBBBBBBB", 7, 0, 2, 1, 1, 2026, 12, 22, 18, 0, 0, 0, 1))
+        + section(3, bytes(grid))
+        + section(4, bytes(29))
+        + section(5, struct.pack(">IHfHHBBBB", len(coded), 40, reference,
+                                 signed(binary), signed(decimal), 16, 0, 0, 255))
+        + section(6, b"\x00" + np.packbits(bitmap).tobytes())
+        + section(7, bytes(image))
+    )
+    return b"GRIB\x00\x00\x00\x02" + struct.pack(">Q", 20 + len(sections)) + sections + b"7777"
+
+
+@unittest.skipIf(gribio.jpeg2k_decode is None, "needs imagecodecs")
+class Jpeg2000Tests(unittest.TestCase):
+    BITMAP = np.array([[1, 0, 1, 1], [0, 1, 1, 0], [1, 1, 0, 1]], dtype=bool)
+    CODED = np.arange(8) * 101 + 7
+
+    def message(self, **options):
+        return jpeg2000_message(self.CODED, self.BITMAP, self.BITMAP.shape, **options)
+
+    def test_matches_eccodes_exactly(self):
+        raw = self.message()
+        values, mask = gribio._decode_jpeg2000(raw)
+        reference = pygrib.fromstring(raw).values
+        np.testing.assert_array_equal(mask, ~self.BITMAP)
+        np.testing.assert_array_equal(np.ma.getmaskarray(reference), mask)
+        np.testing.assert_array_equal(
+            values, np.ma.filled(reference, np.nan).astype(np.float32)
+        )
+        self.assertEqual(values.dtype, np.float32)
+
+    def test_other_layouts_are_left_to_pygrib(self):
+        self.assertIsNone(gribio._decode_jpeg2000(self.message(scan=64)))  # south -> north
+        simple = bytearray(self.message())
+        at = simple.index(struct.pack(">IH", len(self.CODED), 40))
+        simple[at + 5] = 0  # simple packing
+        self.assertIsNone(gribio._decode_jpeg2000(bytes(simple)))
+
+
 class FakeGribFile:
     def __init__(self, messages):
         self.messages = messages
 
-    def select(self, *, name):
-        return [self.messages[name]]
+    def seek(self, position):
+        pass
+
+    def __iter__(self):
+        for name, message in self.messages.items():
+            message.name = name
+            yield message
 
     def close(self):
         pass
