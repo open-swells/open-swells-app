@@ -55,6 +55,21 @@ html, body {
 /* MapLibre container */
 #map { width: 100%; height: 100%; }
 
+/* iPhone Safari: the map runs behind the status bar and toolbar while the
+   controls keep their places (see lib/mapBleed.ts). */
+html.map-bleed { overscroll-behavior: none; }
+html.map-bleed .app-shell.is-map { height: var(--map-bleed-height); }
+html.map-bleed .app-shell.is-map .shell-map-layer { position: absolute; }
+html.map-bleed #mapView > :not(#map) { position: fixed; touch-action: none; }
+/* Not fixed: Safari would color its toolbar from this full-width bar. */
+html.map-bleed #map .maplibregl-ctrl-bottom-right {
+  top: calc(var(--map-bleed-top) + 100dvh); bottom: auto; transform: translateY(-100%);
+}
+html.map-bleed #map, html.map-bleed #map * { touch-action: none; }
+html.map-bleed :is(#legendPanel, #searchResults) { touch-action: pan-y; overscroll-behavior: contain; }
+/* Safari colors its bars from fixed layers, even fully transparent ones. */
+html.map-bleed #forecastModal:not(.is-open) { display: none; }
+
 /* Map floating chrome */
 .map-surface {
   background: rgba(26, 26, 29, .94);
