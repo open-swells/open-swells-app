@@ -1,22 +1,32 @@
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount } from 'solid-js';
 import { enhanceSummary, type EnhancedSummaryHandle } from '../lib/outlookCharts';
 import { appStore, buildSearchDirectory } from '../store/appStore';
-import { trackSearch } from '../lib/track';
+import { track, trackSearch } from '../lib/track';
 import { navigate, route } from '../store/router';
-import { foldText } from '../lib/search';
+import { searchLocations } from '../lib/search';
 import { OptionsMenu } from './OptionsMenu';
 import { ReorderFavoritesModal, type RenderedFavoriteMeta } from './ReorderFavoritesModal';
 import { ViewSwitch } from './ViewSwitch';
-import type { ForecastModelInfo } from '../types';
+import type { ForecastModelInfo, SearchMatch } from '../types';
 
 type FilterType = 'all' | 'buoy' | 'spot';
 type SortOrder = 'default' | 'name';
 
-// Compact option text so the picker fits beside "Add location" on phones;
+// Compact option text so the picker fits beside the search button on phones;
 // the full model name stays on the option's title.
 function modelLabel(m: ForecastModelInfo) {
   const name = m.id === 'noaa' ? 'GFS-Wave' : m.shortName || m.name;
   return m.available === false ? `${name} (unavailable)` : name;
+}
+
+// Keeps other parameters (e.g. ?model=) and holds the query in ?q= so that Back
+// from a forecast page returns to the same results.
+function favoritesUrl(path: string, query = '') {
+  const params = new URLSearchParams(window.location.search);
+  if (query) params.set('q', query);
+  else params.delete('q');
+  const search = params.toString();
+  return search ? `${path}?${search}` : path;
 }
 
 export function FavoritesView(props: { active: boolean }) {
@@ -26,7 +36,9 @@ export function FavoritesView(props: { active: boolean }) {
   const [userMenuOpen, setUserMenuOpen] = createSignal(false);
   const [reorderOpen, setReorderOpen] = createSignal(false);
   const [renderedNames, setRenderedNames] = createSignal<Record<string, RenderedFavoriteMeta>>({});
-  const [searchQuery, setSearchQuery] = createSignal('');
+  const [searchQuery, setSearchQuery] = createSignal(
+    route().favoritesSearchOpen ? new URLSearchParams(route().search).get('q') || '' : '',
+  );
   const [filterEmptyMsg, setFilterEmptyMsg] = createSignal('');
 
   let gridRef!: HTMLDivElement;
@@ -34,7 +46,7 @@ export function FavoritesView(props: { active: boolean }) {
   let searchInputRef!: HTMLInputElement;
   let summaryHandle: EnhancedSummaryHandle | null = null;
 
-  const searchOpen = () => props.active && route().favoritesSearchOpen;
+  const searchOpen = createMemo(() => props.active && route().favoritesSearchOpen);
   const totalCount = () => appStore.userBuoys().length + appStore.userSpots().length;
   const activeFilterCount = () => Number(filterType() !== 'all') + Number(sortOrder() !== 'default');
 
@@ -42,11 +54,7 @@ export function FavoritesView(props: { active: boolean }) {
 
   const searchMatches = createMemo(() => {
     if (!appStore.catalogLoaded()) return [];
-    const q = foldText(searchQuery().trim());
-    const terms = q.split(/\s+/).filter(Boolean);
-    return directory()
-      .filter((item) => terms.every((term) => item.key.includes(term)))
-      .slice(0, 40);
+    return searchLocations(directory(), searchQuery(), 40);
   });
 
   createEffect(() => {
@@ -65,14 +73,25 @@ export function FavoritesView(props: { active: boolean }) {
 
   function openSearch() {
     appStore.loadCatalog();
-    navigate('/favorites/search');
+    setSearchQuery('');
+    navigate(favoritesUrl('/favorites/search'));
     requestAnimationFrame(() => searchInputRef?.focus());
   }
 
   function closeSearch() {
     if (route().favoritesSearchOpen) {
-      navigate('/favorites');
+      navigate(favoritesUrl('/favorites'));
     }
+  }
+
+  // The search stays open underneath, so closing the forecast (or Back, on
+  // phones) returns to the results.
+  function openResult(item: SearchMatch) {
+    // Otherwise Escape in the still-focused field would clear the query.
+    searchInputRef?.blur();
+    navigate(favoritesUrl('/favorites/search', searchQuery().trim()), { replace: true });
+    if (item.type === 'buoy') appStore.openForecast(item.id, item.name);
+    else appStore.openSpot(item.id, item.name);
   }
 
   function openReorder() {
@@ -147,10 +166,12 @@ export function FavoritesView(props: { active: boolean }) {
     appStore.summaryDirty();
     const ready = appStore.authReady();
     if (!active || !ready) return;
+    // Starring several results should cost one refresh, when search closes.
+    if (searchOpen() && appStore.summaryHtml()) return;
     appStore.loadFavoritesSummary(false);
   });
 
-  // Load catalog when Add Location modal opens
+  // Load catalog when search opens
   createEffect(() => {
     if (searchOpen()) {
       appStore.loadCatalog();
@@ -215,7 +236,8 @@ export function FavoritesView(props: { active: boolean }) {
       }
     };
     const onKeyDown = (e: KeyboardEvent) => {
-      if (!props.active || e.key !== 'Escape') return;
+      // An open forecast sits above this view and takes Escape first.
+      if (!props.active || e.key !== 'Escape' || appStore.modalForecast()) return;
       setMobileFilterOpen(false);
       setUserMenuOpen(false);
       if (searchOpen()) closeSearch();
@@ -229,13 +251,18 @@ export function FavoritesView(props: { active: boolean }) {
     });
   });
 
-  async function handleAddFavorite(type: 'buoy' | 'spot', id: string) {
-    const ok = await appStore.addFavorite(type, id);
+  const isSaved = (item: SearchMatch) =>
+    (item.type === 'buoy' ? appStore.userBuoys() : appStore.userSpots()).includes(item.id);
+
+  async function toggleSaved(item: SearchMatch) {
+    track('favorite_click', { kind: item.type, id: item.id, via: 'search' });
+    const saved = isSaved(item);
+    if (saved && !window.confirm(`Remove ${item.name} from your favorites?`)) return;
+    const ok = await appStore.toggleFavorite(item.type, item.id);
     if (!ok) {
-      if (appStore.user()) window.alert('Could not add this location. Please try again.');
-      return;
+      // Guest failures (limit, blocked storage) already told the visitor.
+      if (appStore.user()) window.alert(`Could not ${saved ? 'remove' : 'save'} this location. Please try again.`);
     }
-    appStore.loadFavoritesSummary(false);
   }
 
   return (
@@ -473,11 +500,12 @@ export function FavoritesView(props: { active: boolean }) {
                     </button>
                   </Show>
 
-                  <button type="button" class="button fav-button add-location-button" onClick={openSearch} aria-label="Add location">
+                  <button type="button" class="button fav-button favorites-search-button" onClick={openSearch} aria-label="Search beaches and buoys" title="Search beaches and buoys">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-                      <path d="M12 5v14M5 12h14" />
+                      <circle cx="11" cy="11" r="7" />
+                      <path d="m20 20-3.5-3.5" />
                     </svg>
-                    <span class="add-location-label">Add location</span>
+                    <span class="favorites-search-label">Search</span>
                   </button>
                 </div>
               </div>
@@ -500,7 +528,7 @@ export function FavoritesView(props: { active: boolean }) {
                   </p>
                   <div class="mt-5 flex items-center justify-center gap-2 flex-wrap">
                     <button type="button" class="button fav-button button-primary" onClick={openSearch}>
-                      Add location
+                      Search beaches and buoys
                     </button>
                     <Show when={appStore.isGuest() && appStore.authEnabled()}>
                       <button type="button" class="button fav-button" onClick={() => appStore.setSignInModalOpen(true)}>
@@ -539,14 +567,14 @@ export function FavoritesView(props: { active: boolean }) {
           </section>
         </main>
 
-        {/* Add Location Search Modal */}
+        {/* Location search */}
         <Show when={searchOpen()}>
           <div
             id="searchModal"
             class="location-search-backdrop"
             role="dialog"
             aria-modal="true"
-            aria-label="Add location"
+            aria-label="Search beaches and buoys"
             onClick={(e) => {
               if (e.target === e.currentTarget) closeSearch();
             }}
@@ -566,7 +594,12 @@ export function FavoritesView(props: { active: boolean }) {
                   aria-label="Search buoys and surf spots"
                   value={searchQuery()}
                   onInput={(e) => setSearchQuery(e.currentTarget.value)}
-                  placeholder="Add a beach or buoy"
+                  onKeyDown={(e) => {
+                    if (e.key !== 'Enter' || e.isComposing || !searchQuery().trim()) return;
+                    const [first] = searchMatches();
+                    if (first) openResult(first);
+                  }}
+                  placeholder="Search beaches and buoys"
                 />
                 <button type="button" class="location-search-close" onClick={closeSearch} aria-label="Close search">
                   <span class="location-search-esc mono">ESC</span>
@@ -588,36 +621,27 @@ export function FavoritesView(props: { active: boolean }) {
                   <div class="py-10 text-center text-xs text-[#a6aab2]">No matching locations.</div>
                 </Show>
                 <For each={searchMatches()}>
-                  {(item) => {
-                    const added = () =>
-                      item.type === 'buoy'
-                        ? appStore.userBuoys().includes(item.id)
-                        : appStore.userSpots().includes(item.id);
-                    return (
+                  {(item) => (
+                    <div class="search-row">
+                      <button type="button" class="search-row-main" onClick={() => openResult(item)}>
+                        <span class="search-row-name">{item.name}</span>
+                        <span class="search-row-meta">
+                          <span class={`search-row-kind ${item.type === 'buoy' ? 'is-buoy' : 'is-beach'}`}>
+                            {item.type === 'buoy' ? 'Buoy' : 'Beach'}
+                          </span>
+                          <span class="truncate">{item.meta}</span>
+                        </span>
+                      </button>
                       <button
                         type="button"
-                        class={`search-row ${added() ? 'is-added' : ''}`}
-                        disabled={added()}
-                        onClick={() => handleAddFavorite(item.type, item.id)}
-                        title={added() ? 'Already in favorites' : 'Add to favorites'}
-                        aria-label={added() ? `${item.name} is already in favorites` : `Add ${item.name} to favorites`}
-                      >
-                        <span class="search-row-main">
-                          <span class="search-row-name">{item.name}</span>
-                          <span class="search-row-meta">
-                            <span class={`search-row-kind ${item.type === 'buoy' ? 'is-buoy' : 'is-beach'}`}>
-                              {item.type === 'buoy' ? 'Buoy' : 'Beach'}
-                            </span>
-                            <span class="truncate">{item.meta}</span>
-                          </span>
-                        </span>
-                        <span
-                          class={`page-header-action page-favorite-button ${added() ? 'is-favorite' : ''}`}
-                          aria-hidden="true"
-                        />
-                      </button>
-                    );
-                  }}
+                        class={`page-header-action page-favorite-button search-row-star ${isSaved(item) ? 'is-favorite' : ''}`}
+                        aria-pressed={isSaved(item) ? 'true' : 'false'}
+                        aria-label={isSaved(item) ? `Remove ${item.name} from favorites` : `Add ${item.name} to favorites`}
+                        title={isSaved(item) ? 'Remove from favorites' : 'Add to favorites'}
+                        onClick={() => toggleSaved(item)}
+                      />
+                    </div>
+                  )}
                 </For>
               </div>
             </div>
