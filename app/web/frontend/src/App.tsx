@@ -1,5 +1,6 @@
-import { Show, createEffect, createSignal, onMount } from 'solid-js';
+import { Show, createEffect, createSignal, onCleanup, onMount } from 'solid-js';
 import type { MapEngineHandle } from './lib/mapEngine';
+import { startMapBleed } from './lib/mapBleed';
 import { appStore } from './store/appStore';
 import { initRouter, route } from './store/router';
 import { FavoritesView } from './components/FavoritesView';
@@ -24,6 +25,10 @@ export function App() {
   });
 
   const isMap = () => route().view === 'map';
+
+  createEffect(() => {
+    if (isMap()) onCleanup(startMapBleed());
+  });
 
   return (
     <div class={`app-shell ${isMap() ? 'is-map' : 'is-favorites'}`}>
