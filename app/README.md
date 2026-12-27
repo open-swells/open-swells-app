@@ -78,6 +78,10 @@ Main routes:
   a signed-out visitor's device favorites at sign-in), `/api/spot-favorites`,
   `/forecast-summary`. `/forecast-summary/guest?buoys=..&spots=..` renders
   the same outlook for signed-out visitors (public, per-IP rate-limited).
+  The public `/api/v1` endpoints are documented at `/developers`;
+  `/api/v1/spots/forecasts?region=spain,portugal&days=3` returns whole
+  regions at once from the hourly spot snapshots, and `/api/v1/regions`
+  lists the region ids it takes.
 - PWA: `/manifest.webmanifest`, `/icons/icon-{192,512}.png`,
   `/apple-touch-icon.png`, `/sw.js` (service worker, versioned per deploy
   from the Vite manifest) and `/assets/pwa.js` (registration and install

@@ -1645,6 +1645,8 @@ func run() {
 	v1.GET("/models", modelsHandler(forecastDir))
 	v1.GET("/forecast", expensiveLimiter.middleware(clientIPKey), expensiveConcurrency, coordinateForecastHandler(forecastDir, siteURL))
 	v1.GET("/spots", spotStore.handleList)
+	v1.GET("/regions", v1RegionsHandler(regionTree, siteURL))
+	v1.GET("/spots/forecasts", expensiveLimiter.middleware(clientIPKey), expensiveConcurrency, v1BulkForecastHandler(siteURL))
 	v1.GET("/spots/:slug/report", expensiveConcurrency, v1SpotReportHandler(forecastDir, siteURL))
 	v1.GET("/spots/:slug/forecast", expensiveLimiter.middleware(clientIPKey), expensiveConcurrency, v1SpotForecastHandler(forecastDir, surfZoneStore, siteURL))
 	v1.GET("/buoys", stationStore.handleList)

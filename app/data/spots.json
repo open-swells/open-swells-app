@@ -17575,12 +17575,12 @@
   },
   {
     "name": "Tavewa",
-    "lat": -30.324285866937,
-    "lon": 153.16177368164,
+    "lat": -16.9192,
+    "lon": 177.367,
     "region": "Fiji",
     "id": "tavewa",
-    "facing": 22,
-    "open_water": [[16, 184]]
+    "facing": 323,
+    "open_water": [[230, 38]]
   },
   {
     "name": "Vinakaland",

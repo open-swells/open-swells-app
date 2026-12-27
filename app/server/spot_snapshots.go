@@ -26,6 +26,8 @@ type SpotSnapshot struct {
 	WindMph, WindDir               string
 	// Days are the spot's local days from today, at most snapshotDays.
 	Days []ForecastSummary
+	// TimeZone is the IANA zone Days are local to.
+	TimeZone string
 }
 
 const snapshotDays = 7
@@ -52,7 +54,9 @@ func buildSpotSnapshot(staticDir string, spot Spot, now time.Time) (SpotSnapshot
 			snap.SwellFt, snap.SwellPeriod, snap.SwellDir = report.PrimaryHeight, report.PrimaryPeriod, report.PrimaryDegrees
 		}
 	}
-	snap.Days = upcomingDays(forecastData, conditions, spotLocation(spot), now)
+	loc := spotLocation(spot)
+	snap.TimeZone = loc.String()
+	snap.Days = upcomingDays(forecastData, conditions, loc, now)
 	return snap, true
 }
 
@@ -91,6 +95,7 @@ func (s SnapshotSet) Get(id string) (SpotSnapshot, bool) {
 type spotSnapshotStore struct {
 	mu      sync.RWMutex
 	key     string // run and hour the snapshots were built for
+	run     string // the model run alone, e.g. "20260720_00Z"
 	builtAt time.Time
 	data    SnapshotSet
 }
@@ -104,31 +109,39 @@ const snapshotMaxAge = 3 * time.Hour
 
 // Current is the latest build, nil before the first or once stale.
 func (s *spotSnapshotStore) Current() SnapshotSet {
+	data, _, _ := s.CurrentBuild()
+	return data
+}
+
+// CurrentBuild is Current with the model run and time it was built from,
+// read together so they always describe the same set.
+func (s *spotSnapshotStore) CurrentBuild() (data SnapshotSet, run string, builtAt time.Time) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	if s.data == nil || time.Since(s.builtAt) > snapshotMaxAge {
-		return nil
+		return nil, "", time.Time{}
 	}
-	return s.data
+	return s.data, s.run, s.builtAt
 }
 
 func (s *spotSnapshotStore) Get(id string) (SpotSnapshot, bool) {
 	return s.Current().Get(id)
 }
 
-func snapshotKey(staticDir string, now time.Time) string {
-	return windForecastStart(staticDir) + "@" + now.UTC().Truncate(time.Hour).Format(time.RFC3339)
+func snapshotKey(run string, now time.Time) string {
+	return run + "@" + now.UTC().Truncate(time.Hour).Format(time.RFC3339)
 }
 
 // refresh rebuilds every spot's snapshot when the run or the hour has
 // changed since the last build. The old set serves until the new one is
 // complete.
 func (s *spotSnapshotStore) refresh(staticDir string, spots []Spot, now time.Time) bool {
-	key := snapshotKey(staticDir, now)
+	run := windForecastStart(staticDir)
+	key := snapshotKey(run, now)
 	s.mu.RLock()
 	current := s.key
 	s.mu.RUnlock()
-	if key == current || windForecastStart(staticDir) == "" {
+	if key == current || run == "" {
 		return false
 	}
 	data := make(SnapshotSet, len(spots))
@@ -138,7 +151,7 @@ func (s *spotSnapshotStore) refresh(staticDir string, spots []Spot, now time.Tim
 		}
 	}
 	s.mu.Lock()
-	s.key, s.data, s.builtAt = key, data, now
+	s.key, s.run, s.data, s.builtAt = key, run, data, now
 	s.mu.Unlock()
 	return true
 }

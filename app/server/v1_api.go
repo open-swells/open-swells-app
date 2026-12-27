@@ -162,19 +162,7 @@ func v1SpotReportHandler(forecastDir, siteURL string) gin.HandlerFunc {
 			Attribution:     fmt.Sprintf("Forecast by OpenSwells (%s) using %s and NOAA NWPS", siteURL, model.Name),
 		}
 		if resp.ReportAvailable {
-			resp.Report = &SpotAPICurrent{
-				Surf:         snap.Surf,
-				SurfHiFt:     snap.SurfHiFt,
-				Rating:       snap.Rating,
-				Score:        snap.Score,
-				SwellFt:      snap.SwellFt,
-				SwellPeriodS: snap.SwellPeriod,
-				SwellDirDeg:  snap.SwellDir,
-				SwellDir:     compassString(snap.SwellDir),
-				WindMph:      snap.WindMph,
-				WindDirDeg:   snap.WindDir,
-				WindDir:      compassString(snap.WindDir),
-			}
+			resp.Report = snap.apiCurrent()
 		}
 
 		c.Header("Cache-Control", "public, max-age=1800")

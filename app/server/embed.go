@@ -86,6 +86,42 @@ type DevelopersPageData struct {
 	SpotCount       int
 }
 
+// apiCurrent is the snapshot's current hour as API JSON, nil when unrated.
+func (s SpotSnapshot) apiCurrent() *SpotAPICurrent {
+	if !s.HasNow() {
+		return nil
+	}
+	return &SpotAPICurrent{
+		Surf:         s.Surf,
+		SurfHiFt:     s.SurfHiFt,
+		Rating:       s.Rating,
+		Score:        s.Score,
+		SwellFt:      s.SwellFt,
+		SwellPeriodS: s.SwellPeriod,
+		SwellDirDeg:  s.SwellDir,
+		SwellDir:     compassString(s.SwellDir),
+		WindMph:      s.WindMph,
+		WindDirDeg:   s.WindDir,
+		WindDir:      compassString(s.WindDir),
+	}
+}
+
+// apiDays is the snapshot's first max days as API JSON, never nil.
+func (s SpotSnapshot) apiDays(max int) []SpotAPIDay {
+	days := make([]SpotAPIDay, 0, min(max, len(s.Days)))
+	for _, d := range s.Days[:min(max, len(s.Days))] {
+		days = append(days, SpotAPIDay{
+			Date:      d.Date,
+			Day:       d.DateAbv,
+			Surf:      d.WaveHeight,
+			HeightFt:  d.HeightFt,
+			Condition: d.Condition,
+			Score:     d.Score,
+		})
+	}
+	return days
+}
+
 func spotSnapshotOrBuild(staticDir string, spot Spot) (SpotSnapshot, bool) {
 	if snap, ok := spotSnapshots.Get(spot.ID); ok {
 		return snap, true
@@ -259,33 +295,9 @@ func spotAPISnapshotHandler(staticDir, siteURL string) gin.HandlerFunc {
 			URL:               siteURL + "/surf-spots/" + escapedID,
 			EmbedURL:          siteURL + "/embed/spot/" + escapedID,
 			ForecastAvailable: hasForecast,
-			Days:              make([]SpotAPIDay, 0, len(snap.Days)),
+			Current:           snap.apiCurrent(),
+			Days:              snap.apiDays(snapshotDays),
 			Attribution:       fmt.Sprintf("Forecast by OpenSwells (%s) using NOAA GFS-Wave and NWPS", siteURL),
-		}
-		if snap.HasNow() {
-			resp.Current = &SpotAPICurrent{
-				Surf:         snap.Surf,
-				SurfHiFt:     snap.SurfHiFt,
-				Rating:       snap.Rating,
-				Score:        snap.Score,
-				SwellFt:      snap.SwellFt,
-				SwellPeriodS: snap.SwellPeriod,
-				SwellDirDeg:  snap.SwellDir,
-				SwellDir:     compassString(snap.SwellDir),
-				WindMph:      snap.WindMph,
-				WindDirDeg:   snap.WindDir,
-				WindDir:      compassString(snap.WindDir),
-			}
-		}
-		for _, d := range snap.Days {
-			resp.Days = append(resp.Days, SpotAPIDay{
-				Date:      d.Date,
-				Day:       d.DateAbv,
-				Surf:      d.WaveHeight,
-				HeightFt:  d.HeightFt,
-				Condition: d.Condition,
-				Score:     d.Score,
-			})
 		}
 		c.Header("Cache-Control", "public, max-age=1800")
 		c.JSON(http.StatusOK, resp)
