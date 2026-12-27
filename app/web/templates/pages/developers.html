@@ -337,6 +337,14 @@
                         <td><span class="method">GET</span> <code>/api/v1/spots/:slug/forecast</code></td>
                         <td>Full multi-day spot forecast: hourly combined wave height, breaking surf, swell partitions (primary–tertiary + local wind sea), wind, daylight, daily summary, tides, NWS surf zone, and sampled grid metadata. Accepts optional <code>?model=noaa|sfno</code> and <code>?hours=&lt;n&gt;</code>.</td>
                     </tr>
+                    <tr>
+                        <td><span class="method">GET</span> <code>/api/v1/regions</code></td>
+                        <td>Every region and sub-region with <code>id</code>, <code>name</code>, <code>parent</code>, <code>spot_count</code>, <code>bounds</code>, and its <a href="/surf-forecasts">region page</a> <code>url</code>. Some island groups are their own top-level region (e.g. <code>canary</code>, <code>azores</code>). <code>min_lon</code> exceeds <code>max_lon</code> where a region crosses the antimeridian.</td>
+                    </tr>
+                    <tr>
+                        <td><span class="method">GET</span> <code>/api/v1/spots/forecasts?region=</code></td>
+                        <td>Every spot in one or more regions in a single response: current conditions and a daily outlook per spot (breaking surf, rating/score), plus the model run (<code>forecast_start</code>) and when conditions were computed (<code>generated_at</code>). <code>region</code> is a comma-separated list of <code>id</code>s from <code>/api/v1/regions</code>, e.g. <code>spain,portugal/algarve</code>. Accepts optional <code>?days=&lt;1–7&gt;</code>. Default model only.</td>
+                    </tr>
                     <tr class="group-start">
                         <td><span class="method">GET</span> <code>/api/v1/forecast?lat=&amp;lon=</code></td>
                         <td>Coordinate marine forecast for any ocean point: hourly combined wave height, estimated breaking surf, swell partitions (primary–tertiary + NWPS wind sea where covered), wind, daylight, and sampled grid metadata. Accepts optional <code>model</code> (<code>noaa</code>, <code>sfno</code>) and <code>hours</code>.</td>
@@ -414,6 +422,7 @@
                 </div>
                 <pre data-code><span class="tok-cmd">curl</span> <span class="tok-flag">-s</span> <span class="tok-str">"{{.SiteURL}}/api/v1/spots/{{.ExampleSpotID}}/report"</span> <span class="tok-op">|</span> <span class="tok-cmd">jq</span> .
 <span class="tok-cmd">curl</span> <span class="tok-flag">-s</span> <span class="tok-str">"{{.SiteURL}}/api/v1/spots/{{.ExampleSpotID}}/forecast?hours=24"</span> <span class="tok-op">|</span> <span class="tok-cmd">jq</span> .
+<span class="tok-cmd">curl</span> <span class="tok-flag">-s</span> <span class="tok-flag">--compressed</span> <span class="tok-str">"{{.SiteURL}}/api/v1/spots/forecasts?region=spain,portugal,canary,madeira,azores&amp;days=3"</span> <span class="tok-op">|</span> <span class="tok-cmd">jq</span> .
 <span class="tok-cmd">curl</span> <span class="tok-flag">-s</span> <span class="tok-str">"{{.SiteURL}}/api/v1/forecast?lat=37.76&amp;lon=-122.51&amp;hours=24"</span> <span class="tok-op">|</span> <span class="tok-cmd">jq</span> .
 <span class="tok-cmd">curl</span> <span class="tok-flag">-s</span> <span class="tok-str">"{{.SiteURL}}/api/v1/buoys/46221/report"</span> <span class="tok-op">|</span> <span class="tok-cmd">jq</span> .</pre>
             </div>
@@ -483,6 +492,8 @@
             <p>
                 Public endpoints are rate-limited per IP to keep the service fast for everyone—please cache responses
                 on your side (spot forecasts update every 6 hours and send <code>Cache-Control: public, max-age=1800</code>).
+                To compare many spots, make one <code>/api/v1/spots/forecasts</code> request rather than one per spot; its
+                conditions are recomputed hourly, so there is no need to fetch it more often than that.
                 If you display OpenSwells data in an app, dashboard, or bot, please link back to
                 <a href="{{.SiteURL}}">{{.SiteURL}}</a> or the spot's forecast page.
             </p>
