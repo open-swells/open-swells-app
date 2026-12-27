@@ -1,6 +1,6 @@
 # Shared on-disk layout for the pipeline scripts (sourced, not run). The
 # same paths are used on the pipeline host and on a dev machine; see "Data
-# and config layout" in the top-level README.
+# and config layout" in ops/README.md.
 #
 #   $OPENSWELLS_CONFIG_DIR/open-swells-pipeline.env   runtime config (ENV_FILE)
 #   $OPENSWELLS_DATA_DIR/pipeline/work                FILES_DIR: gribs and products before publish

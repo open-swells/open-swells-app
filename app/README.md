@@ -7,7 +7,7 @@ favorites view, is a SolidJS app compiled by Vite and embedded in the binary.
 
 For the repository overview, the shared config and data layout, and release
 deploys, see the [root README](../README.md),
-[Data and config layout](../README.md#data-and-config-layout) and
+[Data and config layout](../ops/README.md#data-and-config-layout) and
 [DEPLOYING.md](../DEPLOYING.md).
 
 ### Running locally
@@ -27,6 +27,9 @@ Tests: `go test ./...` and `npm --prefix web/frontend test`.
 
 ### Layout
 
+`data/spots.json` and `../pipeline/spots.json` must stay identical: when
+spots change, update both.
+
 | Path | What it is |
 | --- | --- |
 | `server/` | `package main`: everything server-side (see below) |
@@ -34,7 +37,7 @@ Tests: `go test ./...` and `npm --prefix web/frontend test`.
 | `web/templates/components/` | Shared partials (`{{template "name"}}`) used by the pages |
 | `web/frontend/` | SolidJS + TypeScript + Tailwind source for the map/favorites app |
 | `web/static/` | Go package `webstatic`: embeds `theme.css`, `units.js`, `firebase-auth.js`, the compiled `pages.css` and the built frontend in `dist/` |
-| `data/spots.json` | ~6k surf spots (copied to `pipeline/spots.json`; keep both in sync) |
+| `data/spots.json` | ~6k surf spots (copied to `pipeline/spots.json`) |
 | `data/land_10m.bin.gz` | Natural Earth land polygons for share cards (built by `ops/build-land.py`) |
 | `ops/` | `deploy.sh`, `sync-forecast.sh`, the systemd unit, and the SQLite schema (`migrations/001_initial.sql`) |
 

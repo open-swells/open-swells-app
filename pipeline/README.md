@@ -2,9 +2,12 @@
 
 A Python job that turns each NOAA wave model run into the static forecast
 files the [web app](../app/README.md) serves. The shared config and data
-directories are described in the root README's
-[Data and config layout](../README.md#data-and-config-layout); deploying is
+directories are described in the ops README's
+[Data and config layout](../ops/README.md#data-and-config-layout); deploying is
 covered in [DEPLOYING.md](../DEPLOYING.md).
+
+`spots.json` here and `../app/data/spots.json` must stay identical: when
+spots change, update both.
 
 ### Architecture
 
@@ -217,8 +220,8 @@ the work directory and the pipeline prunes all but the current and previous run'
   `[lat, lon]` and its distance `km`. See `spot_forecasts.py` for the
   full layout; `metadata.json` summarizes it under `spot_forecasts`.
   Spots are read from `spots.json` in this repository, a copy of the web
-  app's `data/spots.json` — update both together when spots change (a
-  spot missing here just falls back to the app's coarse sampling).
+  app's `data/spots.json` (a spot missing here just falls back to the app's
+  coarse sampling).
   `SPOTS_PATH` overrides the location; if the file is missing the run
   continues without spot forecasts.
 - `tides.json` — NOAA CO-OPS hourly astronomical predictions and the latest

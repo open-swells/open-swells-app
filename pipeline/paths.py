@@ -2,8 +2,8 @@
 
 Everything the pipeline writes lives under OPENSWELLS_DATA_DIR (default
 /var/lib/open-swells), never inside the checkout; scripts/paths.sh is the
-shell side of the same layout. See "Data and config layout" in the
-top-level README.
+shell side of the same layout. See "Data and config layout" in
+ops/README.md.
 """
 
 import os
