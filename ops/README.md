@@ -1,8 +1,40 @@
 ## ops
 
-Machine setup scripts shared by the app and the pipeline. The directory
-layout they create is described in
-[Data and config layout](../README.md#data-and-config-layout).
+Machine setup scripts shared by the app and the pipeline, and the directory
+layout they create.
+
+### Data and config layout
+
+Config and data live outside the git checkout. The checkout holds only code
+and tracked reference data like `spots.json`.
+
+```
+/etc/open-swells/                     $OPENSWELLS_CONFIG_DIR
+  open-swells-app.env                 app runtime config (PORT, SITE_URL, ...)
+  open-swells-pipeline.env            pipeline runtime config (TIDE_STATIONS, ...)
+  firebase.json                       Firebase service account key (app; optional)
+/var/lib/open-swells/                 $OPENSWELLS_DATA_DIR
+  main.db                             app: SQLite (users, favorites, stations, surf zones)
+  analytics.db                        app: SQLite, first-party analytics events only (ANALYTICS=on)
+                                      (kept apart from main.db; see app/ops/metrics.sql)
+  spot_forecast_history.json.gz       app: recent spot forecasts for day views
+  forecast/                           published forecast products: the app serves them,
+                                      the pipeline publishes into them
+  forecast/models/sfno/               OpenSwells SFNO published forecast products
+  pipeline/work/                      pipeline: GRIBs and products before publish (emptied each run)
+  pipeline/logs/                      pipeline: grib-run.log, gfs_wave_contours.log
+  pipeline/tide-cache/                pipeline: same-day NOAA/FES tide predictions
+  reference/fes2022/                  FES2022 tide atlas (licensed; never published)
+  reference/gshhg/                    GSHHG shoreline for spot_facing.py
+  reference/sfno/                     SFNO checkpoint + static tensors (best.pt, static.npy,
+                                      ocean_mask.npy, lat.npy, lon.npy; never published)
+```
+
+The app reads `/var/lib/open-swells/forecast` without any configuration.
+
+Set `OPENSWELLS_DATA_DIR` or `OPENSWELLS_CONFIG_DIR` to move a whole tree
+(for example to a bigger disk); single-path overrides such as `DB_PATH`,
+`FORECAST_DIR` and `FIREBASE_CREDENTIALS` still work but are rarely needed.
 
 ### `setup-dirs.sh`
 

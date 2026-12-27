@@ -16,7 +16,7 @@ directory:
   forecast run is in progress (override with `FORCE=1`). It rsyncs
   `pipeline/` to the host, runs `uv sync --frozen`, and smoke-tests the
   scripts and imports. It first checks that the host uses the shared
-  [config and data layout](README.md#data-and-config-layout)
+  [config and data layout](ops/README.md#data-and-config-layout)
   (`/etc/open-swells/open-swells-pipeline.env`, a writable
   `/var/lib/open-swells/pipeline`) and stops, deploying nothing, if not.
   The host's config, data, `.venv` and cron entry are left untouched. Override the target with `PIPELINE_HOST`

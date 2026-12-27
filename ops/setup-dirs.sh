@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Create the OpenSwells config and data directories (see "Data and config
-# layout" in the top-level README). The same layout is used on every
+# layout" in ops/README.md). The same layout is used on every
 # machine: a dev laptop, the pipeline host and the app server each fill in
 # the parts they use.
 #

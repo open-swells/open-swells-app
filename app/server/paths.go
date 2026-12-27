@@ -1,7 +1,7 @@
 package main
 
 // On-disk layout shared by the app, the forecast pipeline and dev machines
-// (see "Data and config layout" in the top-level README). Config and data
+// (see "Data and config layout" in ops/README.md). Config and data
 // live outside the checkout, at the same paths on every machine:
 //
 //	$OPENSWELLS_CONFIG_DIR (/etc/open-swells)

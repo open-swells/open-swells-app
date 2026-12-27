@@ -1,12 +1,14 @@
 <h2 align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="brand/readme/openswells-white.svg">
-    <img src="brand/readme/openswells-black.svg" alt="OpenSwells" height="57">
-  </picture>
+  <a href="https://openswells.com">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="brand/readme/openswells-white.svg">
+      <img src="brand/readme/openswells-black.svg" alt="OpenSwells" height="57">
+    </picture>
+  </a>
 </h2>
 
-Free, open-source surf reports and 16-day swell forecasts. This repository
-holds both halves of the system:
+Free, open-source surf reports and 16-day swell forecasts at
+[openswells.com](https://openswells.com).
 
 | Directory | What it is |
 | --- | --- |
@@ -14,71 +16,43 @@ holds both halves of the system:
 | [`mobile/`](mobile/README.md) | iOS/Android app (Expo + MapLibre) on the same server |
 | [`pipeline/`](pipeline/README.md) | Python GFS-Wave/NWPS forecast pipeline |
 | [`brand/`](brand/README.md) | Logos, patterns and style sheet |
-| [`research/`](research/README.md) | Experiments toward our own wave forecast model (not deployed) |
+| [`research/`](research/README.md) | Training and evaluation for our own wave forecast model, live on the site as OpenSwells SFNO |
 | [`ops/`](ops/README.md) | Machine setup and layout migration scripts |
 
-### Setup
+## Setup
 
-Create the config and data directories once (owned by you):
+You need Go, [uv](https://docs.astral.sh/uv/) and `rsync`. From the
+repository root:
 
 ```sh
+# Create the config and data directories (once)
 sudo ops/setup-dirs.sh
+# Build the first 6 forecast hours
+uv sync --project pipeline && pipeline/run.sh --local --limit 6
+# Serve http://localhost:8081
+cd app && go run ./server
 ```
 
-Then follow [`app/README.md`](app/README.md) to run the web app and
-[`pipeline/README.md`](pipeline/README.md) to build forecasts. Run the
-pipeline with `pipeline/run.sh --local` to publish forecasts straight into
-your local app's data directory.
+Drop `--limit 6` for the full 16-day forecast. See the
+[app](app/README.md) and [pipeline](pipeline/README.md) READMEs for
+configuration and development, and
+[Data and config layout](ops/README.md#data-and-config-layout) for where
+files live.
 
-`pipeline/spots.json` is a copy of `app/data/spots.json`; update both
-together when spots change.
+## License
 
-### Data and config layout
+Copyright 2023-2026 Evan Coons. Licensed under the
+[Apache License 2.0](LICENSE); keep the [NOTICE](NOTICE) file with the code.
+The OpenSwells name and logos aren't covered, so forks need their own
+branding ([TRADEMARKS.md](TRADEMARKS.md)). Bundled fonts and external
+datasets keep their own licenses.
 
-Config and data live outside the git checkout. The checkout holds only code
-and tracked reference data like `spots.json`.
+## Screenshots
 
-```
-/etc/open-swells/                     $OPENSWELLS_CONFIG_DIR
-  open-swells-app.env                 app runtime config (PORT, SITE_URL, ...)
-  open-swells-pipeline.env            pipeline runtime config (TIDE_STATIONS, ...)
-  firebase.json                       Firebase service account key (app; optional)
-/var/lib/open-swells/                 $OPENSWELLS_DATA_DIR
-  main.db                             app: SQLite (users, favorites, stations, surf zones)
-  analytics.db                        app: SQLite, first-party analytics events only (ANALYTICS=on)
-                                      (kept apart from main.db; see app/ops/metrics.sql)
-  spot_forecast_history.json.gz       app: recent spot forecasts for day views
-  forecast/                           published forecast products: the app serves them,
-                                      the pipeline publishes into them
-  forecast/models/sfno/               OpenSwells SFNO published forecast products
-  pipeline/work/                      pipeline: GRIBs and products before publish (emptied each run)
-  pipeline/logs/                      pipeline: grib-run.log, gfs_wave_contours.log
-  pipeline/tide-cache/                pipeline: same-day NOAA/FES tide predictions
-  reference/fes2022/                  FES2022 tide atlas (licensed; never published)
-  reference/gshhg/                    GSHHG shoreline for spot_facing.py
-  reference/sfno/                     SFNO checkpoint + static tensors (best.pt, static.npy,
-                                      ocean_mask.npy, lat.npy, lon.npy; never published)
-```
+The [swell map](https://openswells.com/map):
 
-The app reads `/var/lib/open-swells/forecast` without any configuration.
+![OpenSwells map of swell height off California, with surf spots and buoys](brand/readme/map.webp)
 
-Set `OPENSWELLS_DATA_DIR` or `OPENSWELLS_CONFIG_DIR` to move a whole tree
-(for example to a bigger disk); single-path overrides such as `DB_PATH`,
-`FORECAST_DIR` and `FIREBASE_CREDENTIALS` still work but are rarely needed.
+A [spot forecast](https://openswells.com/surf-spots/ocean-beach-usa-california-sf-marin):
 
-### License
-
-Copyright 2023-2026 Evan Coons
-
-OpenSwells is licensed under the [Apache License 2.0](LICENSE). You can use,
-modify, host and redistribute it, including commercially, as long as you
-keep the copyright notice and the [NOTICE](NOTICE) file with the code. If
-you build on it, we'd appreciate a visible "Based on OpenSwells" link.
-
-The license doesn't cover the "OpenSwells" or "Open Swells" names, logos or
-domains. Forks and other public instances must use their own name and
-branding; see [TRADEMARKS.md](TRADEMARKS.md).
-
-Third-party assets keep their own licenses, including the bundled fonts
-([`app/server/fonts/LICENSE.txt`](app/server/fonts/LICENSE.txt)) and
-external datasets such as FES2022, which are not redistributed here.
+![16-day surf forecast for Ocean Beach, San Francisco](brand/readme/spot-forecast.webp)
